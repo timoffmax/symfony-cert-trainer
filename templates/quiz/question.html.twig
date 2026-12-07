@@ -1,0 +1,75 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Question {{ item.position }} of {{ attempt.length }}{% endblock %}
+
+{#- The countdown script only shows the time and posts Finish at zero; the server checks the deadline. -#}
+{% block javascripts %}
+    {% if seconds_left is not null %}<script src="/js/timer.js" defer></script>{% endif %}
+{% endblock %}
+
+{% block body %}
+    <p class="quiz-progress">
+        {{ attempt.mode.label }} · Question {{ item.position }} of {{ attempt.length }} · {{ item.topic }}
+    </p>
+
+    {% if seconds_left is not null %}
+        <p class="exam-timer" role="timer" data-seconds-left="{{ seconds_left }}">
+            Time left: <span class="exam-timer-value">{% include 'quiz/_time_left.html.twig' with {seconds: seconds_left} only %}</span>
+            <span class="hint">(ends {{ attempt.deadlineAt|date('H:i:s') }} UTC; the buttons save your answer; at zero an open, visible page saves it and finishes the exam)</span>
+        </p>
+    {% endif %}
+
+    {% if is_exam_run %}
+        <nav class="position-grid" aria-label="Questions">
+            {% for nav_item in attempt.items %}
+                <a href="{{ path('app_quiz_question', {position: nav_item.position}) }}"
+                   class="{{ nav_item.position == item.position ? 'is-current' }} {{ nav_item.answered ? 'is-answered' }} {{ nav_item.flagged ? 'is-flagged' }}"
+                   {% if nav_item.position == item.position %}aria-current="page"{% endif %}>{{ nav_item.position }}</a>
+            {% endfor %}
+        </nav>
+        <p class="hint">The grid links do not save this page; use the buttons below to keep its answer.</p>
+    {% endif %}
+
+    {#- Checkboxes for every question, with no hint of how many answers are correct. -#}
+    <form class="question-form" method="post" action="{{ path('app_quiz_answer', {position: item.position}) }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('quiz-answer') }}">
+        <input type="hidden" name="active_attempt_id" value="{{ attempt.id }}">
+        <div class="question-text">{{ item.text }}</div>
+
+        <fieldset class="answers">
+            <legend>Answers</legend>
+            {% for answer in item.answers %}
+                <label class="answer">
+                    <input type="checkbox" name="answers[]" value="{{ answer.key }}"{% if answer.isSelected %} checked{% endif %}>
+                    <span class="answer-letter">{{ answer.letter }}.</span>
+                    <span class="answer-text">{{ answer.text }}</span>
+                </label>
+            {% endfor %}
+        </fieldset>
+
+        {% if is_exam_run %}
+            <label class="choice flag">
+                <input type="checkbox" name="flagged" value="1"{% if item.isFlagged %} checked{% endif %}>
+                Flag for review
+            </label>
+            {#- The first button is the one Enter presses: Next, or Save on the last question. -#}
+            <div class="actions">
+                {% if item.position < attempt.length %}
+                    <button type="submit" name="go" value="next">Next</button>
+                {% else %}
+                    <button type="submit" name="go" value="stay">Save</button>
+                {% endif %}
+                {% if item.position > 1 %}
+                    <button type="submit" name="go" value="previous" class="secondary">Previous</button>
+                {% endif %}
+                <button type="submit" name="go" value="finish" class="secondary">Save and finish exam</button>
+            </div>
+        {% else %}
+            <div class="actions">
+                <button type="submit">Check answer</button>
+            </div>
+        {% endif %}
+    </form>
+
+    {% include 'quiz/_controls.html.twig' with {show_finish: not is_exam_run, attempt_id: attempt.id} only %}
+{% endblock %}

@@ -1,0 +1,4 @@
+repo https://github.com/certificationy/php-pack
+version 1.5
+commit 45ac1023b1bd36c0500f28cc9805782bdd228ed5
+license MIT

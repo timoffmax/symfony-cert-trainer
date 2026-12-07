@@ -1,0 +1,126 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Questions{% endblock %}
+
+{% block body %}
+    <h1>Questions</h1>
+
+    <section class="panel needs-review">
+        <h2>Needs review</h2>
+        {% if review_fixes is empty %}
+            <p class="placeholder">No fix needs review. A fix needs review when the bank changes or drops its question after you saved the fix.</p>
+        {% else %}
+            <p class="hint">
+                A stale fix: the question changed in the bank after you saved the fix. The bank's answers grade it, and
+                it does not count, until you open it and save its fix again (or remove it).
+                A fix of a retired question: the bank dropped the question or edited its text, which makes a new
+                question. Find the new question and save the fix there again; the fix does not move by itself.
+            </p>
+            <ul class="stale-fixes">
+                {% for fix in review_fixes %}
+                    <li>
+                        <a href="{{ path('app_question_show', {id: fix.question.id}) }}">{{ fix.question.text|length > 120 ? fix.question.text|slice(0, 120) ~ '…' : fix.question.text }}</a>
+                        <span class="fix-status fix-{{ fix.status.value }}">{{ fix.status.value }}</span>
+                        {% if fix.question.retired %}<span class="stale-mark">question retired</span>{% elseif fix.stale %}<span class="stale-mark">stale</span>{% endif %}
+                        <span class="hint">saved {{ fix.updatedAt|date('Y-m-d H:i') }} UTC</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+
+    <form class="question-filter" method="get" action="{{ path('app_questions') }}">
+        <label>Bank
+            <select name="bank">
+                <option value="">Any</option>
+                {% for bank in banks %}
+                    <option value="{{ bank.value }}"{% if filter.bank == bank %} selected{% endif %}>{{ bank.value }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Topic
+            <select name="topic">
+                <option value="">Any</option>
+                {% for topic in topics %}
+                    <option value="{{ topic.value }}"{% if filter.topic == topic %} selected{% endif %}>{{ topic.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Relevance
+            <select name="relevance">
+                <option value="">Any</option>
+                {% for relevance in relevances %}
+                    <option value="{{ relevance.value }}"{% if filter.relevance == relevance %} selected{% endif %}>{{ relevance.value }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Fix
+            <select name="fix">
+                <option value="">Any</option>
+                {% for fix_filter in fix_filters %}
+                    <option value="{{ fix_filter.value }}"{% if filter.fix == fix_filter %} selected{% endif %}>{{ fix_filter.label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Search
+            <input type="search" name="q" value="{{ filter.search }}" maxlength="{{ search_max_length }}" placeholder="Question text or stable key">
+        </label>
+        <label class="choice">
+            <input type="checkbox" name="retired" value="1"{% if filter.includesRetired %} checked{% endif %}>
+            Include retired
+        </label>
+        <button type="submit">Filter</button>
+        <a href="{{ path('app_questions') }}">Clear</a>
+    </form>
+
+    <p class="result-count">{{ total }} question{{ total == 1 ? '' : 's' }}{% if page_count > 1 %}, page {{ filter.page }} of {{ page_count }}{% endif %}.</p>
+
+    {% if questions is not empty %}
+        <table class="questions">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Question</th>
+                    <th scope="col">Bank</th>
+                    <th scope="col">Topic</th>
+                    <th scope="col">Relevance</th>
+                    <th scope="col">Fix</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for question in questions %}
+                    {% set fix = fixes[question.id] ?? null %}
+                    <tr class="question-row{% if question.retired %} is-retired{% endif %}">
+                        <td>{{ question.id }}</td>
+                        <td>
+                            <a href="{{ path('app_question_show', {id: question.id}) }}">{{ question.text|length > 140 ? question.text|slice(0, 140) ~ '…' : question.text }}</a>
+                            {% if question.retired %}<span class="hint">(retired)</span>{% endif %}
+                        </td>
+                        <td>{{ question.bank.value }} · {{ question.track.value }}</td>
+                        <td>{{ question.examTopic.label }}</td>
+                        <td>{{ question.relevance.value }}</td>
+                        <td>
+                            {% if fix %}
+                                <span class="fix-status fix-{{ fix.status.value }}">{{ fix.status.value }}</span>
+                                {% if fix.stale %}<span class="stale-mark">stale</span>{% endif %}
+                            {% else %}
+                                –
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    {% if page_count > 1 %}
+        <nav class="pager" aria-label="Pages">
+            {% if filter.page > 1 %}
+                <a href="{{ path('app_questions', filter.onPage(filter.page - 1).toQuery()) }}" rel="prev">Previous</a>
+            {% endif %}
+            {% if filter.page < page_count %}
+                <a href="{{ path('app_questions', filter.onPage(filter.page + 1).toQuery()) }}" rel="next">Next</a>
+            {% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}

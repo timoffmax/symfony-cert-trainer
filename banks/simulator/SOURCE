@@ -1,0 +1,4 @@
+repo https://github.com/raffaelecarelle/symfony-certification-simulator
+version 0.0.1
+commit db78c3ab4ecf9c78c1cf8a46adff2b37380fb242
+license GPL-3.0-or-later

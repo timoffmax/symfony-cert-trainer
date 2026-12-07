@@ -1,0 +1,46 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Attempts{% endblock %}
+
+{% block body %}
+    <h1>Attempts</h1>
+
+    {% if attempts is empty %}
+        <p class="placeholder">No attempts yet. <a href="{{ path('app_quiz_new') }}">Start a quiz</a>.</p>
+    {% else %}
+        <table class="attempts">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Started (UTC)</th>
+                    <th scope="col">Mode</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Questions</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for attempt in attempts %}
+                    <tr class="attempt-row status-{{ attempt.status.value }}">
+                        <td>
+                            {% if attempt.active %}
+                                {{ attempt.id }}
+                            {% else %}
+                                <a href="{{ path('app_attempt_show', {id: attempt.id}) }}">{{ attempt.id }}</a>
+                            {% endif %}
+                        </td>
+                        <td>{{ attempt.startedAt|date('Y-m-d H:i') }}</td>
+                        <td>{{ attempt.mode.label }}</td>
+                        <td>{{ attempt.source.label }}{% if attempt.scope %} · {{ attempt.scope.label }}{% endif %}</td>
+                        <td>{{ attempt.length }}</td>
+                        {#- An open timed exam past its deadline is expired already; the next start or "Save expired result" stores it. -#}
+                        <td>{% if attempt.isExpiredAt(now) %}Expired (not saved yet){% else %}{{ attempt.status.label }}{% endif %}</td>
+                        {#- An open attempt shows no score: in an exam, a running score would tell each verdict. -#}
+                        <td class="attempt-score">{% if attempt.active %}–{% else %}{% include 'attempts/_score.html.twig' with {attempt: attempt} only %}{% endif %}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Quiz;
+
+use App\Enum\AttemptMode;
+use App\Enum\AttemptScope;
+use App\Enum\AttemptSource;
+use App\Enum\Relevance;
+use App\Enum\Track;
+use App\Quiz\CategoryOption;
+use App\Quiz\QuizSetupParser;
+use App\Quiz\QuizSetupResult;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\InputBag;
+
+final class QuizSetupParserTest extends TestCase
+{
+    private const string FORMS = 'symfony:Forms';
+
+    private const string BUNDLES = 'symfony:Bundles';
+
+    public function testEmptyLengthDefaultsToTenForTraining(): void
+    {
+        $result = $this->parse(['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training', 'length' => '']);
+
+        self::assertSame([], $result->errors);
+        self::assertSame(10, $result->setup?->length);
+        self::assertSame(AttemptScope::Symfony, $result->setup?->scope);
+        self::assertSame([], $result->setup?->categoryKeys);
+    }
+
+    public function testEmptyLengthDefaultsTo75ForExamAndMixedRuns(): void
+    {
+        $exam = $this->parse(['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'exam']);
+        $mixed = $this->parse(['source' => 'simulator', 'scope' => 'mixed', 'mode' => 'training']);
+
+        self::assertSame(75, $exam->setup?->length);
+        self::assertSame(75, $mixed->setup?->length);
+        self::assertTrue($mixed->setup?->isMixed());
+    }
+
+    public function testCertificationyTakesTheTickedCategoriesAndNoScope(): void
+    {
+        $result = $this->parse(['source' => 'certificationy', 'scope' => 'mixed', 'mode' => 'exam', 'categories' => [self::FORMS], 'length' => '12']);
+
+        self::assertSame(AttemptSource::Certificationy, $result->setup?->source);
+        self::assertNull($result->setup?->scope);
+        self::assertSame(AttemptMode::Exam, $result->setup?->mode);
+        self::assertSame([self::FORMS], $result->setup?->categoryKeys);
+        self::assertSame(12, $result->setup?->length);
+    }
+
+    public function testBothBanksNeedAScopeAndACategory(): void
+    {
+        $result = $this->parse(['source' => 'both', 'mode' => 'training']);
+
+        self::assertNull($result->setup);
+        self::assertContains('Choose a simulator scope.', $result->errors);
+        self::assertContains('Tick at least one certificationy category.', $result->errors);
+    }
+
+    public function testRefusesUnknownValues(): void
+    {
+        $result = $this->parse(['source' => 'other', 'mode' => 'drill', 'length' => '201']);
+
+        self::assertNull($result->setup);
+        self::assertSame(['Choose a source.', 'Choose training or exam.', 'The length must be a whole number from 1 to 200, or empty for the default.'], $result->errors);
+    }
+
+    public function testTimedExamTakesItsFixedSetupWhateverElseIsPosted(): void
+    {
+        $result = $this->parse(['source' => 'certificationy', 'scope' => 'symfony', 'mode' => 'timed_exam', 'categories' => ['symfony:Nope'], 'length' => '500']);
+
+        self::assertSame([], $result->errors);
+        self::assertSame(AttemptMode::TimedExam, $result->setup?->mode);
+        self::assertSame(AttemptSource::Simulator, $result->setup?->source);
+        self::assertSame(AttemptScope::Mixed, $result->setup?->scope);
+        self::assertSame([], $result->setup?->categoryKeys);
+        self::assertSame(75, $result->setup?->length);
+    }
+
+    public function testRefusesAnUnknownCategory(): void
+    {
+        $result = $this->parse(['source' => 'certificationy', 'mode' => 'training', 'categories' => ['symfony:Nope']]);
+
+        self::assertSame(['A ticked category does not exist.'], $result->errors);
+    }
+
+    public function testRefusesALengthOutOfRangeOrNotANumber(): void
+    {
+        foreach (['0', '-3', '2.5', 'ten', '1000'] as $length) {
+            $result = $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => $length]);
+
+            self::assertNull($result->setup, $length);
+        }
+
+        $edges = [$this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => '1']), $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => '200'])];
+        self::assertSame(1, $edges[0]->setup?->length);
+        self::assertSame(200, $edges[1]->setup?->length);
+    }
+
+    public function testOnlyOutdatedCategoriesStartUnticked(): void
+    {
+        $categories = $this->categories();
+
+        self::assertTrue($categories[0]->isTickedByDefault());
+        self::assertFalse($categories[1]->isTickedByDefault());
+    }
+
+    /**
+     * @param array<string, string|list<string>> $fields
+     */
+    private function parse(array $fields): QuizSetupResult
+    {
+        return (new QuizSetupParser())->parse(new InputBag($fields), $this->categories());
+    }
+
+    /**
+     * @return list<CategoryOption>
+     */
+    private function categories(): array
+    {
+        return [
+            new CategoryOption(self::FORMS, Track::Symfony, 'Forms', Relevance::Current, 27),
+            new CategoryOption(self::BUNDLES, Track::Symfony, 'Bundles', Relevance::Outdated, 11),
+        ];
+    }
+}

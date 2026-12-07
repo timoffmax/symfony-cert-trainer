@@ -1,0 +1,514 @@
+/* The app's only stylesheet (the CSP allows same-origin styles only, no inline style). */
+:root {
+    --text: #1d1d1f;
+    --muted: #5f6368;
+    --line: #d9d9de;
+    --surface: #f6f6f8;
+    --accent: #1f5fbf;
+    --error-bg: #fdecec;
+    --error-text: #8a1c1c;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    line-height: 1.5;
+}
+
+body {
+    margin: 0;
+    background: #fff;
+}
+
+.site-header {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 0.75rem 1.5rem;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+}
+
+.site-name {
+    font-weight: 600;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.site-nav {
+    display: flex;
+    gap: 1rem;
+    flex: 1;
+}
+
+.site-nav a {
+    color: var(--accent);
+}
+
+.logout-form {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-left: auto;
+}
+
+.signed-in-as {
+    color: var(--muted);
+}
+
+.site-main {
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 1.5rem;
+}
+
+.login-form {
+    display: grid;
+    gap: 0.5rem;
+    max-width: 20rem;
+}
+
+.login-form input {
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font: inherit;
+}
+
+button {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+
+.login-form button {
+    margin-top: 0.5rem;
+    justify-self: start;
+}
+
+.alert-error {
+    padding: 0.5rem 0.75rem;
+    border-radius: 4px;
+    background: var(--error-bg);
+    color: var(--error-text);
+}
+
+.placeholder {
+    color: var(--muted);
+}
+
+.alert {
+    margin: 0 0 1rem;
+}
+
+.alert-notice {
+    padding: 0.5rem 0.75rem;
+    border-radius: 4px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+
+a.button {
+    display: inline-block;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    background: var(--accent);
+    color: #fff;
+    text-decoration: none;
+}
+
+button.secondary {
+    background: #fff;
+    color: var(--accent);
+}
+
+button.danger {
+    border-color: var(--error-text);
+    background: #fff;
+    color: var(--error-text);
+}
+
+.actions,
+.quiz-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1rem 0;
+}
+
+.quiz-controls {
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+}
+
+.panel {
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.panel h2 {
+    margin-top: 0;
+    font-size: 1.1rem;
+}
+
+.setup-form fieldset {
+    margin: 0 0 1rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+.choice {
+    display: block;
+}
+
+.hint,
+.quiz-progress,
+.item-topic,
+.relevance {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.relevance {
+    margin-left: 0.25rem;
+}
+
+.category-track {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 1rem;
+}
+
+.question-text {
+    margin: 0.75rem 0;
+    white-space: pre-wrap;
+    font-weight: 500;
+}
+
+.answers {
+    margin: 0 0 1rem;
+    border: 0;
+    padding: 0;
+}
+
+.answers legend {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.answer {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    margin-bottom: 0.4rem;
+    white-space: pre-wrap;
+}
+
+.answer-letter {
+    font-weight: 600;
+}
+
+.position-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.position-grid a {
+    min-width: 2rem;
+    padding: 0.1rem 0.3rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    text-align: center;
+    text-decoration: none;
+    color: var(--text);
+}
+
+.position-grid a.is-answered {
+    background: var(--surface);
+}
+
+.position-grid a.is-flagged {
+    border-color: #b26a00;
+    color: #b26a00;
+}
+
+.position-grid a.is-current {
+    border-color: var(--accent);
+    font-weight: 600;
+}
+
+.item-review {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-left-width: 4px;
+    border-radius: 4px;
+}
+
+.item-review.verdict-correct {
+    border-left-color: #2e7d32;
+}
+
+.item-review.verdict-wrong,
+.item-review.verdict-unanswered {
+    border-left-color: var(--error-text);
+}
+
+.item-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: baseline;
+}
+
+.not-scored,
+.flag-mark {
+    color: #b26a00;
+    font-size: 0.9rem;
+}
+
+.answers-review {
+    list-style: none;
+    padding: 0;
+}
+
+.answers-review li {
+    padding: 0.3rem 0.5rem;
+    margin-bottom: 0.3rem;
+    border-radius: 4px;
+    white-space: pre-wrap;
+}
+
+.answers-review li.is-correct {
+    background: #e8f5e9;
+}
+
+.answers-review li.is-selected:not(.is-correct) {
+    background: var(--error-bg);
+}
+
+.mark {
+    margin-left: 0.5rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.attempts {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.attempts th,
+.attempts td {
+    padding: 0.3rem 0.5rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+.attempt-summary {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 1rem;
+}
+
+.attempt-summary dd {
+    margin: 0;
+}
+
+.exam-timer {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.exam-timer.is-low .exam-timer-value {
+    color: var(--error-text);
+}
+
+.timed-start {
+    display: inline;
+}
+
+.expired-attempt {
+    border-color: var(--error-text);
+}
+
+/* Questions browser and fix form */
+.question-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: end;
+    margin: 1rem 0;
+}
+
+.question-filter label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.question-filter label.choice {
+    flex-direction: row;
+}
+
+.questions {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.questions td {
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid #ddd;
+    vertical-align: top;
+}
+
+.question-row.is-retired {
+    opacity: 0.6;
+}
+
+.fix-status {
+    font-size: 0.85em;
+    padding: 0 0.3rem;
+    border-radius: 3px;
+    background: #eee;
+}
+
+.fix-overridden {
+    background: #dbeafe;
+}
+
+.fix-disputed {
+    background: #fef3c7;
+}
+
+.fix-excluded {
+    background: #fee2e2;
+}
+
+.stale-mark {
+    margin-left: 0.3rem;
+    font-size: 0.85em;
+    font-weight: bold;
+    color: #b45309;
+}
+
+.stale-fixes li {
+    margin: 0.3rem 0;
+}
+
+.pager {
+    display: flex;
+    gap: 1rem;
+    margin: 1rem 0;
+}
+
+.fix-form .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin: 0.75rem 0;
+}
+
+.fix-form textarea,
+.fix-form input[type="url"] {
+    width: 100%;
+    max-width: 40rem;
+}
+
+.mark-fix {
+    background: #dbeafe;
+}
+
+.stats-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.stats-table th,
+.stats-table td {
+    padding: 0.25rem 0.5rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+
+.stats-table .category-name {
+    padding-left: 1.5rem;
+    color: var(--muted);
+}
+
+.bar,
+.columns {
+    display: block;
+}
+
+.bar-track {
+    fill: var(--surface);
+    stroke: var(--line);
+}
+
+.bar-fill {
+    fill: #c0504d;
+}
+
+.bar-fill.is-passing {
+    fill: #3c8d40;
+}
+
+.bar-mark {
+    stroke: var(--text);
+    stroke-width: 2;
+    stroke-dasharray: 3 2;
+}
+
+.grid-wrap {
+    overflow-x: auto;
+}
+
+.week-grid {
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.week-grid th,
+.week-grid td {
+    padding: 0.2rem 0.35rem;
+    border: 1px solid var(--line);
+    text-align: center;
+}
+
+.week-grid tbody th {
+    text-align: left;
+    white-space: nowrap;
+}
+
+.week-cell.is-empty {
+    color: var(--muted);
+}
+
+.week-cell.is-passing {
+    background: #dcefdc;
+}
+
+.week-cell.is-failing {
+    background: #f6dcdb;
+}
+
+.drill-form {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.drill-form input {
+    width: 5rem;
+}

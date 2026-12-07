@@ -1,0 +1,95 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}New quiz{% endblock %}
+
+{% block body %}
+    <h1>New quiz</h1>
+
+    {% for error in errors %}
+        <p class="alert alert-error" role="alert">{{ error }}</p>
+    {% endfor %}
+
+    {% if open_attempt and open_attempt.isExpiredAt(now) %}
+        <p class="alert alert-notice">
+            A timed exam ran out of time at {{ open_attempt.deadlineAt|date('Y-m-d H:i') }} UTC. Starting a new quiz saves its result first.
+        </p>
+    {% elseif open_attempt %}
+        <p class="alert alert-notice">
+            A quiz is still open (started {{ open_attempt.startedAt|date('Y-m-d H:i') }} UTC). Starting a new one abandons it.
+        </p>
+    {% endif %}
+
+    <section class="panel">
+        <h2>Timed exam</h2>
+        <p class="hint">
+            {{ timed_exam_length }} mixed simulator questions in {{ timed_exam_minutes }} minutes, as in the real exam.
+            You can go back and flag questions. The verdicts show at the end; the choices below do not apply.
+        </p>
+        {% include 'quiz/_timed_start.html.twig' with {length: timed_exam_length, minutes: timed_exam_minutes} only %}
+    </section>
+
+    <h2>Your own quiz</h2>
+
+    <form class="setup-form" method="post" action="{{ path('app_quiz_start') }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('quiz-start') }}">
+
+        <fieldset>
+            <legend>Source</legend>
+            {% for source in sources %}
+                <label class="choice">
+                    <input type="radio" name="source" value="{{ source.value }}"{% if values.source == source.value %} checked{% endif %}>
+                    {{ source.label }}
+                </label>
+            {% endfor %}
+            <p class="hint">Both banks: a certificationy question whose text the simulator also holds is left out.</p>
+        </fieldset>
+
+        <fieldset>
+            <legend>Simulator scope</legend>
+            {% for scope in scopes %}
+                <label class="choice">
+                    <input type="radio" name="scope" value="{{ scope.value }}"{% if values.scope == scope.value %} checked{% endif %}>
+                    {{ scope.label }}
+                </label>
+            {% endfor %}
+            <p class="hint">Simulator and both banks only. Mixed takes round(n × 10 / 75) PHP questions: 10 of 75, 3 of 20.</p>
+        </fieldset>
+
+        <fieldset>
+            <legend>Mode</legend>
+            {% for mode in modes %}
+                <label class="choice">
+                    <input type="radio" name="mode" value="{{ mode.value }}"{% if values.mode == mode.value %} checked{% endif %}>
+                    {{ mode.label }}
+                </label>
+            {% endfor %}
+            <p class="hint">Training shows the verdict after each answer. Exam shows it at the end, prefers questions you have not seen and keeps legacy and outdated questions out.</p>
+        </fieldset>
+
+        <fieldset>
+            <legend>Certificationy categories</legend>
+            <p class="hint">Certificationy and both banks only. Outdated categories start unticked.</p>
+            {% set shown_track = null %}
+            {% for category in categories %}
+                {% if category.track != shown_track %}
+                    {% set shown_track = category.track %}
+                    <h3 class="category-track">{{ category.track.value|capitalize }}</h3>
+                {% endif %}
+                <label class="choice">
+                    <input type="checkbox" name="categories[]" value="{{ category.key }}"{% if category.key in values.categories %} checked{% endif %}>
+                    {{ category.label }} ({{ category.questionCount }})
+                    {% if category.relevance.value != 'current' %}<span class="relevance">{{ category.relevance.value }}</span>{% endif %}
+                </label>
+            {% endfor %}
+        </fieldset>
+
+        <fieldset>
+            <legend>Length</legend>
+            <label for="length">Questions ({{ min_length }}-{{ max_length }})</label>
+            <input type="number" id="length" name="length" min="{{ min_length }}" max="{{ max_length }}" value="{{ values.length }}" placeholder="{{ default_length }}">
+            <p class="hint">Empty: {{ default_length }}, or {{ default_long_length }} for exam and mixed runs.</p>
+        </fieldset>
+
+        <button type="submit">Start</button>
+    </form>
+{% endblock %}

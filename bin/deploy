@@ -1,0 +1,228 @@
+#!/usr/bin/env bash
+# Deploy cert-trainer to a Linux server with systemd. It builds the committed HEAD (git archive, then composer
+# install --no-dev) in var/deploy-build, renders the units, the Caddyfile, the cron and .env.prod.local from the site
+# file (deploy/site.env, git-ignored; keys in deploy/site.env.example) into the build, then compares the build with
+# the server through an rsync dry run (rsync -n). It logs in to DEPLOY_HOST of the site file as uid 0.
+#
+#   bin/deploy                            build and dry run only: shows what would change, changes nothing
+#   bin/deploy --apply                    build and dry run again; stops when rsync would delete a file; else the
+#                                         real rsync (--chown=0:0), install.sh --units, then a restart
+#   bin/deploy --apply --allow-deleting   the same, but the deletions that the dry run listed go through
+#
+# The real rsync never follows a dry run by itself: only --apply starts it. Uncommitted changes are not deployed.
+# Synced: app/ (the build) and bin/frankenphp (the FrankenPHP binary for SERVER_ARCH, sha256 checked against
+# deploy/frankenphp.sha256sums; tools/frankenphp when it is that binary, else tools/fetch-frankenphp downloads it).
+# --delete works inside app/ and bin/ only: data/, credentials/, etc/ and log/ on the server are never touched.
+# First time: bin/deploy --apply, then on the server "bash <APP_ROOT>/app/deploy/install.sh", follow its
+# OWNER STEP, and "install.sh --enable".
+#
+# DEPLOY_SITE_ENV=<file> reads another site file. DEPLOY_HOST and DEPLOY_ROOT override DEPLOY_HOST and APP_ROOT
+# of the site file: DEPLOY_HOST="" with DEPLOY_ROOT=<a local folder> syncs to that folder and runs no ssh (a local
+# test). DEPLOY_TREE=<tree id> deploys that tree instead of HEAD: stage the files, then DEPLOY_TREE="$(git write-tree)".
+set -euo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SITE_ENV="${DEPLOY_SITE_ENV:-$PROJECT_DIR/deploy/site.env}"
+RENDER="$PROJECT_DIR/deploy/render-site"
+BUILD_DIR="$PROJECT_DIR/var/deploy-build"
+STAGE_DIR="$BUILD_DIR/stage"
+APP_BUILD="$STAGE_DIR/app"
+LOCAL_BINARY="$PROJECT_DIR/tools/frankenphp"
+BINARY_CACHE="$PROJECT_DIR/var/frankenphp"
+SUM_FILE=deploy/frankenphp.sha256sums
+MAIN_UNIT=cert-trainer.service
+# Left out of the build: the tests, the dev server config, the dev tools and the Docker dev files.
+BUILD_EXCLUDED=(tests dev tools phpunit.dist.xml compose.yaml)
+SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10)
+APPLY=no
+ALLOW_DELETING=no
+
+say() {
+  printf '== %s\n' "$1"
+}
+
+die() {
+  printf 'ERROR: %s\n' "$1" >&2
+  exit 1
+}
+
+remote() {
+  # remote COMMAND: run a shell command on the server (nothing in a local test).
+  if [ -n "$HOST" ]; then
+    "${SSH[@]}" "$HOST" "$1" </dev/null
+  fi
+
+  if [ -z "$HOST" ]; then
+    say "local test: skip on the server: $1"
+  fi
+}
+
+parse_args() {
+  local arg
+
+  for arg in "$@"; do
+    case "$arg" in
+      --apply) APPLY=yes ;;
+      --allow-deleting) ALLOW_DELETING=yes ;;
+      *) sed -n '2,22p' "$0"; exit 2 ;;
+    esac
+  done
+
+  if [ "$ALLOW_DELETING" = "yes" ] && [ "$APPLY" = "no" ]; then
+    die "--allow-deleting needs --apply"
+  fi
+}
+
+build() {
+  local head
+  local changes
+  local expected
+  local actual
+  local excluded
+  local binary
+
+  head="${DEPLOY_TREE:-}"
+
+  if [ -z "$head" ]; then
+    head="$(git -C "$PROJECT_DIR" rev-parse --verify -q HEAD || true)"
+  fi
+
+  if [ -z "$head" ]; then
+    die "the repository has no commit yet: commit, or stage the files and set DEPLOY_TREE=\"\$(git write-tree)\""
+  fi
+
+  if [ -n "${DEPLOY_TREE:-}" ]; then
+    git -C "$PROJECT_DIR" cat-file -e "$head^{tree}" || die "DEPLOY_TREE=$head is not a tree"
+  fi
+
+  changes="$(git -C "$PROJECT_DIR" status --porcelain)"
+
+  if [ -n "$changes" ]; then
+    say "WARNING: the working tree has changes outside $head; they are NOT deployed"
+  fi
+
+  say "build $head in $BUILD_DIR"
+  rm -rf "$BUILD_DIR"
+  mkdir -p "$APP_BUILD" "$STAGE_DIR/bin"
+  git -C "$PROJECT_DIR" archive --format=tar "$head" | tar -x -C "$APP_BUILD"
+
+  for excluded in "${BUILD_EXCLUDED[@]}"; do
+    rm -rf "${APP_BUILD:?}/$excluded"
+  done
+
+  # No scripts: the cache is built on the server (cert-trainer.service ExecStartPre), never in the build.
+  "$PROJECT_DIR/tools/composer" install --working-dir="$APP_BUILD" --no-dev --no-scripts --no-progress \
+    --no-interaction --optimize-autoloader --classmap-authoritative
+  say "render the site files from $SITE_ENV"
+  "$APP_BUILD/deploy/render-site" render "$SITE_ENV" "$APP_BUILD"
+  binary="$(server_binary)"
+  expected="$(awk -v asset="$ASSET" '$2 == asset { print $1 }' "$APP_BUILD/$SUM_FILE")"
+  actual="$("$PROJECT_DIR/tools/sha256" "$binary")"
+
+  if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+    die "$binary has sha256 $actual, $SUM_FILE says '$expected' for $ASSET"
+  fi
+
+  cp "$binary" "$STAGE_DIR/bin/frankenphp"
+  chmod 755 "$STAGE_DIR/bin/frankenphp"
+}
+
+server_binary() {
+  # The FrankenPHP binary for the server: tools/frankenphp when it is that asset, else a checked download.
+  local expected
+  local actual=""
+  local result="$BINARY_CACHE/$ASSET"
+
+  expected="$(awk -v asset="$ASSET" '$2 == asset { print $1 }' "$PROJECT_DIR/$SUM_FILE")"
+
+  if [ -f "$LOCAL_BINARY" ]; then
+    actual="$("$PROJECT_DIR/tools/sha256" "$LOCAL_BINARY")"
+  fi
+
+  if [ -n "$expected" ] && [ "$expected" = "$actual" ]; then
+    result="$LOCAL_BINARY"
+  fi
+
+  if [ "$result" != "$LOCAL_BINARY" ]; then
+    "$PROJECT_DIR/tools/fetch-frankenphp" "$ASSET" "$result" >&2
+  fi
+
+  printf '%s\n' "$result"
+}
+
+rsync_tree() {
+  # rsync_tree [--dry-run]: rsync app/ and bin/ into $ROOT; prints the itemized changes.
+  local target="$ROOT/"
+  local flags=(-rlpc --delete --chown=0:0 --chmod=Dgo-w,Fgo-w --itemize-changes)
+
+  if [ -n "$HOST" ]; then
+    target="$HOST:$ROOT/"
+    flags+=(-e "${SSH[*]}")
+  fi
+
+  (cd "$STAGE_DIR" && rsync "${flags[@]}" "$@" app bin "$target")
+}
+
+dry_run() {
+  local output
+  local deleting
+
+  say "rsync dry run to ${HOST:-local}:$ROOT"
+  output="$(rsync_tree --dry-run)"
+  printf '%s\n' "$output"
+  deleting="$(printf '%s\n' "$output" | grep -c '^\*deleting' || true)"
+
+  if [ "0" != "$deleting" ] && [ "$ALLOW_DELETING" = "no" ]; then
+    die "the dry run would delete $deleting file(s) (the *deleting lines above): nothing was synced. Review them, then rerun with --apply --allow-deleting"
+  fi
+
+  say "dry run: $deleting deletion(s); nothing changed"
+}
+
+apply() {
+  local has_credentials
+
+  say "rsync to ${HOST:-local}:$ROOT (--chown=0:0)"
+  remote "mkdir -p '$ROOT'"
+  rsync_tree
+  has_credentials="$(remote "test -d '$ROOT/credentials' && echo yes || echo no")"
+
+  if [ "$has_credentials" = "no" ]; then
+    say "first deploy: on the server run  bash $ROOT/app/deploy/install.sh  (then follow its OWNER STEP and --enable)"
+  fi
+
+  if [ "$has_credentials" = "yes" ]; then
+    say "install.sh --units, then restart $MAIN_UNIT if it runs"
+    remote "bash '$ROOT/app/deploy/install.sh' --units"
+    remote "systemctl try-restart $MAIN_UNIT && sleep 5; systemctl --no-pager is-active $MAIN_UNIT; journalctl -u $MAIN_UNIT -n 30 --no-pager" || true
+  fi
+}
+
+site_value() {
+  # site_value KEY: one checked value of the site file.
+  "$RENDER" value "$SITE_ENV" "$1"
+}
+
+read_site() {
+  local site_host
+  local site_root
+
+  site_host="$(site_value DEPLOY_HOST)"
+  site_root="$(site_value APP_ROOT)"
+  HOST="${DEPLOY_HOST-$site_host}"
+  ROOT="${DEPLOY_ROOT:-$site_root}"
+  ASSET="frankenphp-linux-$(site_value SERVER_ARCH)"
+}
+
+parse_args "$@"
+read_site
+build
+dry_run
+
+if [ "$APPLY" = "no" ]; then
+  say "dry run only: rerun with --apply to sync"
+fi
+
+if [ "$APPLY" = "yes" ]; then
+  apply
+fi

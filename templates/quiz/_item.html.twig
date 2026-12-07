@@ -1,0 +1,28 @@
+{#- One graded item: verdict, answers with the owner's choice and the graded correct keys, help, owner note, doc link. -#}
+<article class="item-review verdict-{{ item.verdict.value }}">
+    <header class="item-head">
+        <span class="item-position">Question {{ item.position }}</span>
+        <span class="item-topic">{{ item.topic }}</span>
+        {% if item.isFlagged %}<span class="flag-mark">Flagged</span>{% endif %}
+        <strong class="verdict">{{ item.verdict.label }}</strong>
+        {% if not item.wasScored and item.verdict != constant('App\\Quiz\\Verdict::NotGraded') %}
+            <span class="not-scored">not scored{% if item.fixStatus %} ({{ item.fixStatus.value }}){% endif %}</span>
+        {% endif %}
+    </header>
+    <div class="question-text">{{ item.text }}</div>
+    <ul class="answers-review">
+        {% for answer in item.answers %}
+            <li class="{{ answer.isCorrect ? 'is-correct' }} {{ answer.isSelected ? 'is-selected' }}">
+                <span class="answer-letter">{{ answer.letter }}.</span>
+                <span class="answer-text">{{ answer.text }}</span>
+                {% if answer.isSelected %}<span class="mark mark-selected">your choice</span>{% endif %}
+                {% if answer.isCorrect %}<span class="mark mark-correct">correct</span>{% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+    {% if item.help %}<p class="help">{{ item.help }}</p>{% endif %}
+    {% if item.fixNote %}<p class="fix-note">Your note: {{ item.fixNote }}</p>{% endif %}
+    {% if item.docUrl %}
+        <p class="doc-link"><a href="{{ item.docUrl }}" rel="noopener noreferrer" target="_blank">Read the docs</a></p>
+    {% endif %}
+</article>

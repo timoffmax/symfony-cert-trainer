@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Quiz;
+
+use App\Entity\AttemptItem;
+use App\Entity\QuestionFix;
+
+/**
+ * Builds the item views; a view that hides the answers carries no correct key, verdict, help or fix.
+ */
+final readonly class ItemPresenter
+{
+    private const string LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+    /**
+     * Returns the view of one item; revealsAnswers is false on the question page of a running attempt.
+     *
+     * @param AttemptItem $item
+     * @param QuestionFix|null $fix
+     * @param bool $revealsAnswers
+     *
+     * @return ItemView
+     */
+    public function present(AttemptItem $item, ?QuestionFix $fix, bool $revealsAnswers): ItemView
+    {
+        $question = $item->getQuestion();
+        $answers = $this->shownAnswers($item, $revealsAnswers);
+        $verdict = Verdict::NotGraded;
+        $wasScored = false;
+        $docUrl = null;
+        $help = null;
+        $fixStatus = null;
+        $fixNote = null;
+
+        if ($revealsAnswers) {
+            $verdict = $this->verdict($item);
+            $wasScored = $item->wasScored();
+            $fixDocUrl = $fix?->getDocUrl();
+            $questionDocUrl = $question->getDocUrl();
+            $docUrl = $this->safeUrl($fixDocUrl ?? $questionDocUrl);
+            $help = $question->getHelp();
+            $fixStatus = $fix?->getStatus();
+            $fixNote = $fix?->getNote();
+        }
+
+        $text = $question->getText();
+        $topic = $question->getExamTopic();
+        $topicLabel = $topic->label();
+        $position = $item->getPosition();
+        $isFlagged = $item->isFlagged();
+
+        return new ItemView(
+            $position,
+            $text,
+            $topicLabel,
+            $answers,
+            $isFlagged,
+            $revealsAnswers,
+            $verdict,
+            $wasScored,
+            $docUrl,
+            $help,
+            $fixStatus,
+            $fixNote,
+        );
+    }
+
+    /**
+     * Lists the answers in the shown order, marked with the owner's choice and, when revealed, the graded keys.
+     *
+     * @param AttemptItem $item
+     * @param bool $revealsAnswers
+     *
+     * @return list<ShownAnswer>
+     */
+    private function shownAnswers(AttemptItem $item, bool $revealsAnswers): array
+    {
+        $result = [];
+        $question = $item->getQuestion();
+        $answers = $question->getAnswers();
+        $answersByKey = array_column($answers, null, 'key');
+        $selectedKeys = $item->getSelectedKeys() ?? [];
+        $correctKeys = $item->getCorrectKeysAtGrading() ?? [];
+        $answerOrder = $item->getAnswerOrder();
+
+        foreach ($answerOrder as $index => $key) {
+            $letter = substr(self::LETTERS, $index, 1);
+            $text = $answersByKey[$key]['text'] ?? '';
+            $isSelected = in_array($key, $selectedKeys, strict: true);
+            $isCorrect = $revealsAnswers && in_array($key, $correctKeys, strict: true);
+            $result[] = new ShownAnswer($letter, $key, $text, $isSelected, $isCorrect);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the item's verdict from its stored grade.
+     *
+     * @param AttemptItem $item
+     *
+     * @return Verdict
+     */
+    private function verdict(AttemptItem $item): Verdict
+    {
+        $isCorrect = $item->isCorrect();
+        $isAnswered = $item->isAnswered();
+
+        return match (true) {
+            (true === $isCorrect) => Verdict::Correct,
+            ((false === $isCorrect) && $isAnswered) => Verdict::Wrong,
+            (false === $isAnswered) => Verdict::Unanswered,
+            default => Verdict::NotGraded,
+        };
+    }
+
+    /**
+     * Returns the URL when it is a plain http(s) link, else null.
+     *
+     * @param string|null $url
+     *
+     * @return string|null
+     */
+    private function safeUrl(?string $url): ?string
+    {
+        $result = null;
+
+        if ((null !== $url) && (1 === preg_match(QuestionFix::DOC_URL_PATTERN, $url))) {
+            $result = $url;
+        }
+
+        return $result;
+    }
+}

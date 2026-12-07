@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Stats;
+
+use App\Enum\Bank;
+use App\Enum\ExamTopic;
+use App\Kernel;
+use App\Repository\StatsRepository;
+use DateInterval;
+use DateTimeImmutable;
+use DateTimeZone;
+use Psr\Clock\ClockInterface;
+
+/**
+ * Builds the stats page from the read-only totals: the SQL groups by UTC minute, and PHP puts the minutes into the
+ * 30-day windows and the local ISO weeks.
+ */
+final readonly class StatsBuilder
+{
+    public const int GRID_WEEKS = 12;
+
+    public const int RECENT_DAYS = 30;
+
+    /** The trend compares the recent window with the one before it, so the data reaches two windows back. */
+    private const int TREND_WINDOWS = 2;
+
+    private const string MINUTE_FORMAT = 'Y-m-d H:i';
+
+    private const string SINGLE_ANSWER = 'Single answer';
+
+    private const string MULTI_ANSWER = 'Multiple answers';
+
+    /**
+     * Takes the stats queries, the week grouper and the clock.
+     *
+     * @param StatsRepository $statsRepository
+     * @param WeekGrouper $weekGrouper
+     * @param ClockInterface $clock
+     */
+    public function __construct(
+        private StatsRepository $statsRepository,
+        private WeekGrouper $weekGrouper,
+        private ClockInterface $clock,
+    ) {
+    }
+
+    /**
+     * Builds the whole report.
+     *
+     * @return StatsReport
+     */
+    public function build(): StatsReport
+    {
+        $utc = new DateTimeZone(Kernel::TIME_ZONE);
+        $clockNow = $this->clock->now();
+        $now = $clockNow->setTimezone($utc);
+        $weeks = $this->weekGrouper->recentWeeks($now, self::GRID_WEEKS);
+        $topics = $this->topicStats($now, $weeks);
+        $examScores = $this->examScores();
+        $banks = $this->bankStats();
+        $answerKinds = $this->answerKindStats();
+        $overall = new Accuracy();
+
+        foreach ($topics as $topicStats) {
+            $overall = $overall->add($topicStats->allTime);
+        }
+
+        return new StatsReport($topics, $weeks, $examScores, $banks, $answerKinds, $overall);
+    }
+
+    /**
+     * Returns every exam topic with its windows, its weekly cells and its coverage.
+     *
+     * @param DateTimeImmutable $now
+     * @param list<string> $weeks
+     *
+     * @return list<TopicStats>
+     */
+    private function topicStats(DateTimeImmutable $now, array $weeks): array
+    {
+        $result = [];
+        $recentSince = $this->minutesBefore($now, self::RECENT_DAYS);
+        $previousSince = $this->minutesBefore($now, self::TREND_WINDOWS * self::RECENT_DAYS);
+        $gridWeeks = array_fill_keys($weeks, value: true);
+        $totals = $this->statsRepository->topicMinuteTotals();
+        $coverage = $this->coverageByTopic();
+        $allTime = [];
+        $recent = [];
+        $previous = [];
+        $weekCells = [];
+
+        foreach ($totals as $row) {
+            $topic = $row['topic'];
+            $minute = $row['minute'];
+            $accuracy = new Accuracy($row['total'], $row['correct']);
+            $week = $this->weekGrouper->weekOf($minute);
+            $allTime[$topic] = $this->sum($allTime[$topic] ?? null, $accuracy);
+
+            if ($minute >= $recentSince) {
+                $recent[$topic] = $this->sum($recent[$topic] ?? null, $accuracy);
+            }
+
+            if (($minute >= $previousSince) && ($minute < $recentSince)) {
+                $previous[$topic] = $this->sum($previous[$topic] ?? null, $accuracy);
+            }
+
+            if (isset($gridWeeks[$week])) {
+                $weekCells[$topic][$week] = $this->sum($weekCells[$topic][$week] ?? null, $accuracy);
+            }
+        }
+
+        $examTopics = ExamTopic::cases();
+
+        foreach ($examTopics as $examTopic) {
+            $topic = $examTopic->value;
+            $result[] = new TopicStats(
+                $examTopic,
+                $allTime[$topic] ?? new Accuracy(),
+                $recent[$topic] ?? new Accuracy(),
+                $previous[$topic] ?? new Accuracy(),
+                $weekCells[$topic] ?? [],
+                $coverage[$topic]['pool'] ?? 0,
+                $coverage[$topic]['seen'] ?? 0,
+            );
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the UTC minute the given number of days before now, as the totals write it.
+     *
+     * @param DateTimeImmutable $now
+     * @param int $days
+     *
+     * @return string
+     */
+    private function minutesBefore(DateTimeImmutable $now, int $days): string
+    {
+        $interval = new DateInterval("P{$days}D");
+        $since = $now->sub($interval);
+
+        return $since->format(self::MINUTE_FORMAT);
+    }
+
+    /**
+     * Returns the coverage rows keyed by topic.
+     *
+     * @return array<string, array{topic: string, pool: int, seen: int}>
+     */
+    private function coverageByTopic(): array
+    {
+        $result = [];
+        $rows = $this->statsRepository->topicCoverage();
+
+        foreach ($rows as $row) {
+            $result[$row['topic']] = $row;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Adds the accuracy to a running sum that may not exist yet.
+     *
+     * @param Accuracy|null $sum
+     * @param Accuracy $accuracy
+     *
+     * @return Accuracy
+     */
+    private function sum(?Accuracy $sum, Accuracy $accuracy): Accuracy
+    {
+        $start = $sum ?? new Accuracy();
+
+        return $start->add($accuracy);
+    }
+
+    /**
+     * Returns the closed timed exams' scores, oldest first.
+     *
+     * @return list<ExamScore>
+     */
+    private function examScores(): array
+    {
+        $result = [];
+        $utc = new DateTimeZone(Kernel::TIME_ZONE);
+        $rows = $this->statsRepository->timedExamScores();
+
+        foreach ($rows as $row) {
+            $finishedAt = new DateTimeImmutable($row['finished_at'], $utc);
+            $accuracy = new Accuracy($row['scored'], $row['correct']);
+            $result[] = new ExamScore($row['id'], $finishedAt, $accuracy);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns each bank with its total and its categories.
+     *
+     * @return list<GroupStats>
+     */
+    private function bankStats(): array
+    {
+        $result = [];
+        $categories = [];
+        $bankTotals = [];
+        $rows = $this->statsRepository->bankCategoryTotals();
+
+        foreach ($rows as $row) {
+            $bank = $row['bank'];
+            $accuracy = new Accuracy($row['total'], $row['correct']);
+            $categories[$bank][] = new GroupStats($row['category'], $accuracy);
+            $bankTotals[$bank] = $this->sum($bankTotals[$bank] ?? null, $accuracy);
+        }
+
+        foreach ($bankTotals as $bankValue => $accuracy) {
+            $bank = Bank::from($bankValue);
+            $label = $bank->label();
+            $result[] = new GroupStats($label, $accuracy, $categories[$bankValue]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the single-answer and the multi-answer totals, single first.
+     *
+     * @return list<GroupStats>
+     */
+    private function answerKindStats(): array
+    {
+        $result = [];
+        $rows = $this->statsRepository->answerKindTotals();
+
+        foreach ($rows as $row) {
+            $label = match ($row['is_multi']) {
+                true => self::MULTI_ANSWER,
+                false => self::SINGLE_ANSWER,
+            };
+            $accuracy = new Accuracy($row['total'], $row['correct']);
+            $result[] = new GroupStats($label, $accuracy);
+        }
+
+        return $result;
+    }
+}

@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../schema.json
+security:
+    password_hashers:
+        Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
+
+    providers:
+        owner:
+            id: App\Security\OwnerUserProvider
+
+    firewalls:
+        dev:
+            pattern: ^/_error/
+            security: false
+        main:
+            lazy: true
+            provider: owner
+            user_checker_on_refresh: true
+            form_login:
+                login_path: app_login
+                check_path: app_login
+                default_target_path: app_dashboard
+                enable_csrf: true
+            # 5 failed attempts per user name and IP address in 15 minutes.
+            # No lock (symfony/lock is not approved): the limit holds only for sequential attempts; see docs/plan.md.
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
+                cache_pool: cache.login_throttling
+            # The logout route accepts only POST, and the listener checks the CSRF token.
+            logout:
+                path: app_logout
+                target: app_login
+                enable_csrf: true
+
+    # Only the first matching rule applies.
+    access_control:
+        - { path: ^/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/, roles: ROLE_OWNER }
+
+when@test:
+    security:
+        password_hashers:
+            # The lowest costs, so that the tests stay fast.
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10

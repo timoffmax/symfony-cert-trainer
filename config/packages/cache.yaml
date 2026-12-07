@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=../schema.json
+cache:
+    # The "app" pools are files under "%kernel.share_dir%/pools", which survive a cache:clear.
+    pools:
+        cache.login_throttling:
+            adapters: cache.adapter.filesystem
+
+when@test:
+    cache:
+        pools:
+            # Public in tests only, so that each test starts with no failed login attempts.
+            cache.login_throttling:
+                adapters: cache.adapter.filesystem
+                public: true

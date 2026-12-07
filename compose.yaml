@@ -1,0 +1,21 @@
+# Optional dev server in Docker: DEV_PASSWORD='<12+ characters>' docker compose up, then open http://127.0.0.1:8790.
+# The project folder is mounted at /app; vendor/ and var/ (the dev database) are the same as for "make serve".
+# Run it as your own user, so the files it writes stay yours: UID="$(id -u)" GID="$(id -g)" docker compose up.
+services:
+  app:
+    build: dev
+    init: true
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      DEV_PASSWORD: ${DEV_PASSWORD:-}
+      HOME: /app/var/home
+      COMPOSER_HOME: /app/var/composer
+    # Published on the loopback address of the host only: the app inside listens on all container interfaces.
+    ports:
+      - "127.0.0.1:${PORT:-8790}:8790"
+    command: >-
+      sh -c 'make setup PHP=php FRANKENPHP=frankenphp
+      && exec make serve PHP=php FRANKENPHP=frankenphp HOST=0.0.0.0'

@@ -1,0 +1,106 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Question {{ question.id }}{% endblock %}
+
+{% block body %}
+    <p><a href="{{ path('app_questions') }}">Back to the questions</a></p>
+    <h1>Question {{ question.id }}</h1>
+
+    <dl class="attempt-summary">
+        <dt>Bank</dt><dd>{{ question.bank.value }} · {{ question.track.value }}</dd>
+        <dt>Category</dt><dd>{{ question.category }}</dd>
+        <dt>Topic</dt><dd>{{ question.examTopic.label }}</dd>
+        <dt>Relevance</dt><dd>{{ question.relevance.value }}</dd>
+        <dt>Stable key</dt><dd><code>{{ question.stableKey }}</code></dd>
+        {% if question.retired %}
+            <dt>Retired</dt><dd>{{ question.retiredAt|date('Y-m-d H:i') }} UTC (the bank no longer holds it)</dd>
+        {% endif %}
+        <dt>Past answers</dt><dd>{{ answered_count }}</dd>
+    </dl>
+
+    <div class="question-text">{{ question.text }}</div>
+
+    <ul class="answers-review">
+        {% for answer in question.answers %}
+            <li class="{{ answer.correct ? 'is-correct' }}">
+                <span class="answer-letter">{{ answer.label }}.</span>
+                <span class="answer-text">{{ answer.text }}</span>
+                {% if answer.correct %}<span class="mark mark-correct">bank: correct</span>{% endif %}
+                {% if fix and fix.status == constant('App\\Enum\\FixStatus::Overridden') and answer.key in fix.correctKeys %}<span class="mark mark-fix">your fix: correct</span>{% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+
+    {% if question.help %}<p class="help">{{ question.help }}</p>{% endif %}
+    {% if question.docUrl %}
+        <p class="doc-link"><a href="{{ question.docUrl }}" rel="noopener noreferrer" target="_blank">Read the docs (bank link)</a></p>
+    {% endif %}
+
+    <section class="panel fix-panel">
+        <h2>Your fix</h2>
+
+        {% if fix %}
+            <p>
+                <span class="fix-status fix-{{ fix.status.value }}">{{ fix.status.label }}</span>,
+                saved {{ fix.updatedAt|date('Y-m-d H:i') }} UTC.
+            </p>
+            {% if fix.stale %}
+                <p class="alert alert-error stale-warning" role="alert">
+                    Needs review: the bank changed this question after you saved the fix. The bank's answers grade it, and
+                    it does not count, until you save the fix again or remove it.
+                </p>
+            {% endif %}
+            {% if question.retired %}
+                <p class="alert alert-error retired-warning" role="alert">
+                    Needs review: the bank no longer has this question. If the bank edited its text, the edit made a new
+                    question: find it and save the fix there again.
+                </p>
+            {% endif %}
+        {% else %}
+            <p class="placeholder">No fix: the bank's answers grade this question.</p>
+        {% endif %}
+
+        {% for error in errors %}
+            <p class="alert alert-error" role="alert">{{ error }}</p>
+        {% endfor %}
+
+        <form class="fix-form" method="post" action="{{ path('app_question_fix', {id: question.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token(csrf_fix) }}">
+
+            <fieldset>
+                <legend>What the fix does</legend>
+                <label class="choice">
+                    <input type="radio" name="status" value="{{ status_none }}"{% if values.status == status_none %} checked{% endif %}>
+                    No fix (the bank's answers grade it)
+                </label>
+                {% for status in statuses %}
+                    <label class="choice">
+                        <input type="radio" name="status" value="{{ status.value }}"{% if values.status == status.value %} checked{% endif %}>
+                        {{ status.label }}
+                    </label>
+                {% endfor %}
+                <p class="hint">Saving grades every past answer of this question again and updates the scores of those attempts.</p>
+            </fieldset>
+
+            <fieldset>
+                <legend>Correct answers (used only by an override)</legend>
+                {% for answer in question.answers %}
+                    <label class="choice">
+                        <input type="checkbox" name="correct_keys[]" value="{{ answer.key }}"{% if answer.key in values.correct_keys %} checked{% endif %}>
+                        {{ answer.label }}. {{ answer.text }}
+                    </label>
+                {% endfor %}
+            </fieldset>
+
+            <label class="field">Note
+                <textarea name="note" rows="3" maxlength="{{ note_max_length }}">{{ values.note }}</textarea>
+            </label>
+
+            <label class="field">Doc link (http or https)
+                <input type="url" name="doc_url" value="{{ values.doc_url }}" maxlength="{{ url_max_length }}" placeholder="https://symfony.com/doc/8.0/...">
+            </label>
+
+            <button type="submit">Save the fix</button>
+        </form>
+    </section>
+{% endblock %}

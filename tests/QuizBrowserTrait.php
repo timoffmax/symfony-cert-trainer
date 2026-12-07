@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests;
+
+use App\Security\OwnerUserProvider;
+use Doctrine\DBAL\Connection;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\DomCrawler\Crawler;
+
+/**
+ * Drives the quiz pages in a WebTestCase and reads the rows they write; the class also uses MigratedDatabaseTrait.
+ */
+trait QuizBrowserTrait
+{
+    private KernelBrowser $client;
+
+    private Connection $connection;
+
+    private int $attemptId = 0;
+
+    private function logIn(): void
+    {
+        $provider = static::getContainer()->get(OwnerUserProvider::class);
+        $this->client->loginUser($provider->loadUserByIdentifier(OwnerCredentials::USERNAME));
+    }
+
+    /**
+     * @param array<string, string|list<string>> $fields
+     */
+    private function startQuiz(array $fields): int
+    {
+        $token = $this->tokenFromPage('/quiz/new', 'form.setup-form input[name="_token"]');
+        $this->client->request('POST', '/quiz', ['_token' => $token] + $fields);
+        self::assertResponseRedirects('/quiz/q/1');
+        $this->attemptId = (int)$this->connection->fetchOne('SELECT MAX(id) FROM attempt');
+
+        return $this->attemptId;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function hiddenFields(Crawler $crawler, string $formSelector): array
+    {
+        $result = [];
+
+        foreach ($crawler->filter("{$formSelector} input[type=\"hidden\"]") as $input) {
+            $result[$input->getAttribute('name')] = $input->getAttribute('value');
+        }
+
+        return $result;
+    }
+
+    private function tokenFromPage(string $path, string $selector): string
+    {
+        $crawler = $this->client->request('GET', $path);
+
+        return (string)$crawler->filter($selector)->attr('value');
+    }
+
+    /**
+     * @param list<string> $keys
+     * @param array<string, string> $extra
+     */
+    private function answer(int $position, array $keys, array $extra = [], ?int $tokenPosition = null): void
+    {
+        $tokenPage = $tokenPosition ?? $position;
+        $crawler = $this->client->request('GET', "/quiz/q/{$tokenPage}");
+        $fields = $this->hiddenFields($crawler, 'form.question-form');
+        $this->client->request('POST', "/quiz/q/{$position}", $fields + ['answers' => $keys] + $extra);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function correctKeys(int $position): array
+    {
+        $answers = $this->itemAnswers($position);
+
+        return array_values(array_column(array_filter($answers, static fn(array $answer): bool => $answer['correct']), 'key'));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function wrongKeys(int $position): array
+    {
+        $answers = $this->itemAnswers($position);
+
+        return array_values(array_column(array_filter($answers, static fn(array $answer): bool => false === $answer['correct']), 'key'));
+    }
+
+    /**
+     * @return list<array{key: string, correct: bool}>
+     */
+    private function itemAnswers(int $position): array
+    {
+        $json = $this->connection->fetchOne(
+            'SELECT q.answers FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.position = ? AND i.attempt_id = ?',
+            [$position, $this->attemptId],
+        );
+
+        return json_decode((string)$json, associative: true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function itemRow(int $position): array
+    {
+        $row = $this->connection->fetchAssociative('SELECT * FROM attempt_item WHERE position = ? AND attempt_id = ?', [$position, $this->attemptId]);
+        self::assertIsArray($row);
+        $row['is_correct'] = (null === $row['is_correct']) ? null : (int)$row['is_correct'];
+        $row['was_scored'] = (int)$row['was_scored'];
+
+        return $row;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function attemptRow(int $attemptId): array
+    {
+        $row = $this->connection->fetchAssociative('SELECT * FROM attempt WHERE id = ?', [$attemptId]);
+        self::assertIsArray($row);
+
+        foreach (['length', 'scored_count', 'correct_count'] as $column) {
+            $row[$column] = (int)$row[$column];
+        }
+
+        return $row;
+    }
+
+    /**
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function snapshot(): array
+    {
+        $result = [];
+
+        foreach (self::TABLES as $table) {
+            $result[$table] = $this->connection->fetchAllAssociative("SELECT * FROM {$table} ORDER BY id");
+        }
+
+        return $result;
+    }
+}

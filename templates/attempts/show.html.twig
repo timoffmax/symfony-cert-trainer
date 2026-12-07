@@ -1,0 +1,32 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Attempt {{ attempt.id }}{% endblock %}
+
+{% block body %}
+    <h1>Attempt {{ attempt.id }}</h1>
+
+    <dl class="attempt-summary">
+        <dt>Mode</dt><dd>{{ attempt.mode.label }}</dd>
+        <dt>Source</dt><dd>{{ attempt.source.label }}{% if attempt.scope %} · {{ attempt.scope.label }}{% endif %}</dd>
+        {% if attempt.categoryKeys is not empty %}
+            <dt>Categories</dt><dd>{{ attempt.categoryKeys|join(', ') }}</dd>
+        {% endif %}
+        <dt>Started</dt><dd>{{ attempt.startedAt|date('Y-m-d H:i') }} UTC</dd>
+        {% if attempt.finishedAt %}
+            <dt>Ended</dt><dd>{{ attempt.finishedAt|date('Y-m-d H:i') }} UTC</dd>
+        {% endif %}
+        <dt>Status</dt><dd>{{ attempt.status.label }}</dd>
+        <dt>Score</dt><dd class="attempt-score">{% include 'attempts/_score.html.twig' with {attempt: attempt} only %}</dd>
+    </dl>
+
+    {% if attempt.mode.isExamRun() and attempt.percent is not null %}
+        <p class="pass-line">
+            Pass line {{ pass_mark_percent }}% (unofficial):
+            {{ attempt.percent >= pass_mark_percent ? 'at or above the line' : 'below the line' }}.
+        </p>
+    {% endif %}
+
+    {% for item in items %}
+        {% include 'quiz/_item.html.twig' with {item: item} only %}
+    {% endfor %}
+{% endblock %}

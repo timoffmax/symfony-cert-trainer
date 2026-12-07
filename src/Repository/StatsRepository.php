@@ -1,0 +1,229 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Repository;
+
+use App\Enum\AttemptMode;
+use App\Enum\AttemptStatus;
+use App\Enum\FixStatus;
+use App\Stats\AnswerEvent;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
+
+/**
+ * Read-only SQL for the stats page and the weak list. It counts only scored items of closed (finished or expired)
+ * attempts; an unanswered exam item counts at its attempt's end.
+ */
+final readonly class StatsRepository
+{
+    private const string PARAM_CLOSED = 'closed';
+
+    private const string PARAM_TIMED_EXAM = 'timedExam';
+
+    private const string PARAM_UNSCORED_FIXES = 'unscoredFixes';
+
+    private const array CLOSED_STATUSES = [AttemptStatus::Finished, AttemptStatus::Expired];
+
+    /** Fixes that stop a question from counting, so that the question leaves the coverage pool; a stale fix does too. */
+    private const array UNSCORED_FIX_STATUSES = [FixStatus::Disputed, FixStatus::Excluded];
+
+    private const string SCORED_ITEMS = 'FROM attempt_item i JOIN attempt a ON a.id = i.attempt_id JOIN question q ON q.id = i.question_id WHERE a.status IN (:' . self::PARAM_CLOSED . ') AND i.was_scored = 1';
+
+    private const string CORRECT_SUM = 'SUM(CASE WHEN i.is_correct = 1 THEN 1 ELSE 0 END) AS correct';
+
+    /** The minute of the UTC text: every time zone offset is whole minutes, so PHP can still group by local week. */
+    private const string TOPIC_MINUTE_SQL = 'SELECT q.exam_topic AS topic, substr(COALESCE(i.answered_at, a.finished_at), 1, 16) AS minute, COUNT(*) AS total, ' . self::CORRECT_SUM . ' ' . self::SCORED_ITEMS . ' GROUP BY topic, minute ORDER BY minute, topic';
+
+    private const string BANK_CATEGORY_SQL = 'SELECT q.bank AS bank, q.category AS category, COUNT(*) AS total, ' . self::CORRECT_SUM . ' ' . self::SCORED_ITEMS . ' GROUP BY bank, category ORDER BY bank DESC, category';
+
+    /** The correct keys the item was graded against decide single or multi, so that an owner's override counts. */
+    private const string ANSWER_KIND_SQL = 'SELECT CASE WHEN json_array_length(i.correct_keys_at_grading) > 1 THEN 1 ELSE 0 END AS is_multi, COUNT(*) AS total, ' . self::CORRECT_SUM . ' ' . self::SCORED_ITEMS . ' GROUP BY is_multi ORDER BY is_multi';
+
+    private const string EXAM_SCORE_SQL = 'SELECT id, finished_at, scored_count, correct_count FROM attempt WHERE mode = :' . self::PARAM_TIMED_EXAM . ' AND status IN (:' . self::PARAM_CLOSED . ') AND scored_count > 0 ORDER BY finished_at, id';
+
+    private const string SEEN_SUBQUERY = 'SELECT i.question_id FROM attempt_item i JOIN attempt a ON a.id = i.attempt_id WHERE a.status IN (:' . self::PARAM_CLOSED . ') AND i.was_scored = 1 AND i.answered_at IS NOT NULL';
+
+    private const string COVERAGE_SQL = 'SELECT q.exam_topic AS topic, COUNT(*) AS pool, SUM(CASE WHEN q.id IN (' . self::SEEN_SUBQUERY . ') THEN 1 ELSE 0 END) AS seen FROM question q LEFT JOIN question_fix f ON f.question_id = q.id WHERE q.retired_at IS NULL AND (f.id IS NULL OR (f.status NOT IN (:' . self::PARAM_UNSCORED_FIXES . ') AND f.based_on_hash = q.content_hash)) GROUP BY topic ORDER BY topic';
+
+    /** A scored unanswered exam item is a wrong answer at its attempt's end, as on the stats page. */
+    private const string ANSWER_EVENT_SQL = 'SELECT i.question_id, i.is_correct, COALESCE(i.answered_at, a.finished_at) AS answered_at ' . self::SCORED_ITEMS . ' ORDER BY answered_at, i.id';
+
+    /**
+     * Takes the DBAL connection.
+     *
+     * @param Connection $connection
+     */
+    public function __construct(private Connection $connection)
+    {
+    }
+
+    /**
+     * Returns the scored items per exam topic and UTC minute ("Y-m-d H:i").
+     *
+     * @return list<array{topic: string, minute: string, total: int, correct: int}>
+     */
+    public function topicMinuteTotals(): array
+    {
+        $result = [];
+        $rows = $this->fetchScored(self::TOPIC_MINUTE_SQL);
+
+        foreach ($rows as $row) {
+            $result[] = [
+                'topic' => (string)$row['topic'],
+                'minute' => (string)$row['minute'],
+                'total' => (int)$row['total'],
+                'correct' => (int)$row['correct'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the scored items per bank and raw category.
+     *
+     * @return list<array{bank: string, category: string, total: int, correct: int}>
+     */
+    public function bankCategoryTotals(): array
+    {
+        $result = [];
+        $rows = $this->fetchScored(self::BANK_CATEGORY_SQL);
+
+        foreach ($rows as $row) {
+            $result[] = [
+                'bank' => (string)$row['bank'],
+                'category' => (string)$row['category'],
+                'total' => (int)$row['total'],
+                'correct' => (int)$row['correct'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the scored items of single-answer and of multi-answer questions.
+     *
+     * @return list<array{is_multi: bool, total: int, correct: int}>
+     */
+    public function answerKindTotals(): array
+    {
+        $result = [];
+        $rows = $this->fetchScored(self::ANSWER_KIND_SQL);
+
+        foreach ($rows as $row) {
+            $result[] = [
+                'is_multi' => (1 === (int)$row['is_multi']),
+                'total' => (int)$row['total'],
+                'correct' => (int)$row['correct'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns every closed timed exam with a scored item, oldest first.
+     *
+     * @return list<array{id: int, finished_at: string, scored: int, correct: int}>
+     */
+    public function timedExamScores(): array
+    {
+        $result = [];
+        $closedValues = $this->closedStatusValues();
+        $rows = $this->connection->fetchAllAssociative(
+            self::EXAM_SCORE_SQL,
+            [self::PARAM_TIMED_EXAM => AttemptMode::TimedExam->value, self::PARAM_CLOSED => $closedValues],
+            [self::PARAM_CLOSED => ArrayParameterType::STRING],
+        );
+
+        foreach ($rows as $row) {
+            $result[] = [
+                'id' => (int)$row['id'],
+                'finished_at' => (string)$row['finished_at'],
+                'scored' => (int)$row['scored_count'],
+                'correct' => (int)$row['correct_count'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns per exam topic the live questions that can count (no fix, or a current one that is not disputed or
+     * excluded) and how many of them hold a scored answer of a closed attempt.
+     *
+     * @return list<array{topic: string, pool: int, seen: int}>
+     */
+    public function topicCoverage(): array
+    {
+        $result = [];
+        $closedValues = $this->closedStatusValues();
+        $unscoredValues = array_map(static fn(FixStatus $status): string => $status->value, self::UNSCORED_FIX_STATUSES);
+        $rows = $this->connection->fetchAllAssociative(
+            self::COVERAGE_SQL,
+            [self::PARAM_CLOSED => $closedValues, self::PARAM_UNSCORED_FIXES => $unscoredValues],
+            [self::PARAM_CLOSED => ArrayParameterType::STRING, self::PARAM_UNSCORED_FIXES => ArrayParameterType::STRING],
+        );
+
+        foreach ($rows as $row) {
+            $result[] = [
+                'topic' => (string)$row['topic'],
+                'pool' => (int)$row['pool'],
+                'seen' => (int)$row['seen'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns every scored item of a closed attempt in answer order (an unanswered one at its attempt's end), for the
+     * weak-spot rule.
+     *
+     * @return list<AnswerEvent>
+     */
+    public function answerEvents(): array
+    {
+        $result = [];
+        $rows = $this->fetchScored(self::ANSWER_EVENT_SQL);
+
+        foreach ($rows as $row) {
+            $questionId = (int)$row['question_id'];
+            $isCorrect = (1 === (int)$row['is_correct']);
+            $answeredAt = (string)$row['answered_at'];
+            $result[] = new AnswerEvent($questionId, $isCorrect, $answeredAt);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Runs a query over the scored items of closed attempts.
+     *
+     * @param string $sql
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function fetchScored(string $sql): array
+    {
+        $closedValues = $this->closedStatusValues();
+
+        return $this->connection->fetchAllAssociative(
+            $sql,
+            [self::PARAM_CLOSED => $closedValues],
+            [self::PARAM_CLOSED => ArrayParameterType::STRING],
+        );
+    }
+
+    /**
+     * Returns the stored values of the closed statuses.
+     *
+     * @return list<string>
+     */
+    private function closedStatusValues(): array
+    {
+        return array_map(static fn(AttemptStatus $status): string => $status->value, self::CLOSED_STATUSES);
+    }
+}

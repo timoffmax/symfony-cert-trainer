@@ -1,0 +1,44 @@
+{#- Base layout. Only same-origin files: the CSP allows no inline script or style, and the page loads nothing from outside. -#}
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="referrer" content="no-referrer">
+        <title>{% block title %}Symfony exam trainer{% endblock %} · cert-trainer</title>
+        <link rel="icon" href="data:,">
+        <link rel="stylesheet" href="/css/app.css">
+        {% block stylesheets %}{% endblock %}
+        {% block javascripts %}{% endblock %}
+    </head>
+    <body>
+        <header class="site-header">
+            <a class="site-name" href="{{ path('app_dashboard') }}">cert-trainer</a>
+            {% if app.user %}
+                <nav class="site-nav" aria-label="Main">
+                    <a href="{{ path('app_dashboard') }}">Dashboard</a>
+                    <a href="{{ path('app_quiz_new') }}">New quiz</a>
+                    <a href="{{ path('app_attempts') }}">Attempts</a>
+                    <a href="{{ path('app_questions') }}">Questions</a>
+                    <a href="{{ path('app_stats') }}">Stats</a>
+                    <a href="{{ path('app_weak') }}">Weak</a>
+                </nav>
+                <form class="logout-form" method="post" action="{{ path('app_logout') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                    <span class="signed-in-as">{{ app.user.userIdentifier }}</span>
+                    <button type="submit">Log out</button>
+                </form>
+            {% endif %}
+        </header>
+        <main class="site-main">
+            {% if app.user %}
+                {% for type, messages in app.flashes(['error', 'notice']) %}
+                    {% for message in messages %}
+                        <p class="alert alert-{{ type }}" role="alert">{{ message }}</p>
+                    {% endfor %}
+                {% endfor %}
+            {% endif %}
+            {% block body %}{% endblock %}
+        </main>
+    </body>
+</html>

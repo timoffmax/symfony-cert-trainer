@@ -36,7 +36,7 @@ final class EnsureRunningTest extends TestCase
         mkdir("{$this->directory}/bin");
         touch("{$this->directory}/app/enabled");
         file_put_contents("{$this->directory}/bin/systemctl", self::FAKE_SYSTEMCTL . "\n");
-        chmod("{$this->directory}/bin/systemctl", 0755);
+        chmod("{$this->directory}/bin/systemctl", 0o755);
 
         foreach (self::UNITS as $unit) {
             symlink("/nonexistent/{$unit}", "{$this->directory}/systemd/{$unit}");
@@ -81,9 +81,12 @@ final class EnsureRunningTest extends TestCase
             'MAIN_STATE' => $mainState,
         ];
         $process = proc_open(['/bin/sh', self::SCRIPT], [], $pipes, env_vars: $environment);
+        self::assertIsResource($process);
         self::assertSame(0, proc_close($process));
+        $calls = file($callsFile, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($calls);
 
-        return file($callsFile, FILE_IGNORE_NEW_LINES);
+        return $calls;
     }
 
     private function log(): string

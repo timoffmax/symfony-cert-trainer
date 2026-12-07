@@ -1,11 +1,15 @@
 # Optional dev server in Docker: DEV_PASSWORD='<12+ characters>' docker compose up, then open http://127.0.0.1:8790.
 # The project folder is mounted at /app; vendor/ and var/ (the dev database) are the same as for "make serve".
-# Run it as your own user, so the files it writes stay yours: UID="$(id -u)" GID="$(id -g)" docker compose up.
+# Run it as your own user, so the files it writes stay yours: HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up
+# (not UID and GID: bash and zsh do not let a command set them). The quality checks run in the same image:
+# docker compose run --rm --user "$(id -u):$(id -g)" app make qa PHP=php QA_PHP=php
 services:
   app:
     build: dev
+    # The CI "quality" job builds this tag first, so "docker compose run" there builds nothing.
+    image: cert-trainer-dev:latest
     init: true
-    user: "${UID:-1000}:${GID:-1000}"
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /app
     volumes:
       - .:/app

@@ -106,7 +106,11 @@ final readonly class OwnerHashPasswordCommand
         $question->setTrimmable(trimmable: false);
         $questionHelper = new QuestionHelper();
         $answer = $questionHelper->ask($input, $output, $question);
-        $answerText = (string)$answer;
+        $answerText = '';
+
+        if (true === is_string($answer)) {
+            $answerText = $answer;
+        }
 
         return rtrim($answerText, self::LINE_END_CHARACTERS);
     }

@@ -34,5 +34,5 @@ $dotenv = new Dotenv();
 $dotenv->bootEnv($envFile);
 
 if (true === (bool)$_SERVER['APP_DEBUG']) {
-    umask(0000);
+    umask(0o000);
 }

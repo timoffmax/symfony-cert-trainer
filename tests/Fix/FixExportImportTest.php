@@ -16,6 +16,7 @@ use App\Fix\FixInput;
 use App\Fix\FixSaver;
 use App\Repository\QuestionFixRepository;
 use App\Tests\AttemptFactoryTrait;
+use App\Tests\DatabaseReadTrait;
 use App\Tests\MigratedDatabaseTrait;
 use App\Tests\QuestionFactoryTrait;
 use App\Tests\TempDirectoryTrait;
@@ -32,6 +33,7 @@ final class FixExportImportTest extends KernelTestCase
 {
     use AttemptFactoryTrait;
     use ClockSensitiveTrait;
+    use DatabaseReadTrait;
     use MigratedDatabaseTrait;
     use QuestionFactoryTrait;
     use TempDirectoryTrait;
@@ -47,10 +49,10 @@ final class FixExportImportTest extends KernelTestCase
 
     protected function setUp(): void
     {
-        $kernel = static::bootKernel();
+        $kernel = self::bootKernel();
         $this->connection = $this->resetDatabase($kernel);
-        static::mockTime(new DateTimeImmutable('2026-12-07 12:00:00'));
-        $this->entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        self::mockTime(new DateTimeImmutable('2026-12-07 12:00:00'));
+        $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $this->directory = $this->createTempDirectory('fixes');
 
         foreach (['over', 'disputed', 'excluded', 'stale', 'plain'] as $name) {
@@ -59,7 +61,7 @@ final class FixExportImportTest extends KernelTestCase
         }
 
         $this->entityManager->flush();
-        $saver = static::getContainer()->get(FixSaver::class);
+        $saver = self::getContainer()->get(FixSaver::class);
         $saver->save($this->questions['over'], new FixInput(FixStatus::Overridden, ['over-b', 'over-c'], 'B and C', null));
         $saver->save($this->questions['disputed'], new FixInput(FixStatus::Disputed, [], 'Ambiguous', 'https://symfony.com/doc/8.0/forms.html'));
         $saver->save($this->questions['excluded'], new FixInput(FixStatus::Excluded, [], null, null));
@@ -78,7 +80,7 @@ final class FixExportImportTest extends KernelTestCase
     {
         $file = $this->export();
 
-        $data = json_decode((string)file_get_contents($file), associative: true, flags: JSON_THROW_ON_ERROR);
+        $data = $this->decodeFile((string)file_get_contents($file));
         self::assertSame('cert-trainer-fixes', $data['format']);
         self::assertSame(1, $data['version']);
         self::assertSame(['simulator:symfony:disputed', 'simulator:symfony:excluded', 'simulator:symfony:over', 'simulator:symfony:stale'], array_column($data['fixes'], 'stable_key'));
@@ -103,7 +105,7 @@ final class FixExportImportTest extends KernelTestCase
         $secondFile = "{$this->directory}/second.json";
         $this->export($secondFile);
         self::assertFileEquals($file, $secondFile);
-        $stale = static::getContainer()->get(QuestionFixRepository::class)->findStale();
+        $stale = self::getContainer()->get(QuestionFixRepository::class)->findStale();
         self::assertCount(1, $stale);
 
         $again = $this->import($file);
@@ -116,19 +118,19 @@ final class FixExportImportTest extends KernelTestCase
         $file = $this->export();
         $this->connection->executeStatement('DELETE FROM question_fix');
         $attempt = $this->storeAttempt($this->entityManager, [[$this->reload('over'), ['over-b', 'over-c']]]);
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT correct_count FROM attempt WHERE id = ?', [$attempt->getId()]));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT correct_count FROM attempt WHERE id = ?', [$attempt->getId()]));
         $this->entityManager->clear();
 
         $this->import($file);
 
-        self::assertSame(1, (int)$this->connection->fetchOne('SELECT correct_count FROM attempt WHERE id = ?', [$attempt->getId()]));
-        self::assertSame(1, (int)$this->connection->fetchOne('SELECT was_scored FROM attempt_item'));
+        self::assertSame(1, $this->fetchInt($this->connection, 'SELECT correct_count FROM attempt WHERE id = ?', [$attempt->getId()]));
+        self::assertSame(1, $this->fetchInt($this->connection, 'SELECT was_scored FROM attempt_item'));
     }
 
     public function testChangedEntryIsUpdatedAndAMissingFixStays(): void
     {
         $file = $this->export();
-        $data = json_decode((string)file_get_contents($file), associative: true, flags: JSON_THROW_ON_ERROR);
+        $data = $this->decodeFile((string)file_get_contents($file));
         $data['fixes'][2]['correct_answers'] = ['Answer a of over'];
         unset($data['fixes'][1]);
         $data['fixes'] = array_values($data['fixes']);
@@ -137,7 +139,7 @@ final class FixExportImportTest extends KernelTestCase
         $tester = $this->import($file);
 
         self::assertStringContainsString('0 created, 1 updated, 2 unchanged, 0 skipped', $tester->getDisplay());
-        self::assertSame(4, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(4, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
         $keys = $this->connection->fetchOne('SELECT f.correct_keys FROM question_fix f JOIN question q ON q.id = f.question_id WHERE q.stable_key = ?', ['simulator:symfony:over']);
         self::assertSame('["over-a"]', $keys);
     }
@@ -145,7 +147,7 @@ final class FixExportImportTest extends KernelTestCase
     public function testBadEntriesAreSkippedWithTheirReasonAndTheRestIsImported(): void
     {
         $this->connection->executeStatement('DELETE FROM question_fix');
-        $entry = static fn(string $stableKey, string $status, array $answers, ?string $docUrl = null): array => [
+        $entry = static fn (string $stableKey, string $status, array $answers, ?string $docUrl = null): array => [
             'stable_key' => $stableKey,
             'status' => $status,
             'correct_answers' => $answers,
@@ -183,7 +185,7 @@ final class FixExportImportTest extends KernelTestCase
     public function testEveryEntryOfARepeatedStableKeyIsSkipped(): void
     {
         $this->connection->executeStatement('DELETE FROM question_fix');
-        $entry = fn(string $name, string $status): array => [
+        $entry = fn (string $name, string $status): array => [
             'stable_key' => "simulator:symfony:{$name}",
             'status' => $status,
             'correct_answers' => [],
@@ -216,7 +218,7 @@ final class FixExportImportTest extends KernelTestCase
     public function testStaleEntryWithGoneAnswerTextsIsStoredStaleForReview(): void
     {
         $this->connection->executeStatement('DELETE FROM question_fix');
-        $entry = static fn(string $name, array $answers, string $note): array => [
+        $entry = static fn (string $name, array $answers, string $note): array => [
             'stable_key' => "simulator:symfony:{$name}",
             'status' => 'overridden',
             'correct_answers' => $answers,
@@ -243,7 +245,7 @@ final class FixExportImportTest extends KernelTestCase
             ['stable_key' => 'simulator:symfony:over', 'status' => 'overridden', 'correct_keys' => '["over-b"]', 'note' => "B, and the old text\nUnresolved answer texts from import: \"A text the bank changed\"", 'based_on_hash' => 'an-older-hash'],
             ['stable_key' => 'simulator:symfony:stale', 'status' => 'disputed', 'correct_keys' => '[]', 'note' => "The old text\nUnresolved answer texts from import: \"Only a text the bank changed\"", 'based_on_hash' => 'an-older-hash'],
         ], $rows);
-        $needsReview = static::getContainer()->get(QuestionFixRepository::class)->findNeedsReview();
+        $needsReview = self::getContainer()->get(QuestionFixRepository::class)->findNeedsReview();
         self::assertCount(2, $needsReview);
 
         $again = $this->import($file);
@@ -321,7 +323,7 @@ final class FixExportImportTest extends KernelTestCase
         $this->connection->executeStatement("UPDATE question_fix SET based_on_hash = 'an-older-hash' WHERE question_id = ?", [$this->questions['plain']->getId()]);
         $this->entityManager->clear();
         $file = $this->export();
-        $data = json_decode((string)file_get_contents($file), associative: true, flags: JSON_THROW_ON_ERROR);
+        $data = $this->decodeFile((string)file_get_contents($file));
         $byKey = array_column($data['fixes'], null, 'stable_key');
 
         self::assertSame([['No'], ['dup-a#2']], [$byKey['simulator:symfony:dup']['correct_answers'], $byKey['simulator:symfony:dup']['correct_keys']]);
@@ -330,7 +332,7 @@ final class FixExportImportTest extends KernelTestCase
         $this->connection->executeStatement('DELETE FROM question_fix');
         $this->import($file);
 
-        $keys = $this->connection->fetchOne('SELECT f.correct_keys FROM question_fix f JOIN question q ON q.id = f.question_id WHERE q.stable_key = ?', ['simulator:symfony:dup']);
+        $keys = $this->fetchNullableString($this->connection, 'SELECT f.correct_keys FROM question_fix f JOIN question q ON q.id = f.question_id WHERE q.stable_key = ?', ['simulator:symfony:dup']);
         self::assertSame(['dup-c', 'dup-a#2'], json_decode((string)$keys, associative: true, flags: JSON_THROW_ON_ERROR));
         $plainKeys = $this->connection->fetchOne('SELECT f.correct_keys FROM question_fix f JOIN question q ON q.id = f.question_id WHERE q.stable_key = ?', ['simulator:symfony:plain']);
         self::assertSame('["plain-gone"]', $plainKeys);
@@ -339,7 +341,7 @@ final class FixExportImportTest extends KernelTestCase
     public function testKeysThatLookNumericAreUnchangedInEveryOrder(): void
     {
         $keys = ['1e1111111111', '5f0000000000', '900000000000'];
-        $answers = array_map(static fn(string $key): array => ['key' => $key, 'label' => $key, 'text' => "Text {$key}", 'correct' => true], $keys);
+        $answers = array_map(static fn (string $key): array => ['key' => $key, 'label' => $key, 'text' => "Text {$key}", 'correct' => true], $keys);
         $hex = new Question(new ImportedQuestion('simulator:symfony:hex', Bank::Simulator, Track::Symfony, 'Forms', ExamTopic::Forms, Relevance::Current, 'Hex?', $answers, shuffleAnswers: true, docPath: null, docUrl: null, help: null, contentHash: hash('sha256', 'hex')));
         $this->entityManager->persist($hex);
         $this->entityManager->persist(new QuestionFix($hex, FixStatus::Overridden, $keys, null, null, new DateTimeImmutable('2026-12-07 12:00:00')));
@@ -351,7 +353,7 @@ final class FixExportImportTest extends KernelTestCase
                     'stable_key' => 'simulator:symfony:hex',
                     'status' => 'overridden',
                     'correct_answers' => [],
-                    'correct_keys' => array_map(static fn(int $index): string => $keys[$index], $order),
+                    'correct_keys' => array_map(static fn (int $index): string => $keys[$index], $order),
                     'note' => null,
                     'doc_url' => null,
                     'based_on_hash' => hash('sha256', 'hex'),
@@ -385,7 +387,7 @@ final class FixExportImportTest extends KernelTestCase
 
         self::assertStringContainsString('0 created, 0 updated, 0 unchanged, 1 skipped', $tester->getDisplay());
         self::assertStringContainsString('Entry 1 (simulator:symfony:plain): a correct key does not belong to the question', $tester->getDisplay());
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
     }
 
     public function testDocLinkEndingInANewlineIsSkipped(): void
@@ -407,14 +409,14 @@ final class FixExportImportTest extends KernelTestCase
         $tester = $this->import($file);
 
         self::assertStringContainsString('Entry 1: the doc link is not an http(s) URL', $tester->getDisplay());
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
     }
 
     public function testOlderEntryKeepsAFixSavedLaterUnlessOverwriteNewerIsPassed(): void
     {
         $file = $this->export();
-        static::mockTime(new DateTimeImmutable('2026-12-08 09:30:00'));
-        $saver = static::getContainer()->get(FixSaver::class);
+        self::mockTime(new DateTimeImmutable('2026-12-08 09:30:00'));
+        $saver = self::getContainer()->get(FixSaver::class);
         $saver->save($this->reload('over'), new FixInput(FixStatus::Overridden, ['over-a'], 'Only A', null));
         $this->entityManager->clear();
         $before = $this->fixRows();
@@ -442,7 +444,7 @@ final class FixExportImportTest extends KernelTestCase
         $tester = $this->import($file, dryRun: true);
 
         self::assertStringContainsString('4 created, 0 updated, 0 unchanged, 0 skipped (dry run, nothing written)', $tester->getDisplay());
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
     }
 
     public function testFileOfAnotherFormatFailsAndWritesNothing(): void
@@ -458,7 +460,7 @@ final class FixExportImportTest extends KernelTestCase
 
         $missing = $this->import("{$this->directory}/missing.json");
         self::assertSame(Command::FAILURE, $missing->getStatusCode());
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
     }
 
     public function testExportWithoutFileWritesToStdout(): void
@@ -467,7 +469,7 @@ final class FixExportImportTest extends KernelTestCase
 
         $tester->execute([]);
 
-        $data = json_decode($tester->getDisplay(), associative: true, flags: JSON_THROW_ON_ERROR);
+        $data = $this->decodeFile($tester->getDisplay());
         self::assertCount(4, $data['fixes']);
     }
 
@@ -503,9 +505,30 @@ final class FixExportImportTest extends KernelTestCase
 
     private function tester(string $command): CommandTester
     {
-        $application = new Application(static::$kernel);
+        $kernel = self::$kernel;
+        self::assertNotNull($kernel);
+        $application = new Application($kernel);
 
         return new CommandTester($application->find($command));
+    }
+
+    /**
+     * @return array{format: mixed, version: mixed, fixes: list<array<mixed>>}
+     */
+    private function decodeFile(string $json): array
+    {
+        $data = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+        $fixes = $data['fixes'] ?? null;
+        self::assertIsList($fixes);
+        $result = ['format' => $data['format'] ?? null, 'version' => $data['version'] ?? null, 'fixes' => []];
+
+        foreach ($fixes as $fix) {
+            self::assertIsArray($fix);
+            $result['fixes'][] = $fix;
+        }
+
+        return $result;
     }
 
     private function reload(string $name): Question

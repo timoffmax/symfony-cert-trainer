@@ -14,6 +14,7 @@ use App\Fix\FixSaver;
 use App\Fix\Regrader;
 use App\Repository\QuestionFixRepository;
 use App\Tests\AttemptFactoryTrait;
+use App\Tests\DatabaseReadTrait;
 use App\Tests\MigratedDatabaseTrait;
 use App\Tests\QuestionFactoryTrait;
 use DateTimeImmutable;
@@ -26,8 +27,12 @@ final class RegraderTest extends KernelTestCase
 {
     use AttemptFactoryTrait;
     use ClockSensitiveTrait;
+    use DatabaseReadTrait;
     use MigratedDatabaseTrait;
     use QuestionFactoryTrait;
+
+    /** The answer whose text changes upstream in changeContent(). */
+    private const int CHANGED_ANSWER_POSITION = 3;
 
     private Connection $connection;
 
@@ -39,10 +44,10 @@ final class RegraderTest extends KernelTestCase
 
     protected function setUp(): void
     {
-        $kernel = static::bootKernel();
+        $kernel = self::bootKernel();
         $this->connection = $this->resetDatabase($kernel);
-        static::mockTime(new DateTimeImmutable('2026-12-07 12:00:00'));
-        $this->entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        self::mockTime(new DateTimeImmutable('2026-12-07 12:00:00'));
+        $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $this->first = $this->makeQuestion('q1');
         $this->second = $this->makeQuestion('q2');
         $this->entityManager->persist($this->first);
@@ -100,7 +105,7 @@ final class RegraderTest extends KernelTestCase
         $this->save($this->first, new FixInput(null, [], null, null));
 
         self::assertSame([1, 0], $this->totals($exam->getId()));
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
         self::assertSame(['q1-a'], $this->item($exam->getId(), 1)['correct_keys']);
     }
 
@@ -124,12 +129,12 @@ final class RegraderTest extends KernelTestCase
     {
         $exam = $this->storeAttempt($this->entityManager, [[$this->first, ['q1-b']], [$this->second, ['q2-a']]]);
         $this->save($this->first, new FixInput(FixStatus::Overridden, ['q1-b'], null, null));
-        $fixRepository = static::getContainer()->get(QuestionFixRepository::class);
+        $fixRepository = self::getContainer()->get(QuestionFixRepository::class);
         self::assertSame([], $fixRepository->findStale());
 
         $this->changeContent($this->first);
         $fix = $fixRepository->findOneBy(['question' => $this->first]);
-        static::getContainer()->get(Regrader::class)->regrade($this->first, $fix);
+        self::getContainer()->get(Regrader::class)->regrade($this->first, $fix);
         $this->entityManager->flush();
 
         $stale = $fixRepository->findStale();
@@ -147,13 +152,21 @@ final class RegraderTest extends KernelTestCase
 
     private function save(Question $question, FixInput $input): void
     {
-        static::getContainer()->get(FixSaver::class)->save($question, $input);
+        self::getContainer()->get(FixSaver::class)->save($question, $input);
     }
 
     private function changeContent(Question $question): void
     {
-        $answers = $question->getAnswers();
-        $answers[3]['text'] = 'Changed upstream';
+        $answers = [];
+
+        foreach ($question->getAnswers() as $position => $answer) {
+            if (self::CHANGED_ANSWER_POSITION === $position) {
+                $answer['text'] = 'Changed upstream';
+            }
+
+            $answers[] = $answer;
+        }
+
         $question->applyImport(new ImportedQuestion(
             $question->getStableKey(),
             $question->getBank(),
@@ -177,9 +190,9 @@ final class RegraderTest extends KernelTestCase
      */
     private function totals(?int $attemptId): array
     {
-        $row = $this->connection->fetchAssociative('SELECT scored_count, correct_count FROM attempt WHERE id = ?', [$attemptId]);
+        $row = $this->fetchRow($this->connection, 'SELECT scored_count, correct_count FROM attempt WHERE id = ?', [$attemptId]);
 
-        return [(int)$row['scored_count'], (int)$row['correct_count']];
+        return [$this->intCell($row, 'scored_count'), $this->intCell($row, 'correct_count')];
     }
 
     /**
@@ -187,16 +200,39 @@ final class RegraderTest extends KernelTestCase
      */
     private function item(?int $attemptId, int $position): array
     {
-        $row = $this->connection->fetchAssociative(
+        $row = $this->fetchRow(
+            $this->connection,
             'SELECT is_correct, was_scored, correct_keys_at_grading FROM attempt_item WHERE attempt_id = ? AND position = ?',
             [$attemptId, $position],
         );
-        $keys = $row['correct_keys_at_grading'];
+        $keysJson = $this->nullableStringCell($row, 'correct_keys_at_grading');
+        $keys = null;
+
+        if (null !== $keysJson) {
+            $keys = json_decode($keysJson, associative: true, flags: JSON_THROW_ON_ERROR);
+            $keys = $this->stringList($keys);
+        }
 
         return [
-            'is_correct' => (null === $row['is_correct']) ? null : (int)$row['is_correct'],
-            'was_scored' => (int)$row['was_scored'],
-            'correct_keys' => (null === $keys) ? null : json_decode((string)$keys, associative: true, flags: JSON_THROW_ON_ERROR),
+            'is_correct' => $this->nullableIntCell($row, 'is_correct'),
+            'was_scored' => $this->intCell($row, 'was_scored'),
+            'correct_keys' => $keys,
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function stringList(mixed $value): array
+    {
+        self::assertIsList($value);
+        $result = [];
+
+        foreach ($value as $item) {
+            self::assertIsString($item);
+            $result[] = $item;
+        }
+
+        return $result;
     }
 }

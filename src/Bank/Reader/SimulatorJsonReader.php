@@ -9,6 +9,7 @@ use App\Bank\Simulator\SimulatorFiles;
 use App\Bank\SourceAnswer;
 use App\Bank\SourceQuestion;
 use App\Enum\Track;
+use App\Support\RawData;
 use UnexpectedValueException;
 
 /**
@@ -103,7 +104,8 @@ final readonly class SimulatorJsonReader
         }
 
         $document = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
-        $result = $document[SimulatorConverter::KEY_QUESTIONS] ?? null;
+        $fields = RawData::fields($document);
+        $result = $fields[SimulatorConverter::KEY_QUESTIONS] ?? null;
         $isList = (is_array($result) && array_is_list($result));
 
         if (false === $isList) {
@@ -124,19 +126,20 @@ final readonly class SimulatorJsonReader
      */
     private function question(Track $track, mixed $entry, string $path): SourceQuestion
     {
-        $text = $entry[SimulatorConverter::KEY_TEXT] ?? null;
-        $answers = $entry[SimulatorConverter::KEY_ANSWERS] ?? null;
-        $correctLabels = $entry[SimulatorConverter::KEY_CORRECT] ?? null;
-        $docPath = $entry[SimulatorConverter::KEY_DOC] ?? null;
-        $help = $entry[SimulatorConverter::KEY_HELP] ?? null;
-        $isUsable = (is_string($text) && is_array($answers) && is_array($correctLabels));
-        $isUsable = $isUsable && ((null === $docPath) || is_string($docPath)) && ((null === $help) || is_string($help));
+        $fields = RawData::fields($entry);
+        $text = $fields[SimulatorConverter::KEY_TEXT] ?? null;
+        $answers = $fields[SimulatorConverter::KEY_ANSWERS] ?? null;
+        $correctLabels = $fields[SimulatorConverter::KEY_CORRECT] ?? null;
+        $docPath = $fields[SimulatorConverter::KEY_DOC] ?? null;
+        $help = $fields[SimulatorConverter::KEY_HELP] ?? null;
+        $hasShape = (is_string($text) && is_array($answers) && is_array($correctLabels));
+        $hasOptionals = (((null === $docPath) || is_string($docPath)) && ((null === $help) || is_string($help)));
 
-        if (false === $isUsable) {
+        if ((false === $hasShape) || (false === $hasOptionals)) {
             throw new UnexpectedValueException("{$path} holds an entry of the wrong shape.");
         }
 
-        $sourceAnswers = $this->answers($answers, $correctLabels);
+        $sourceAnswers = $this->answers($answers, $correctLabels, $path);
         $category = $this->category($text, $docPath);
 
         return new SourceQuestion(
@@ -155,14 +158,21 @@ final readonly class SimulatorJsonReader
      *
      * @param array<mixed> $answers
      * @param array<mixed> $correctLabels
+     * @param string $path
      *
      * @return list<SourceAnswer>
      */
-    private function answers(array $answers, array $correctLabels): array
+    private function answers(array $answers, array $correctLabels, string $path): array
     {
         $result = [];
 
         foreach ($answers as $label => $answerText) {
+            $isText = ((null === $answerText) || is_scalar($answerText));
+
+            if (false === $isText) {
+                throw new UnexpectedValueException("{$path} holds an answer that is not text.");
+            }
+
             $labelText = (string)$label;
             $isCorrect = in_array($labelText, $correctLabels, strict: true);
             $result[] = new SourceAnswer($labelText, (string)$answerText, $isCorrect);

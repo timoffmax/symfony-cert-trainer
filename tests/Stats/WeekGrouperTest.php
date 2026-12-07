@@ -30,14 +30,14 @@ final class WeekGrouperTest extends TestCase
     #[DataProvider('times')]
     public function testUtcTimeFallsIntoTheIsoWeekOfTheLocalTime(string $timezone, string $utcTime, string $expected): void
     {
-        self::assertSame($expected, (new WeekGrouper($timezone))->weekOf($utcTime));
+        self::assertSame($expected, new WeekGrouper($timezone)->weekOf($utcTime));
     }
 
     public function testRecentWeeksEndWithTheLocalWeekOfNowOldestFirstAcrossTheYearEnd(): void
     {
         $now = new DateTimeImmutable('2027-01-03 22:30', new DateTimeZone('UTC'));
 
-        self::assertSame(['2026-W52', '2026-W53', '2027-W01'], (new WeekGrouper('Europe/Helsinki'))->recentWeeks($now, 3));
-        self::assertSame(['2026-W51', '2026-W52', '2026-W53'], (new WeekGrouper('UTC'))->recentWeeks($now, 3));
+        self::assertSame(['2026-W52', '2026-W53', '2027-W01'], new WeekGrouper('Europe/Helsinki')->recentWeeks($now, 3));
+        self::assertSame(['2026-W51', '2026-W52', '2026-W53'], new WeekGrouper('UTC')->recentWeeks($now, 3));
     }
 }

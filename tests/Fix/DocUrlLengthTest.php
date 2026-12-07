@@ -10,7 +10,7 @@ use App\Fix\FixFormParser;
 use App\Tests\QuestionFactoryTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpFoundation\InputBag;
+use Symfony\Component\HttpFoundation\Request;
 use UnexpectedValueException;
 
 final class DocUrlLengthTest extends TestCase
@@ -31,8 +31,8 @@ final class DocUrlLengthTest extends TestCase
     #[DataProvider('links')]
     public function testFormAndFileCountTheLinkInCharacters(string $docUrl, bool $isAccepted): void
     {
-        $input = new InputBag(['status' => 'disputed', 'note' => '', 'doc_url' => $docUrl]);
-        $formResult = (new FixFormParser())->parse($input, $this->makeQuestion('q'));
+        $input = Request::create('/', Request::METHOD_POST, ['status' => 'disputed', 'note' => '', 'doc_url' => $docUrl])->request;
+        $formResult = new FixFormParser()->parse($input, $this->makeQuestion('q'));
 
         self::assertSame($isAccepted, null !== $formResult->input, implode(' ', $formResult->errors));
         self::assertSame($isAccepted, $this->fileAccepts($docUrl));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Doctrine\DbValue;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DbalException;
 
@@ -32,7 +33,8 @@ final readonly class SqliteIntegrityChecker implements IntegrityChecker
 
         try {
             $rows = $connection->fetchFirstColumn(self::QUERY);
-            $lines = array_map('strval', $rows);
+            $toString = DbValue::toString(...);
+            $lines = array_map($toString, $rows);
             $result = (self::HEALTHY === $lines) ? [] : $lines;
         } catch (DbalException $exception) {
             $result = [$exception->getMessage()];

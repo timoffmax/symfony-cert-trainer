@@ -47,9 +47,9 @@ final class SimulatorConverterTest extends TestCase
         $json = $converter->convert("{$directory}/{$name}.php");
 
         self::assertSame(file_get_contents("{$directory}/{$name}.json"), $json);
-        $document = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
-        self::assertCount($questionCount, $document['questions']);
-        self::assertSame(hash_file('sha256', "{$directory}/{$name}.php"), $document['sourceSha256']);
+        $document = $this->decode($json);
+        self::assertCount($questionCount, $this->questions($document));
+        self::assertSame(hash_file('sha256', "{$directory}/{$name}.php"), $document['sourceSha256'] ?? null);
     }
 
     public function testSparseCorrectLabelsBecomeAList(): void
@@ -58,10 +58,10 @@ final class SimulatorConverterTest extends TestCase
             "<?php return [['text' => 'T: q', 'answers' => ['A' => 'a', 'B' => 'b', 'C' => 'c'], 'correctAnswers' => [0 => 'A', 2 => 'C']]];",
         );
 
-        $json = (new SimulatorConverter(new PhpArrayParser()))->convert($path);
+        $json = new SimulatorConverter(new PhpArrayParser())->convert($path);
 
-        $document = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame(['A', 'C'], $document['questions'][0]['correctAnswers']);
+        $questions = $this->questions($this->decode($json));
+        self::assertSame(['A', 'C'], $questions[0]['correctAnswers'] ?? null);
     }
 
     /**
@@ -84,7 +84,7 @@ final class SimulatorConverterTest extends TestCase
 
         $this->expectException(UnexpectedValueException::class);
 
-        (new SimulatorConverter(new PhpArrayParser()))->convert($path);
+        new SimulatorConverter(new PhpArrayParser())->convert($path);
     }
 
     private function writePhp(string $code): string
@@ -93,5 +93,35 @@ final class SimulatorConverterTest extends TestCase
         file_put_contents($path, $code);
 
         return $path;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function decode(string $json): array
+    {
+        $result = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($result);
+
+        return $result;
+    }
+
+    /**
+     * @param array<mixed> $document
+     *
+     * @return list<array<mixed>>
+     */
+    private function questions(array $document): array
+    {
+        $questions = $document['questions'] ?? null;
+        self::assertIsList($questions);
+        $result = [];
+
+        foreach ($questions as $question) {
+            self::assertIsArray($question);
+            $result[] = $question;
+        }
+
+        return $result;
     }
 }

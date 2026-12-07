@@ -10,7 +10,7 @@ use App\Tests\QuestionFactoryTrait;
 use App\Tests\QuizBrowserTrait;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\Clock\ClockInterface;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,12 +31,14 @@ final class TimedExamControllerTest extends WebTestCase
 
     private const int SYMFONY_QUESTION_COUNT = 5;
 
-    private ClockInterface $clock;
+    private MockClock $clock;
 
     protected function setUp(): void
     {
-        $this->clock = self::mockTime(self::STARTED_AT);
-        $this->client = static::createClient();
+        $clock = self::mockTime(self::STARTED_AT);
+        self::assertInstanceOf(MockClock::class, $clock);
+        $this->clock = $clock;
+        $this->client = self::createClient();
         $this->connection = $this->resetDatabase($this->client->getKernel());
         $this->seedQuestions();
         $this->logIn();
@@ -441,10 +443,10 @@ final class TimedExamControllerTest extends WebTestCase
 
     private function seedQuestions(): void
     {
-        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $questions = [];
 
-        for ($index = 1; self::SYMFONY_QUESTION_COUNT >= $index; $index++) {
+        for ($index = 1; self::SYMFONY_QUESTION_COUNT >= $index; ++$index) {
             $questions[] = $this->makeQuestion("sf{$index}", [true, false, true, false]);
         }
 

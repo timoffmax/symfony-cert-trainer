@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Controller;
 
 use App\Tests\OwnerCredentials;
-use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,9 +23,8 @@ final class SecurityControllerTest extends WebTestCase
 
     protected function setUp(): void
     {
-        $this->client = static::createClient();
-        $pool = static::getContainer()->get(self::THROTTLING_POOL);
-        self::assertInstanceOf(CacheItemPoolInterface::class, $pool);
+        $this->client = self::createClient();
+        $pool = self::getContainer()->get(self::THROTTLING_POOL);
         $pool->clear();
     }
 
@@ -158,7 +156,7 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testSixthAttemptIsThrottledEvenWithGoodPassword(): void
     {
-        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
+        for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; ++$attempt) {
             $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::WRONG_PASSWORD);
             $this->client->followRedirect();
             self::assertSelectorTextContains('.alert-error', 'Invalid credentials.');
@@ -175,7 +173,7 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testGoodLoginResetsFailedAttempts(): void
     {
-        for ($attempt = 1; $attempt < self::MAX_ATTEMPTS; $attempt++) {
+        for ($attempt = 1; $attempt < self::MAX_ATTEMPTS; ++$attempt) {
             $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::WRONG_PASSWORD);
         }
 

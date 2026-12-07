@@ -31,7 +31,7 @@ final readonly class WeakSpotFinder
             }
         }
 
-        usort($result, static fn(WeakSpot $left, WeakSpot $right): int => strcmp($right->lastWrongAt, $left->lastWrongAt));
+        usort($result, static fn (WeakSpot $left, WeakSpot $right): int => strcmp($right->lastWrongAt, $left->lastWrongAt));
 
         return $result;
     }
@@ -47,7 +47,7 @@ final readonly class WeakSpotFinder
     {
         $result = [];
         $ordered = $events;
-        usort($ordered, static fn(AnswerEvent $left, AnswerEvent $right): int => strcmp($left->answeredAt, $right->answeredAt));
+        usort($ordered, static fn (AnswerEvent $left, AnswerEvent $right): int => strcmp($left->answeredAt, $right->answeredAt));
 
         foreach ($ordered as $event) {
             $result[$event->questionId][] = $event;
@@ -74,10 +74,10 @@ final readonly class WeakSpotFinder
         $lastWrongAt = null;
 
         foreach ($history as $event) {
-            $rightStreak++;
+            ++$rightStreak;
 
             if (false === $event->isCorrect) {
-                $wrongCount++;
+                ++$wrongCount;
                 $rightStreak = 0;
                 $lastWrongAt = $event->answeredAt;
             }

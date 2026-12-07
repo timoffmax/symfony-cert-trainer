@@ -23,10 +23,11 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Clock\Test\ClockSensitiveTrait;
+use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\HttpKernel\KernelInterface;
 
 final class DatabaseBackupTest extends KernelTestCase
 {
@@ -35,15 +36,17 @@ final class DatabaseBackupTest extends KernelTestCase
     use QuestionFactoryTrait;
     use TempDirectoryTrait;
 
+    private KernelInterface $bootedKernel;
+
     private Connection $connection;
 
     private string $directory;
 
     protected function setUp(): void
     {
-        $kernel = static::bootKernel();
-        $this->connection = $this->resetDatabase($kernel);
-        static::mockTime(new DateTimeImmutable('2026-12-07 03:30:00 UTC'));
+        $this->bootedKernel = self::bootKernel();
+        $this->connection = $this->resetDatabase($this->bootedKernel);
+        self::mockTime(new DateTimeImmutable('2026-12-07 03:30:00 UTC'));
         $this->directory = $this->createTempDirectory('backup');
     }
 
@@ -55,7 +58,7 @@ final class DatabaseBackupTest extends KernelTestCase
 
     public function testCopiesTheCurrentRowsAndExportsTheFixes(): void
     {
-        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $entityManager->persist($this->makeQuestion('kept', [true, false]));
         $entityManager->flush();
 
@@ -68,10 +71,13 @@ final class DatabaseBackupTest extends KernelTestCase
         self::assertSame(['cert-20261207T033000Z.sqlite', 'fixes-20261207T033000Z.json'], $this->names());
 
         $copy = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => $report->databaseFile]);
-        self::assertSame(1, (int)$copy->fetchOne('SELECT COUNT(*) FROM question'));
+        $count = $copy->fetchOne('SELECT COUNT(*) FROM question');
+        self::assertIsNumeric($count);
+        self::assertSame(1, (int)$count);
         $copy->close();
 
-        $fixes = json_decode((string)file_get_contents((string)$report->fixesFile), associative: true, flags: JSON_THROW_ON_ERROR);
+        $fixes = json_decode((string)file_get_contents($report->fixesFile), associative: true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($fixes);
         self::assertSame([], $fixes['fixes']);
     }
 
@@ -82,12 +88,12 @@ final class DatabaseBackupTest extends KernelTestCase
         $report = $this->backup()->run($folder);
 
         self::assertSame(BackupStatus::Created, $report->status);
-        self::assertSame(0700, fileperms($folder) & 0777);
+        self::assertSame(0o700, fileperms($folder) & 0o777);
     }
 
     public function testKeepsTheNewestFourteenBackups(): void
     {
-        for ($day = 1; $day <= 15; $day++) {
+        for ($day = 1; $day <= 15; ++$day) {
             $stamp = sprintf('202611%02dT033000Z', $day);
             touch("{$this->directory}/cert-{$stamp}.sqlite");
             touch("{$this->directory}/fixes-{$stamp}.json");
@@ -114,7 +120,7 @@ final class DatabaseBackupTest extends KernelTestCase
         $missing = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'path' => "{$this->directory}/missing.sqlite"]);
         $backup = new DatabaseBackup(
             $missing,
-            static::getContainer()->get(FixExporter::class),
+            self::getContainer()->get(FixExporter::class),
             new AtomicFileWriter(),
             new SqliteIntegrityChecker(),
             new MockClock(),
@@ -131,7 +137,7 @@ final class DatabaseBackupTest extends KernelTestCase
 
     public function testCommandPrintsTheFilesAndSucceeds(): void
     {
-        $application = new Application(static::$kernel);
+        $application = new Application($this->bootedKernel);
         $tester = new CommandTester($application->find('app:db:backup'));
 
         self::assertSame(Command::SUCCESS, $tester->execute(['--dir' => $this->directory]));
@@ -189,7 +195,7 @@ final class DatabaseBackupTest extends KernelTestCase
     public function testCommandFailsWhenTheFixesExportFails(): void
     {
         mkdir("{$this->directory}/fixes-20261207T033000Z.json/blocker", recursive: true);
-        $application = new Application(static::$kernel);
+        $application = new Application($this->bootedKernel);
         $tester = new CommandTester($application->find('app:db:backup'));
 
         self::assertSame(Command::FAILURE, $tester->execute(['--dir' => $this->directory]));
@@ -203,14 +209,16 @@ final class DatabaseBackupTest extends KernelTestCase
         $this->seedStamps($this->directory, '202611', 20);
         $this->seedStamps($preStart, '202612', 5);
         $dailyBefore = $this->names();
+        $databaseFile = null;
 
-        for ($minute = 0; $minute < 7; $minute++) {
-            static::mockTime(new DateTimeImmutable("2026-12-07 03:0{$minute}:00 UTC"));
+        for ($minute = 0; $minute < 7; ++$minute) {
+            self::mockTime(new DateTimeImmutable("2026-12-07 03:0{$minute}:00 UTC"));
             $report = $this->backup()->run($this->directory, BackupKind::PreStart);
             self::assertSame(BackupStatus::Created, $report->status);
+            $databaseFile = $report->databaseFile;
         }
 
-        self::assertSame("{$preStart}/cert-20261207T030600Z.sqlite", $report->databaseFile);
+        self::assertSame("{$preStart}/cert-20261207T030600Z.sqlite", $databaseFile);
         self::assertSame($dailyBefore, $this->names());
         $preStartNames = array_values(array_diff(scandir($preStart), ['.', '..']));
         // The 7 new copies come without a fixes export; 3 seeded pairs fill the 10 kept stamps.
@@ -238,7 +246,7 @@ final class DatabaseBackupTest extends KernelTestCase
 
     public function testCommandPreStartPrintsItsOwnKeepCount(): void
     {
-        $application = new Application(static::$kernel);
+        $application = new Application($this->bootedKernel);
         $tester = new CommandTester($application->find('app:db:backup'));
 
         self::assertSame(Command::SUCCESS, $tester->execute(['--dir' => $this->directory, '--pre-start' => true]));
@@ -252,12 +260,12 @@ final class DatabaseBackupTest extends KernelTestCase
 
     private function backup(): DatabaseBackup
     {
-        return static::getContainer()->get(DatabaseBackup::class);
+        return self::getContainer()->get(DatabaseBackup::class);
     }
 
     private function failingCheckBackup(): DatabaseBackup
     {
-        $checker = new class () implements IntegrityChecker {
+        $checker = new class implements IntegrityChecker {
             public function problems(string $file): array
             {
                 return ['page 3 is damaged'];
@@ -266,7 +274,7 @@ final class DatabaseBackupTest extends KernelTestCase
 
         return new DatabaseBackup(
             $this->connection,
-            static::getContainer()->get(FixExporter::class),
+            self::getContainer()->get(FixExporter::class),
             new AtomicFileWriter(),
             $checker,
             Clock::get(),
@@ -275,7 +283,7 @@ final class DatabaseBackupTest extends KernelTestCase
 
     private function seedStamps(string $directory, string $month, int $count): void
     {
-        for ($day = 1; $day <= $count; $day++) {
+        for ($day = 1; $day <= $count; ++$day) {
             $stamp = sprintf('%s%02dT033000Z', $month, $day);
             touch("{$directory}/cert-{$stamp}.sqlite");
             touch("{$directory}/fixes-{$stamp}.json");

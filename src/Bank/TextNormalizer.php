@@ -29,7 +29,7 @@ final readonly class TextNormalizer
     {
         $composed = Normalizer::normalize($text, Normalizer::FORM_C);
 
-        if (false === $composed) {
+        if (false === is_string($composed)) {
             throw new UnexpectedValueException('A bank text is not valid UTF-8.');
         }
 

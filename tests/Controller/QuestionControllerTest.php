@@ -12,6 +12,7 @@ use App\Enum\Relevance;
 use App\Enum\Track;
 use App\Security\OwnerUserProvider;
 use App\Tests\AttemptFactoryTrait;
+use App\Tests\DatabaseReadTrait;
 use App\Tests\MigratedDatabaseTrait;
 use App\Tests\OwnerCredentials;
 use App\Tests\QuestionFactoryTrait;
@@ -26,6 +27,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class QuestionControllerTest extends WebTestCase
 {
     use AttemptFactoryTrait;
+    use DatabaseReadTrait;
     use MigratedDatabaseTrait;
     use QuestionFactoryTrait;
 
@@ -40,9 +42,9 @@ final class QuestionControllerTest extends WebTestCase
 
     protected function setUp(): void
     {
-        $this->client = static::createClient();
+        $this->client = self::createClient();
         $this->connection = $this->resetDatabase($this->client->getKernel());
-        $this->entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $this->questions = [
             'form' => $this->makeQuestion('form', text: 'Which class builds a form?'),
             'percent' => $this->makeQuestion('percent', text: 'What does 100% coverage mean?'),
@@ -55,7 +57,7 @@ final class QuestionControllerTest extends WebTestCase
         }
 
         $this->entityManager->flush();
-        $provider = static::getContainer()->get(OwnerUserProvider::class);
+        $provider = self::getContainer()->get(OwnerUserProvider::class);
         $this->client->loginUser($provider->loadUserByIdentifier(OwnerCredentials::USERNAME));
     }
 
@@ -118,8 +120,9 @@ final class QuestionControllerTest extends WebTestCase
 
         self::assertResponseRedirects("/questions/{$this->id('form')}");
         $fix = $this->connection->fetchAssociative('SELECT status, correct_keys, note, doc_url FROM question_fix');
+        self::assertIsArray($fix);
         self::assertSame(['overridden', '["form-b"]', 'B is right', 'https://symfony.com/doc/8.0/forms.html'], array_values($fix));
-        self::assertSame(1, (int)$this->connection->fetchOne('SELECT correct_count FROM attempt WHERE id = ?', [$attempt->getId()]));
+        self::assertSame(1, $this->fetchInt($this->connection, 'SELECT correct_count FROM attempt WHERE id = ?', [$attempt->getId()]));
         $this->client->followRedirect();
         self::assertSelectorTextContains('.alert-notice', 'graded again');
         self::assertSelectorExists('input[name="correct_keys[]"][value="form-b"][checked]');
@@ -133,7 +136,7 @@ final class QuestionControllerTest extends WebTestCase
         $this->postFix('form', ['status' => 'none']);
 
         self::assertResponseRedirects();
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
     }
 
     /**
@@ -159,7 +162,7 @@ final class QuestionControllerTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.fix-panel .alert-error', $error);
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
     }
 
     public function testFixPostNeedsItsCsrfToken(): void
@@ -167,7 +170,7 @@ final class QuestionControllerTest extends WebTestCase
         $this->client->request('POST', "/questions/{$this->id('form')}/fix", ['status' => 'excluded']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question_fix'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
         $this->client->request('GET', "/questions/{$this->id('form')}/fix");
         self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
     }
@@ -213,7 +216,7 @@ final class QuestionControllerTest extends WebTestCase
         }
 
         return $crawler->filter('table.questions tbody tr td:first-child')->each(
-            static fn($cell): string => $namesById[trim($cell->text())],
+            static fn ($cell): string => $namesById[trim($cell->text())],
         );
     }
 

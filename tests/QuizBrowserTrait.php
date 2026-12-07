@@ -6,6 +6,7 @@ namespace App\Tests;
 
 use App\Security\OwnerUserProvider;
 use Doctrine\DBAL\Connection;
+use DOMElement;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DomCrawler\Crawler;
 
@@ -14,6 +15,8 @@ use Symfony\Component\DomCrawler\Crawler;
  */
 trait QuizBrowserTrait
 {
+    use DatabaseReadTrait;
+
     private KernelBrowser $client;
 
     private Connection $connection;
@@ -34,7 +37,7 @@ trait QuizBrowserTrait
         $token = $this->tokenFromPage('/quiz/new', 'form.setup-form input[name="_token"]');
         $this->client->request('POST', '/quiz', ['_token' => $token] + $fields);
         self::assertResponseRedirects('/quiz/q/1');
-        $this->attemptId = (int)$this->connection->fetchOne('SELECT MAX(id) FROM attempt');
+        $this->attemptId = $this->fetchInt($this->connection, 'SELECT MAX(id) FROM attempt');
 
         return $this->attemptId;
     }
@@ -47,7 +50,9 @@ trait QuizBrowserTrait
         $result = [];
 
         foreach ($crawler->filter("{$formSelector} input[type=\"hidden\"]") as $input) {
-            $result[$input->getAttribute('name')] = $input->getAttribute('value');
+            if ($input instanceof DOMElement) {
+                $result[$input->getAttribute('name')] = $input->getAttribute('value');
+            }
         }
 
         return $result;
@@ -79,7 +84,7 @@ trait QuizBrowserTrait
     {
         $answers = $this->itemAnswers($position);
 
-        return array_values(array_column(array_filter($answers, static fn(array $answer): bool => $answer['correct']), 'key'));
+        return array_column(array_filter($answers, static fn (array $answer): bool => $answer['correct']), 'key');
     }
 
     /**
@@ -89,7 +94,7 @@ trait QuizBrowserTrait
     {
         $answers = $this->itemAnswers($position);
 
-        return array_values(array_column(array_filter($answers, static fn(array $answer): bool => false === $answer['correct']), 'key'));
+        return array_column(array_filter($answers, static fn (array $answer): bool => false === $answer['correct']), 'key');
     }
 
     /**
@@ -101,8 +106,19 @@ trait QuizBrowserTrait
             'SELECT q.answers FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.position = ? AND i.attempt_id = ?',
             [$position, $this->attemptId],
         );
+        self::assertIsString($json);
+        $answers = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($answers);
+        $result = [];
 
-        return json_decode((string)$json, associative: true, flags: JSON_THROW_ON_ERROR);
+        foreach ($answers as $answer) {
+            self::assertIsArray($answer);
+            self::assertIsString($answer['key']);
+            self::assertIsBool($answer['correct']);
+            $result[] = ['key' => $answer['key'], 'correct' => $answer['correct']];
+        }
+
+        return $result;
     }
 
     /**
@@ -112,8 +128,8 @@ trait QuizBrowserTrait
     {
         $row = $this->connection->fetchAssociative('SELECT * FROM attempt_item WHERE position = ? AND attempt_id = ?', [$position, $this->attemptId]);
         self::assertIsArray($row);
-        $row['is_correct'] = (null === $row['is_correct']) ? null : (int)$row['is_correct'];
-        $row['was_scored'] = (int)$row['was_scored'];
+        $row['is_correct'] = $this->nullableIntCell($row, 'is_correct');
+        $row['was_scored'] = $this->intCell($row, 'was_scored');
 
         return $row;
     }
@@ -127,7 +143,7 @@ trait QuizBrowserTrait
         self::assertIsArray($row);
 
         foreach (['length', 'scored_count', 'correct_count'] as $column) {
-            $row[$column] = (int)$row[$column];
+            $row[$column] = $this->intCell($row, $column);
         }
 
         return $row;

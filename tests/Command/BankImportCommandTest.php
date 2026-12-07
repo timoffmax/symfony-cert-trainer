@@ -38,13 +38,15 @@ final class BankImportCommandTest extends KernelTestCase
         self::assertSame(Command::SUCCESS, $tester->execute(['--dry-run' => true]));
 
         self::assertSame(3, substr_count($tester->getDisplay(), '(dry run, nothing written)'));
-        $connection = static::getContainer()->get('doctrine.dbal.default_connection');
-        self::assertSame(0, (int)$connection->fetchOne('SELECT COUNT(*) FROM question'));
+        $connection = self::getContainer()->get('doctrine.dbal.default_connection');
+        $count = $connection->fetchOne('SELECT COUNT(*) FROM question');
+        self::assertIsNumeric($count);
+        self::assertSame(0, (int)$count);
     }
 
     private function tester(): CommandTester
     {
-        $kernel = static::bootKernel();
+        $kernel = self::bootKernel();
         $this->resetDatabase($kernel);
         $application = new Application($kernel);
 

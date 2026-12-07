@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use SplFileInfo;
 
 /** The code style passes a boolean literal argument only by name (`strict: true`), never by position. */
 final class NamedBooleanArgumentTest extends TestCase
@@ -34,6 +35,8 @@ final class NamedBooleanArgumentTest extends TestCase
             $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS));
 
             foreach ($files as $file) {
+                self::assertInstanceOf(SplFileInfo::class, $file);
+
                 if ('php' === $file->getExtension()) {
                     $path = $file->getPathname();
                     $findings = [...$findings, ...$this->findingsOf((string)file_get_contents($path), $path)];
@@ -58,6 +61,9 @@ final class NamedBooleanArgumentTest extends TestCase
         yield 'default value' => ['<?php function foo(bool $a = true, bool $b = false) {}', []];
     }
 
+    /**
+     * @param list<string> $expected
+     */
     #[DataProvider('snippets')]
     public function testScannerFlagsOnlyPositionalBooleanArguments(string $code, array $expected): void
     {
@@ -69,7 +75,7 @@ final class NamedBooleanArgumentTest extends TestCase
      */
     private function findingsOf(string $code, string $label): array
     {
-        $tokens = array_values(array_filter(token_get_all($code), fn(array|string $token): bool => false === in_array($this->idOf($token), self::SKIPPED_TOKENS, strict: true)));
+        $tokens = array_values(array_filter(token_get_all($code), fn (array|string $token): bool => false === in_array($this->idOf($token), self::SKIPPED_TOKENS, strict: true)));
         $openCalls = [];
         $findings = [];
 
@@ -98,6 +104,9 @@ final class NamedBooleanArgumentTest extends TestCase
         return $findings;
     }
 
+    /**
+     * @param array{int, string, int}|string $token
+     */
     private function idOf(array|string $token): int|string
     {
         return is_array($token) ? $token[0] : $token;

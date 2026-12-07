@@ -17,6 +17,7 @@ use App\Stats\WeakQuestions;
 use App\Stats\WeekGrouper;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -144,11 +145,11 @@ final class StatsController extends AbstractController
      *
      * @param Request $request
      *
-     * @return Response
+     * @return RedirectResponse
      */
     #[Route('/drill', name: self::ROUTE_DRILL, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_DRILL)]
-    public function drill(Request $request): Response
+    public function drill(Request $request): RedirectResponse
     {
         $topicValue = $request->request->getString(self::FIELD_TOPIC);
         $topic = ExamTopic::tryFrom($topicValue);
@@ -195,9 +196,9 @@ final class StatsController extends AbstractController
      *
      * @param string $message
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function refuseDrill(string $message): Response
+    private function refuseDrill(string $message): RedirectResponse
     {
         $this->addFlash(QuizController::FLASH_ERROR, $message);
 
@@ -210,9 +211,9 @@ final class StatsController extends AbstractController
      * @param ExamTopic|null $topic
      * @param int $length
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function startDrill(?ExamTopic $topic, int $length): Response
+    private function startDrill(?ExamTopic $topic, int $length): RedirectResponse
     {
         $weakQuestions = $this->weakQuestions->find($topic);
         $questions = [];
@@ -234,9 +235,9 @@ final class StatsController extends AbstractController
      * @param array<int, Question> $questions
      * @param int $length
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function openDrill(array $questions, int $length): Response
+    private function openDrill(array $questions, int $length): RedirectResponse
     {
         $setup = QuizSetup::drill($length);
         $attempt = $this->quizRunner->startWith($setup, $questions);

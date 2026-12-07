@@ -27,7 +27,7 @@ final readonly class WeekGrouper
      *
      * @param string $timezoneName
      */
-    public function __construct(#[Autowire('%app.timezone%')] string $timezoneName)
+    public function __construct(#[Autowire(param: 'app.timezone')] string $timezoneName)
     {
         $this->timezone = new DateTimeZone($timezoneName);
     }
@@ -63,7 +63,7 @@ final readonly class WeekGrouper
         $week = new DateInterval(self::ONE_WEEK);
         $time = $localNow;
 
-        for ($index = 0; $index < $count; $index++) {
+        for ($index = 0; $index < $count; ++$index) {
             $newestFirst[] = $time->format(self::WEEK_FORMAT);
             $time = $time->sub($week);
         }

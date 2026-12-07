@@ -127,7 +127,7 @@ final readonly class DocLinkMapper
 
         if ((null !== $page) && (null === $result)) {
             $segments = explode(self::PATH_SEPARATOR, $page);
-            $lastSegment = (string)end($segments);
+            $lastSegment = end($segments);
             $pattern = rawurlencode($lastSegment);
             $lookupBase = self::PHP_LOOKUP_BASE;
             $result = "{$lookupBase}{$pattern}";

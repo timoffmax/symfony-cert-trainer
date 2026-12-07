@@ -13,7 +13,8 @@ that departs from either gives the reason in its description.
 - Composer: `tools/composer` (the host `composer` when it exists, else the pinned phar through `tools/php`).
   Use `--no-scripts`; `config.platform` pins php 8.6.0 and ext-pdo_sqlite.
 - Packages: the Symfony components in docs/plan.md "Packages", plus doctrine/orm, doctrine/doctrine-bundle,
-  doctrine/doctrine-migrations-bundle and phpunit/phpunit. Discuss a new package in an issue first.
+  doctrine/doctrine-migrations-bundle and phpunit/phpunit. Dev tools: PHPStan (with its symfony, doctrine, phpunit,
+  strict-rules and deprecation-rules extensions), PHP-CS-Fixer and Rector. Discuss a new package in an issue first.
 - Symfony 8.2: each component has its own root config key (`doctrine:`, `security:`, `twig:`, `cache:`...). Read
   `config/reference.php` for the options. Prefer attributes.
 - Deploy files: the units, the Caddyfile and the cron are templates in `deploy/templates/`. `deploy/render-site`
@@ -36,3 +37,12 @@ that departs from either gives the reason in its description.
   session, never the request. Output only through Twig autoescape. No outbound connection from the app.
 - Tests: phpunit, no network, SQLite in a temp file, `MockClock` for time. Run `make test` and `make lint`.
 - The question banks are data: never `include`/`require` a file under `banks/`.
+
+## Before a pull request
+
+1. Run `make qa`. It runs the lint, the Composer checks, PHPStan, PHP-CS-Fixer, Rector and the tests.
+2. Run `make coverage` (it needs a PHP with pcov or Xdebug). The line coverage must stay at `COVERAGE_MIN` or above.
+3. If you changed a shell script, run `make shellcheck`.
+
+PHPStan, PHP-CS-Fixer and Rector need a regular PHP CLI 8.4 or later (`QA_PHP`, default `php`), not the FrankenPHP
+binary. Without a host PHP, run the checks in the dev image (README "Quality checks"). CI runs the same checks.

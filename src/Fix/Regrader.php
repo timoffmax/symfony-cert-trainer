@@ -49,7 +49,7 @@ final readonly class Regrader
                 $this->itemGrader->grade($item, $fix, countsUnanswered: $countsUnanswered);
                 $attemptId = (int)$attempt->getId();
                 $attempts[$attemptId] = $attempt;
-                $result++;
+                ++$result;
             }
         }
 

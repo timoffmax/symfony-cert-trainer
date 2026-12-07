@@ -36,6 +36,7 @@ final class BankImportRepository extends ServiceEntityRepository
      */
     public function findLatest(Pack $pack): ?BankImport
     {
+        // @phpstan-ignore argument.type (phpstan-doctrine's repository stub predates SortDirection, which the ORM's findBy/findOneBy accept)
         return $this->findOneBy(['pack' => $pack], ['id' => SortDirection::Descending]);
     }
 }

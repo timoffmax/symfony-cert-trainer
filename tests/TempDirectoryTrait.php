@@ -7,6 +7,7 @@ namespace App\Tests;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use SplFileInfo;
 
 /**
  * Makes a fresh folder under the system temp folder and removes it with everything in it.
@@ -31,11 +32,13 @@ trait TempDirectoryTrait
         );
 
         foreach ($entries as $entry) {
-            $path = $entry->getPathname();
-            match ($entry->isDir()) {
-                true => rmdir($path),
-                false => unlink($path),
-            };
+            if ($entry instanceof SplFileInfo) {
+                $path = $entry->getPathname();
+                match ($entry->isDir()) {
+                    true => rmdir($path),
+                    false => unlink($path),
+                };
+            }
         }
 
         rmdir($directory);

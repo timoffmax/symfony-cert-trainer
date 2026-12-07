@@ -1,5 +1,7 @@
 # cert-trainer
 
+[![CI](https://github.com/timoffmax/symfony-cert-trainer/actions/workflows/ci.yml/badge.svg)](https://github.com/timoffmax/symfony-cert-trainer/actions/workflows/ci.yml)
+
 cert-trainer is a self-hosted web app that drills you for the Symfony 8 certification exam. It has one user and
 runs on your own computer or on a small Linux server (for example a NAS) in the LAN.
 
@@ -20,6 +22,9 @@ Use the app only on your own computer or on a trusted LAN. Do not use the same p
 - Weak questions and a drill run over them.
 - Corrections of bad bank answers (disputed, overridden or excluded). A correction rescores the past answers.
 - JSON export and import of the corrections, and daily SQLite backups in production.
+- A light and a dark theme. The app follows the light or dark setting of the operating system. The header button
+  selects System, Light or Dark. The choice stays in this browser only (`localStorage`), never on the server. Without
+  JavaScript the system setting applies and the button is hidden.
 
 ## Quick start (dev mode)
 
@@ -67,23 +72,57 @@ but `localhost` and `127.0.0.1` (http 400).
 ### Docker (optional)
 
 `compose.yaml` runs the same dev setup in the official `dunglas/frankenphp:1.14.1-php8.6.0` image
-(`dev/Dockerfile` adds make and the zip and mbstring extensions). The project folder is mounted, so the
-container and `make serve` share `vendor/` and `var/`.
+(`dev/Dockerfile` adds make, git, unzip, the zip and mbstring extensions and pcov). The project folder is mounted,
+so the container and `make serve` share `vendor/` and `var/`.
 
 ```bash
-DEV_PASSWORD='<12 characters or more>' UID="$(id -u)" GID="$(id -g)" docker compose up --build
+DEV_PASSWORD='<12 characters or more>' HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up --build
 ```
 
-Then open http://127.0.0.1:8790. The port is published on the loopback address of the host only.
+Then open http://127.0.0.1:8790. The port is published on the loopback address of the host only. Use
+`HOST_UID` and `HOST_GID`, not `UID` and `GID`: bash does not let a command set `UID`.
 
 ## Development
 
 - `make test`: the phpunit tests (no network; each run uses its own SQLite file). The timer test runs
   `public/js/timer.js` under Node.js and is skipped when `node` is not installed.
-- `make lint`: lint the container, the Twig templates and the YAML config.
+- `make lint`: run `make schema`, then lint the container, the Twig templates and the YAML config.
 - `make console ARGS='debug:router'`: any `bin/console` command.
 - `make dev-password`: write a new dev password hash.
 - `tools/composer ...`: Composer (add `--no-scripts`; the Symfony scripts call the FrankenPHP binary as PHP).
+
+### Quality checks
+
+Run `make qa` before you open a pull request. It runs `lint`, `composer-check`, `phpstan`, `cs`, `rector` and
+`test`.
+
+| Target | What it does |
+|---|---|
+| `make schema` | Run the migrations on an empty SQLite file, then `doctrine:schema:validate`. |
+| `make phpstan` | Warm up the test cache, then run PHPStan at level max (`phpstan.dist.neon`). |
+| `make cs` / `make cs-fix` | PHP-CS-Fixer (`.php-cs-fixer.dist.php`): show the diff / apply it. |
+| `make rector` / `make rector-fix` | Rector (`rector.php`): show the diff / apply it. |
+| `make composer-check` | `composer validate --strict` and `composer audit`. The audit needs internet access. |
+| `make coverage` | Run phpunit with coverage into `var/coverage` (clover and HTML). It fails below `COVERAGE_MIN` percent of the lines. |
+| `make shellcheck` | Run shellcheck on the shell scripts in `bin/`, `deploy/` and `tools/`. It skips when shellcheck is not installed. |
+
+PHPStan, PHP-CS-Fixer and Rector run under `QA_PHP` (default: `php`), a regular PHP CLI 8.4 or later. These tools
+start their worker processes through `PHP_BINARY`, and the FrankenPHP binary cannot do that. `make coverage` needs
+a PHP with pcov or Xdebug.
+
+The dev image has all of these tools. To run the checks in it:
+
+```bash
+docker compose run --rm --user "$(id -u):$(id -g)" app make qa PHP=php QA_PHP=php
+docker compose run --rm --user "$(id -u):$(id -g)" app make coverage PHP=php
+```
+
+CI (`.github/workflows/ci.yml`) runs on each push and pull request. It has four jobs:
+
+- `tests-runtime`: `make lint` and `make test` on the pinned FrankenPHP binary (sha256 checked).
+- `quality`: `make qa` and `make coverage` in the dev image. The coverage report is a build artifact.
+- `compat`: `make test PHP=php` on PHP 8.4 and 8.5.
+- `shellcheck`: `make shellcheck`.
 
 Commands of the app:
 
@@ -225,8 +264,9 @@ that keeps no correct answer is stored as disputed.
 | `deploy/render-site`, `deploy/install.sh`, `deploy/ensure-running` | Rendering, server install and the cron check. |
 | `deploy/site.env.example` | The keys of the git-ignored site file. |
 | `bin/deploy` | Build, render and rsync to the server. |
-| `dev/` | The dev Caddyfile and the Docker dev image. |
-| `tools/` | `php`, `composer` and the download scripts with their pinned checksums. |
+| `dev/` | The dev Caddyfile and the Docker dev and CI image. |
+| `tools/` | `php`, `composer`, the download scripts with their pinned checksums and `coverage-check.php`. |
+| `.github/workflows/` | The CI workflow. |
 | `docs/plan.md` | The original design note. |
 
 ## Question banks and credits

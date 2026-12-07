@@ -13,24 +13,32 @@ final class SqlitePragmaMiddlewareTest extends KernelTestCase
 
     public function testConnectionHasThePragmas(): void
     {
-        static::bootKernel();
-        $connection = static::getContainer()->get(Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
+        self::bootKernel();
+        $connection = self::getContainer()->get(Connection::class);
 
         self::assertSame('wal', $connection->fetchOne('PRAGMA journal_mode'));
-        self::assertSame(1, (int)$connection->fetchOne('PRAGMA foreign_keys'));
-        self::assertSame(5000, (int)$connection->fetchOne('PRAGMA busy_timeout'));
-        self::assertSame(self::SYNCHRONOUS_NORMAL, (int)$connection->fetchOne('PRAGMA synchronous'));
+        self::assertSame(1, $this->intOf($connection->fetchOne('PRAGMA foreign_keys')));
+        self::assertSame(5000, $this->intOf($connection->fetchOne('PRAGMA busy_timeout')));
+        self::assertSame(self::SYNCHRONOUS_NORMAL, $this->intOf($connection->fetchOne('PRAGMA synchronous')));
     }
 
     public function testTestDatabaseIsATempFile(): void
     {
-        static::bootKernel();
-        $connection = static::getContainer()->get(Connection::class);
-        self::assertInstanceOf(Connection::class, $connection);
+        self::bootKernel();
+        $connection = self::getContainer()->get(Connection::class);
 
-        $path = (string)$connection->fetchOne('SELECT file FROM pragma_database_list WHERE name = ?', ['main']);
+        $path = $connection->fetchOne('SELECT file FROM pragma_database_list WHERE name = ?', ['main']);
+        self::assertIsString($path);
+        $tempDirectory = sys_get_temp_dir();
+        self::assertNotSame('', $tempDirectory);
 
-        self::assertStringStartsWith(sys_get_temp_dir(), $path);
+        self::assertStringStartsWith($tempDirectory, $path);
+    }
+
+    private function intOf(mixed $value): int
+    {
+        self::assertIsNumeric($value);
+
+        return (int)$value;
     }
 }

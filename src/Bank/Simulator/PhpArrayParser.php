@@ -48,6 +48,19 @@ final readonly class PhpArrayParser
 
     private const int BYTE_MASK = 0xFF;
 
+    private const int MAX_CODE_POINT = 0x10FFFF;
+
+    private const int FIRST_SURROGATE = 0xD800;
+
+    private const int LAST_SURROGATE = 0xDFFF;
+
+    /** The most significant hex digits of a code point (0x10FFFF); a longer escape is out of range and is refused before hexdec. */
+    private const int MAX_CODE_POINT_DIGITS = 6;
+
+    private const string LEADING_ZEROS = '0';
+
+    private const int INVALID_CODE_POINT = -1;
+
     /**
      * Returns the value that the file returns.
      *
@@ -272,7 +285,7 @@ final readonly class PhpArrayParser
     /**
      * Returns the character of one matched escape sequence.
      *
-     * @param array<int, string|null> $match
+     * @param array<string|null> $match
      *
      * @return string
      */
@@ -307,7 +320,7 @@ final readonly class PhpArrayParser
     }
 
     /**
-     * Returns the byte of a \x escape.
+     * Returns the byte of a \x escape; its at most two digits always fit in one byte.
      *
      * @param string $digits
      *
@@ -316,8 +329,9 @@ final readonly class PhpArrayParser
     private function hexByte(string $digits): string
     {
         $value = (int)hexdec($digits);
+        $byte = ($value & self::BYTE_MASK);
 
-        return chr($value);
+        return chr($byte);
     }
 
     /**
@@ -329,14 +343,31 @@ final readonly class PhpArrayParser
      */
     private function unicodeCharacter(string $hexCodePoint): string
     {
-        $codePoint = (int)hexdec($hexCodePoint);
-        $result = mb_chr($codePoint);
+        $digits = ltrim($hexCodePoint, self::LEADING_ZEROS);
+        $isShort = (self::MAX_CODE_POINT_DIGITS >= strlen($digits));
+        $codePoint = $isShort ? (int)hexdec($hexCodePoint) : self::INVALID_CODE_POINT;
+        $isValid = $this->isValidCodePoint($codePoint);
 
-        if (false === $result) {
+        if (false === $isValid) {
             throw new UnexpectedValueException("The escape \\u{{$hexCodePoint}} is not a valid code point.");
         }
 
-        return $result;
+        return mb_chr($codePoint);
+    }
+
+    /**
+     * Tells whether UTF-8 can encode the code point: in the Unicode range and no surrogate, as mb_chr accepts.
+     *
+     * @param int $codePoint
+     *
+     * @return bool
+     */
+    private function isValidCodePoint(int $codePoint): bool
+    {
+        $isInRange = ((0 <= $codePoint) && (self::MAX_CODE_POINT >= $codePoint));
+        $isSurrogate = ((self::FIRST_SURROGATE <= $codePoint) && (self::LAST_SURROGATE >= $codePoint));
+
+        return ($isInRange && (false === $isSurrogate));
     }
 
     /**

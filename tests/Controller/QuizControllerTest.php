@@ -6,6 +6,7 @@ namespace App\Tests\Controller;
 
 use App\Entity\Attempt;
 use App\Entity\AttemptItem;
+use App\Entity\Question;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptSource;
 use App\Enum\Bank;
@@ -36,7 +37,7 @@ final class QuizControllerTest extends WebTestCase
 
     protected function setUp(): void
     {
-        $this->client = static::createClient();
+        $this->client = self::createClient();
         $this->connection = $this->resetDatabase($this->client->getKernel());
         $this->seedQuestions();
         $this->logIn();
@@ -171,7 +172,7 @@ final class QuizControllerTest extends WebTestCase
         self::assertSame(1, $attempt['correct_count']);
         $review = $this->client->followRedirect();
         self::assertSelectorTextContains('.pass-line', 'Pass line 70% (unofficial)');
-        self::assertSame(['Correct', 'Wrong', 'Not answered'], $review->filter('.verdict')->each(static fn(Crawler $node): string => $node->text()));
+        self::assertSame(['Correct', 'Wrong', 'Not answered'], $review->filter('.verdict')->each(static fn (Crawler $node): string => $node->text()));
         self::assertCount(1, $review->filter('.flag-mark'));
     }
 
@@ -201,7 +202,7 @@ final class QuizControllerTest extends WebTestCase
     {
         $firstId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '12']);
 
-        for ($position = 1; $position <= 10; $position++) {
+        for ($position = 1; $position <= 10; ++$position) {
             $this->answer($position, $this->wrongKeys($position), ['go' => 'next']);
         }
 
@@ -264,7 +265,7 @@ final class QuizControllerTest extends WebTestCase
         $tracks = $this->connection->fetchFirstColumn('SELECT q.track FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ?', [$attemptId]);
 
         self::assertCount(10, $tracks);
-        self::assertSame(1, count(array_keys($tracks, Track::Php->value, strict: true)));
+        self::assertCount(1, array_keys($tracks, Track::Php->value, strict: true));
     }
 
     public function testMixedDefaultLengthIs75(): void
@@ -281,7 +282,7 @@ final class QuizControllerTest extends WebTestCase
         $texts = $this->connection->fetchFirstColumn('SELECT q.text FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ?', [$attemptId]);
 
         self::assertCount(14 + 3, $texts);
-        self::assertSame(1, count(array_keys($texts, self::SHARED_TEXT, strict: true)));
+        self::assertCount(1, array_keys($texts, self::SHARED_TEXT, strict: true));
     }
 
     public function testCertificationyTakesOnlyTheTickedCategories(): void
@@ -303,7 +304,7 @@ final class QuizControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('.alert-error', 'Tick at least one certificationy category.');
         self::assertSame('500', $this->client->getCrawler()->filter('input[name="length"]')->attr('value'));
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM attempt'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
     }
 
     public function testAbandonClosesTheAttemptAndForgetsIt(): void
@@ -363,7 +364,7 @@ final class QuizControllerTest extends WebTestCase
     {
         $this->client->request('POST', '/quiz', self::TRAINING_SYMFONY + ['length' => '3']);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM attempt'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
 
         $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
         $before = $this->snapshot();
@@ -425,29 +426,29 @@ final class QuizControllerTest extends WebTestCase
 
     private function seedQuestions(): void
     {
-        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $questions = [];
 
-        for ($index = 1; $index <= 12; $index++) {
+        for ($index = 1; $index <= 12; ++$index) {
             $text = (1 === $index) ? self::SHARED_TEXT : null;
             $questions[] = $this->makeQuestion("sf{$index}", [true, false, true, false], docUrl: self::DOC_URL, text: $text);
         }
 
-        for ($index = 1; $index <= 2; $index++) {
+        for ($index = 1; $index <= 2; ++$index) {
             $questions[] = $this->makeQuestion("cache{$index}", category: 'HTTP Cache', relevance: Relevance::Legacy, docUrl: self::DOC_URL);
         }
 
-        for ($index = 1; $index <= 3; $index++) {
+        for ($index = 1; $index <= 3; ++$index) {
             $questions[] = $this->makeQuestion("php{$index}", track: Track::Php, category: 'Arrays');
         }
 
-        for ($index = 1; $index <= 3; $index++) {
+        for ($index = 1; $index <= 3; ++$index) {
             $questions[] = $this->makeQuestion("cf{$index}", bank: Bank::Certificationy);
         }
 
         $questions[] = $this->makeQuestion('cf-shared', bank: Bank::Certificationy, text: '  which class builds a FORM? ');
 
-        for ($index = 1; $index <= 2; $index++) {
+        for ($index = 1; $index <= 2; ++$index) {
             $questions[] = $this->makeQuestion("bundle{$index}", bank: Bank::Certificationy, category: 'Bundles', relevance: Relevance::Outdated);
         }
 
@@ -460,13 +461,13 @@ final class QuizControllerTest extends WebTestCase
 
     private function countActive(): int
     {
-        return (int)$this->connection->fetchOne("SELECT COUNT(*) FROM attempt WHERE status = 'active'");
+        return $this->fetchInt($this->connection, "SELECT COUNT(*) FROM attempt WHERE status = 'active'");
     }
 
     private function createOtherActiveAttempt(): int
     {
-        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
-        $question = $entityManager->getRepository(\App\Entity\Question::class)->findOneBy(['stableKey' => 'simulator:symfony:sf5']);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $question = $entityManager->getRepository(Question::class)->findOneBy(['stableKey' => 'simulator:symfony:sf5']);
         self::assertNotNull($question);
         $attempt = new Attempt(AttemptMode::Training, AttemptSource::Simulator, null, [], [(int)$question->getId()], 7, new DateTimeImmutable(), null);
         new AttemptItem($attempt, 1, $question, array_column($question->getAnswers(), 'key'));

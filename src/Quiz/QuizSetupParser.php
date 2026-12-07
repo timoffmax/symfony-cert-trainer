@@ -132,8 +132,9 @@ final readonly class QuizSetupParser
         $length = $this->length($values[self::FIELD_LENGTH], $mode, $scope);
         $errors = $this->withError($errors, (null === $length), self::ERROR_LENGTH);
         $setup = null;
+        $isComplete = (([] === $errors) && (null !== $source) && (null !== $mode) && (null !== $length));
 
-        if ([] === $errors) {
+        if (true === $isComplete) {
             $setup = new QuizSetup($source, $scope, $mode, $categoryKeys, $length);
         }
 
@@ -189,7 +190,7 @@ final readonly class QuizSetupParser
      */
     private function hasUnknownCategory(array $categoryKeys, array $categories): bool
     {
-        $knownKeys = array_map(static fn(CategoryOption $category): string => $category->key, $categories);
+        $knownKeys = array_map(static fn (CategoryOption $category): string => $category->key, $categories);
         $unknownKeys = array_diff($categoryKeys, $knownKeys);
 
         return ([] !== $unknownKeys);

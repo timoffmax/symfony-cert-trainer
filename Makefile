@@ -14,17 +14,43 @@ DEV_SECRET_FILE := .env.dev.local
 LOOPBACK_HOSTS := 127.0.0.1 localhost
 PHP_CHECK := exit(((PHP_VERSION_ID >= 80400) && extension_loaded('pdo_sqlite') && extension_loaded('mbstring')) ? 0 : 1);
 
-.PHONY: help setup runtime secret vendor database banks password dev-password serve console test lint deploy-dry-run
+# QA_PHP runs PHPStan, PHP-CS-Fixer and Rector: a regular PHP CLI 8.4+. These tools start their worker processes
+# through PHP_BINARY, and the FrankenPHP binary under tools/php cannot serve as PHP_BINARY. Xdebug is off for them.
+QA_PHP ?= php
+QA_RUN := $(QA_PHP) -d xdebug.mode=off
+# The schema check migrates this throwaway SQLite file (deleted before and after, with its -wal and -shm files).
+SCHEMA_DB := var/schema-check.sqlite
+SCHEMA_ENV := APP_ENV=test DATABASE_URL="sqlite:///$(CURDIR)/$(SCHEMA_DB)"
+# "make coverage" needs a PHP with pcov or Xdebug (the dev/Dockerfile image has pcov, off until this switch).
+COVERAGE_INI := -d pcov.enabled=1 -d xdebug.mode=coverage
+COVERAGE_DIR := var/coverage
+# The minimum line coverage in percent: the value measured in the dev/Dockerfile image, rounded down, minus 1.
+COVERAGE_MIN ?= 97
+SHELLCHECK ?= shellcheck
+SHELL_SCRIPTS := bin/deploy deploy/install.sh deploy/render-site deploy/ensure-running \
+	tools/php tools/composer tools/fetch-composer tools/fetch-frankenphp tools/sha256
+
+.PHONY: help setup runtime secret vendor database banks password dev-password serve console test lint schema \
+	phpstan cs cs-fix rector rector-fix composer-check coverage qa shellcheck deploy-dry-run
 
 help:
 	@echo "make setup [DEV_PASSWORD=...]      runtime, Composer packages, dev database, banks, dev password"
 	@echo "make serve [HOST=...] [PORT=...]   serve the app (default http://127.0.0.1:8790)"
 	@echo "make test [ARGS='--filter X']      run phpunit"
-	@echo "make lint                          lint the container, the templates and the config"
+	@echo "make lint                          lint the container, the templates, the config and the schema"
+	@echo "make schema                        migrate a temp database, then validate the Doctrine mapping on it"
+	@echo "make phpstan                       PHPStan (level max), after a warmup of the test cache"
+	@echo "make cs / make cs-fix              PHP-CS-Fixer: show the diff / apply it"
+	@echo "make rector / make rector-fix      Rector: show the diff / apply it"
+	@echo "make composer-check                composer validate --strict and composer audit (needs internet)"
+	@echo "make coverage                      phpunit coverage into $(COVERAGE_DIR), at least $(COVERAGE_MIN)% of the lines"
+	@echo "make qa                            lint, composer-check, phpstan, cs, rector and test (before a pull request)"
+	@echo "make shellcheck                    shellcheck the shell scripts (skipped without shellcheck)"
 	@echo "make console ARGS='debug:router'   run bin/console"
 	@echo "make dev-password                  write a new dev owner password hash ($(DEV_HASH))"
 	@echo "make deploy-dry-run                build HEAD and show the rsync dry run to the server (bin/deploy)"
 	@echo "Options: PHP=php (a host PHP 8.4+ with pdo_sqlite and mbstring), FRANKENPHP=frankenphp, TRUSTED_HOSTS='^...$$'"
+	@echo "         QA_PHP=php (the PHP of PHPStan, PHP-CS-Fixer and Rector; never the FrankenPHP binary)"
 
 setup: runtime secret vendor database banks password
 	@echo "Ready. Run \"make serve\", open http://$(HOST):$(PORT) and log in as \"owner\"."
@@ -82,10 +108,52 @@ console:
 test:
 	$(PHP) vendor/bin/phpunit $(ARGS)
 
-lint:
+lint: schema
 	$(CONSOLE) lint:container
 	$(CONSOLE) lint:twig templates
 	$(CONSOLE) lint:yaml config
+
+# The migrations run on an empty SQLite file, then the Doctrine mapping must match the schema that they made.
+schema:
+	@rm -f $(SCHEMA_DB) $(SCHEMA_DB)-wal $(SCHEMA_DB)-shm
+	@$(SCHEMA_ENV) $(CONSOLE) doctrine:migrations:migrate --no-interaction --allow-no-migration --quiet \
+		&& $(SCHEMA_ENV) $(CONSOLE) doctrine:schema:validate; status=$$?; \
+		rm -f $(SCHEMA_DB) $(SCHEMA_DB)-wal $(SCHEMA_DB)-shm; exit $$status
+
+# PHPStan reads the test container (phpstan.dist.neon), so the test cache is warmed up first.
+phpstan:
+	$(CONSOLE) cache:warmup --env=test --quiet
+	$(QA_RUN) vendor/bin/phpstan analyse
+
+cs:
+	$(QA_RUN) vendor/bin/php-cs-fixer check --diff
+
+cs-fix:
+	$(QA_RUN) vendor/bin/php-cs-fixer fix
+
+rector:
+	$(QA_RUN) vendor/bin/rector process --dry-run
+
+rector-fix:
+	$(QA_RUN) vendor/bin/rector process
+
+# composer audit reads the security advisories from packagist.org, so it needs internet access.
+composer-check:
+	$(COMPOSER) validate --strict
+	$(COMPOSER) audit
+
+coverage:
+	rm -f $(COVERAGE_DIR)/clover.xml
+	$(PHP) $(COVERAGE_INI) vendor/bin/phpunit --coverage-clover $(COVERAGE_DIR)/clover.xml \
+		--coverage-html $(COVERAGE_DIR)/html $(ARGS)
+	$(PHP) tools/coverage-check.php $(COVERAGE_DIR)/clover.xml $(COVERAGE_MIN)
+
+qa: lint composer-check phpstan cs rector test
+
+shellcheck:
+	@if ! command -v $(firstword $(SHELLCHECK)) >/dev/null 2>&1; then \
+		echo "shellcheck is not installed: skipped (CI runs it)." >&2; exit 0; fi; \
+		$(SHELLCHECK) $(SHELL_SCRIPTS)
 
 # Only the dry run: the real sync is "bin/deploy --apply".
 deploy-dry-run:

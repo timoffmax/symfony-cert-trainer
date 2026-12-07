@@ -13,7 +13,7 @@ final class TextNormalizerTest extends TestCase
     {
         $decomposed = "  Caf\u{0065}\u{0301}\n\t IS   Open ";
 
-        self::assertSame("caf\u{00e9} is open", (new TextNormalizer())->normalize($decomposed));
+        self::assertSame("caf\u{00e9} is open", new TextNormalizer()->normalize($decomposed));
     }
 
     public function testSameNormalisedTextGivesTheSameHash(): void

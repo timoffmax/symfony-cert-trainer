@@ -13,7 +13,7 @@ use App\Quiz\CategoryOption;
 use App\Quiz\QuizSetupParser;
 use App\Quiz\QuizSetupResult;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\HttpFoundation\InputBag;
+use Symfony\Component\HttpFoundation\Request;
 
 final class QuizSetupParserTest extends TestCase
 {
@@ -27,8 +27,8 @@ final class QuizSetupParserTest extends TestCase
 
         self::assertSame([], $result->errors);
         self::assertSame(10, $result->setup?->length);
-        self::assertSame(AttemptScope::Symfony, $result->setup?->scope);
-        self::assertSame([], $result->setup?->categoryKeys);
+        self::assertSame(AttemptScope::Symfony, $result->setup->scope);
+        self::assertSame([], $result->setup->categoryKeys);
     }
 
     public function testEmptyLengthDefaultsTo75ForExamAndMixedRuns(): void
@@ -38,7 +38,7 @@ final class QuizSetupParserTest extends TestCase
 
         self::assertSame(75, $exam->setup?->length);
         self::assertSame(75, $mixed->setup?->length);
-        self::assertTrue($mixed->setup?->isMixed());
+        self::assertTrue($mixed->setup->isMixed());
     }
 
     public function testCertificationyTakesTheTickedCategoriesAndNoScope(): void
@@ -46,10 +46,10 @@ final class QuizSetupParserTest extends TestCase
         $result = $this->parse(['source' => 'certificationy', 'scope' => 'mixed', 'mode' => 'exam', 'categories' => [self::FORMS], 'length' => '12']);
 
         self::assertSame(AttemptSource::Certificationy, $result->setup?->source);
-        self::assertNull($result->setup?->scope);
-        self::assertSame(AttemptMode::Exam, $result->setup?->mode);
-        self::assertSame([self::FORMS], $result->setup?->categoryKeys);
-        self::assertSame(12, $result->setup?->length);
+        self::assertNull($result->setup->scope);
+        self::assertSame(AttemptMode::Exam, $result->setup->mode);
+        self::assertSame([self::FORMS], $result->setup->categoryKeys);
+        self::assertSame(12, $result->setup->length);
     }
 
     public function testBothBanksNeedAScopeAndACategory(): void
@@ -75,10 +75,10 @@ final class QuizSetupParserTest extends TestCase
 
         self::assertSame([], $result->errors);
         self::assertSame(AttemptMode::TimedExam, $result->setup?->mode);
-        self::assertSame(AttemptSource::Simulator, $result->setup?->source);
-        self::assertSame(AttemptScope::Mixed, $result->setup?->scope);
-        self::assertSame([], $result->setup?->categoryKeys);
-        self::assertSame(75, $result->setup?->length);
+        self::assertSame(AttemptSource::Simulator, $result->setup->source);
+        self::assertSame(AttemptScope::Mixed, $result->setup->scope);
+        self::assertSame([], $result->setup->categoryKeys);
+        self::assertSame(75, $result->setup->length);
     }
 
     public function testRefusesAnUnknownCategory(): void
@@ -114,7 +114,7 @@ final class QuizSetupParserTest extends TestCase
      */
     private function parse(array $fields): QuizSetupResult
     {
-        return (new QuizSetupParser())->parse(new InputBag($fields), $this->categories());
+        return new QuizSetupParser()->parse(Request::create('/', Request::METHOD_POST, $fields)->request, $this->categories());
     }
 
     /**

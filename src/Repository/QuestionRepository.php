@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\DbValue;
 use App\Entity\Question;
 use App\Entity\QuestionFix;
 use App\Enum\Bank;
 use App\Enum\FixFilter;
-use App\Fix\QuestionFilter;
 use App\Enum\FixStatus;
 use App\Enum\Pack;
 use App\Enum\Relevance;
 use App\Enum\Track;
+use App\Fix\QuestionFilter;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\Common\Collections\Order;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * Loads Question rows.
@@ -171,7 +172,7 @@ final class QuestionRepository extends ServiceEntityRepository
     {
         $builder = $this->browserQuery($filter);
         $firstResult = ($filter->page - 1) * $pageSize;
-        $builder->orderBy(self::ORDER_FIELD, Order::Ascending->value);
+        $builder->orderBy(self::ORDER_FIELD, SortDirection::Ascending);
         $builder->setFirstResult($firstResult);
         $builder->setMaxResults($pageSize);
 
@@ -213,16 +214,16 @@ final class QuestionRepository extends ServiceEntityRepository
         $result = [];
         $parts = [];
         $builder = $this->createQueryBuilder(self::ALIAS);
-        $builder->leftJoin(QuestionFix::class, self::FIX_ALIAS, Join::WITH, self::FIX_JOIN);
+        $builder->leftJoin(QuestionFix::class, self::FIX_ALIAS, Join::ON, self::FIX_JOIN);
         $builder->andWhere(self::NOT_RETIRED);
         $builder->andWhere(self::NOT_EXCLUDED);
         $builder->setParameter(self::PARAM_EXCLUDED, FixStatus::Excluded->value);
-        $builder->orderBy(self::ORDER_FIELD, Order::Ascending->value);
+        $builder->orderBy(self::ORDER_FIELD, SortDirection::Ascending);
 
         if ([] !== $simulatorTracks) {
             $parts[] = self::SIMULATOR_PART;
-            $trackValues = array_map(static fn(Track $track): string => $track->value, $simulatorTracks);
-            $relevanceValues = array_map(static fn(Relevance $relevance): string => $relevance->value, $simulatorRelevances);
+            $trackValues = array_map(static fn (Track $track): string => $track->value, $simulatorTracks);
+            $relevanceValues = array_map(static fn (Relevance $relevance): string => $relevance->value, $simulatorRelevances);
             $builder->setParameter(self::PARAM_SIMULATOR, Bank::Simulator->value);
             $builder->setParameter(self::PARAM_SIMULATOR_TRACKS, $trackValues);
             $builder->setParameter(self::PARAM_SIMULATOR_RELEVANCES, $relevanceValues);
@@ -230,7 +231,7 @@ final class QuestionRepository extends ServiceEntityRepository
 
         if ([] !== $categoryKeys) {
             $parts[] = self::CERTIFICATIONY_PART;
-            $relevanceValues = array_map(static fn(Relevance $relevance): string => $relevance->value, $certificationyRelevances);
+            $relevanceValues = array_map(static fn (Relevance $relevance): string => $relevance->value, $certificationyRelevances);
             $builder->setParameter(self::PARAM_CERTIFICATIONY, Bank::Certificationy->value);
             $builder->setParameter(self::PARAM_SEPARATOR, self::CATEGORY_KEY_SEPARATOR);
             $builder->setParameter(self::PARAM_CATEGORY_KEYS, $categoryKeys);
@@ -259,13 +260,13 @@ final class QuestionRepository extends ServiceEntityRepository
 
         if ([] !== $questionIds) {
             $builder = $this->createQueryBuilder(self::ALIAS);
-            $builder->leftJoin(QuestionFix::class, self::FIX_ALIAS, Join::WITH, self::FIX_JOIN);
+            $builder->leftJoin(QuestionFix::class, self::FIX_ALIAS, Join::ON, self::FIX_JOIN);
             $builder->andWhere(self::NOT_RETIRED);
             $builder->andWhere(self::NOT_EXCLUDED);
             $builder->andWhere(self::BY_IDS);
             $builder->setParameter(self::PARAM_EXCLUDED, FixStatus::Excluded->value);
             $builder->setParameter(self::PARAM_IDS, $questionIds);
-            $builder->orderBy(self::ORDER_FIELD, Order::Ascending->value);
+            $builder->orderBy(self::ORDER_FIELD, SortDirection::Ascending);
             $questions = $builder->getQuery()->getResult();
         }
 
@@ -290,10 +291,10 @@ final class QuestionRepository extends ServiceEntityRepository
 
         foreach ($rows as $row) {
             $result[] = [
-                'track' => (string)$row['track'],
-                'category' => (string)$row['category'],
-                'relevance' => (string)$row['relevance'],
-                'total' => (int)$row['total'],
+                'track' => DbValue::toString($row['track']),
+                'category' => DbValue::toString($row['category']),
+                'relevance' => DbValue::toString($row['relevance']),
+                'total' => DbValue::toInt($row['total']),
             ];
         }
 
@@ -310,7 +311,7 @@ final class QuestionRepository extends ServiceEntityRepository
     private function browserQuery(QuestionFilter $filter): QueryBuilder
     {
         $result = $this->createQueryBuilder(self::ALIAS);
-        $result->leftJoin(QuestionFix::class, self::FIX_ALIAS, Join::WITH, self::FIX_JOIN);
+        $result->leftJoin(QuestionFix::class, self::FIX_ALIAS, Join::ON, self::FIX_JOIN);
 
         if (false === $filter->includesRetired) {
             $result->andWhere(self::NOT_RETIRED);
@@ -373,7 +374,7 @@ final class QuestionRepository extends ServiceEntityRepository
      */
     private function likePattern(string $search): string
     {
-        $escapes = array_map(static fn(string $special): string => self::LIKE_ESCAPE . $special, self::LIKE_SPECIALS);
+        $escapes = array_map(static fn (string $special): string => self::LIKE_ESCAPE . $special, self::LIKE_SPECIALS);
         $escaped = str_replace(self::LIKE_SPECIALS, $escapes, $search);
 
         return self::LIKE_ANY . $escaped . self::LIKE_ANY;

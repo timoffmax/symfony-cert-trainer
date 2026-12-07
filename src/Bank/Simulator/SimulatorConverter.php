@@ -83,7 +83,7 @@ final readonly class SimulatorConverter
      * @param mixed $entries
      * @param string $phpPath
      *
-     * @return list<array<string, mixed>>
+     * @return list<array<mixed>>
      */
     private function questions(mixed $entries, string $phpPath): array
     {
@@ -95,14 +95,19 @@ final readonly class SimulatorConverter
         }
 
         foreach ($entries as $index => $entry) {
+            $place = "{$phpPath}, question {$index}";
+
+            if (false === is_array($entry)) {
+                throw new UnexpectedValueException("{$place}: an entry must be an array.");
+            }
+
             $problem = $this->entryProblem($entry);
 
             if (null !== $problem) {
-                throw new UnexpectedValueException("{$phpPath}, question {$index}: {$problem}");
+                throw new UnexpectedValueException("{$place}: {$problem}");
             }
 
-            $correctLabels = $entry[self::KEY_CORRECT];
-            $entry[self::KEY_CORRECT] = array_values($correctLabels);
+            $entry[self::KEY_CORRECT] = $this->correctLabels($entry);
             $result[] = $entry;
         }
 
@@ -112,14 +117,13 @@ final readonly class SimulatorConverter
     /**
      * Returns what is wrong with one entry, or null when its shape is right.
      *
-     * @param mixed $entry
+     * @param array<mixed> $entry
      *
      * @return string|null
      */
-    private function entryProblem(mixed $entry): ?string
+    private function entryProblem(array $entry): ?string
     {
-        $isArray = is_array($entry);
-        $entryKeys = (true === $isArray) ? array_keys($entry) : [];
+        $entryKeys = array_keys($entry);
         $missingKeys = array_diff(self::REQUIRED_KEYS, $entryKeys);
         $knownKeys = [...self::REQUIRED_KEYS, ...self::OPTIONAL_KEYS];
         $unknownKeys = array_diff($entryKeys, $knownKeys);
@@ -127,7 +131,6 @@ final readonly class SimulatorConverter
         $unknownList = implode(self::LIST_SEPARATOR, $unknownKeys);
 
         return match (true) {
-            (false === $isArray) => 'an entry must be an array.',
             ([] !== $missingKeys) => "it lacks {$missingList}.",
             ([] !== $unknownKeys) => "it has unknown keys {$unknownList}.",
             default => $this->valueProblem($entry),
@@ -137,20 +140,20 @@ final readonly class SimulatorConverter
     /**
      * Returns what is wrong with the values of an entry that has the right keys, or null.
      *
-     * @param array<string, mixed> $entry
+     * @param array<mixed> $entry
      *
      * @return string|null
      */
     private function valueProblem(array $entry): ?string
     {
         $answers = $entry[self::KEY_ANSWERS];
-        $correctAnswers = $entry[self::KEY_CORRECT];
+        $correctLabels = $this->correctLabels($entry);
         $isText = is_string($entry[self::KEY_TEXT]);
         $areAnswers = (is_array($answers) && ([] !== $answers) && $this->isStringMap($answers));
-        $areCorrect = (is_array($correctAnswers) && $this->areStrings($correctAnswers));
-        $correctLabels = (true === $areCorrect) ? $correctAnswers : [];
+        $areCorrect = (null !== $correctLabels);
         $answerLabels = (true === $areAnswers) ? array_keys($answers) : [];
-        $unknownLabels = array_diff($correctLabels, $answerLabels);
+        $knownLabels = $correctLabels ?? [];
+        $unknownLabels = array_diff($knownLabels, $answerLabels);
         $isDocUsable = $this->isOptionalString($entry, self::KEY_DOC);
         $isHelpUsable = $this->isOptionalString($entry, self::KEY_HELP);
 
@@ -184,19 +187,45 @@ final readonly class SimulatorConverter
     }
 
     /**
-     * Tells whether every value of the array is a string; some files give the correct labels with sparse keys.
+     * Returns the correct labels as a list, or null when they are no array of strings; some files give sparse keys.
+     *
+     * @param array<mixed> $entry
+     *
+     * @return list<string>|null
+     */
+    private function correctLabels(array $entry): ?array
+    {
+        $result = null;
+        $labels = $entry[self::KEY_CORRECT] ?? null;
+
+        if (true === is_array($labels)) {
+            $result = $this->stringValues($labels);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the values of the array as a list, or null when one of them is no string.
      *
      * @param array<mixed> $values
      *
-     * @return bool
+     * @return list<string>|null
      */
-    private function areStrings(array $values): bool
+    private function stringValues(array $values): ?array
     {
-        $result = true;
+        $strings = [];
+        $areStrings = true;
 
         foreach ($values as $value) {
-            $result = $result && is_string($value);
+            $areStrings = $areStrings && is_string($value);
+
+            if (true === is_string($value)) {
+                $strings[] = $value;
+            }
         }
+
+        $result = (true === $areStrings) ? $strings : null;
 
         return $result;
     }
@@ -204,7 +233,7 @@ final readonly class SimulatorConverter
     /**
      * Tells whether the key is absent or holds a string.
      *
-     * @param array<string, mixed> $entry
+     * @param array<mixed> $entry
      * @param string $key
      *
      * @return bool

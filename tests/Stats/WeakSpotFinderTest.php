@@ -42,9 +42,9 @@ final class WeakSpotFinderTest extends TestCase
             $events[] = new AnswerEvent(self::QUESTION, $isCorrect, sprintf('2026-12-0%d 10:00:00', $index + 1));
         }
 
-        $spots = (new WeakSpotFinder())->find($events, DrillRules::DRILL_EXIT_STREAK);
+        $spots = new WeakSpotFinder()->find($events, DrillRules::DRILL_EXIT_STREAK);
 
-        $actual = array_map(static fn(WeakSpot $spot): array => [$spot->wrongCount, $spot->rightStreak], $spots);
+        $actual = array_map(static fn (WeakSpot $spot): array => [$spot->wrongCount, $spot->rightStreak], $spots);
         self::assertSame((null === $expected) ? [] : [$expected], $actual);
     }
 
@@ -56,7 +56,7 @@ final class WeakSpotFinderTest extends TestCase
             new AnswerEvent(self::QUESTION, isCorrect: true, answeredAt: '2026-12-02 10:00:00'),
         ];
 
-        self::assertSame([], (new WeakSpotFinder())->find($events, DrillRules::DRILL_EXIT_STREAK));
+        self::assertSame([], new WeakSpotFinder()->find($events, DrillRules::DRILL_EXIT_STREAK));
     }
 
     public function testAnswersOfOneTimeKeepTheirGivenOrder(): void
@@ -67,7 +67,7 @@ final class WeakSpotFinderTest extends TestCase
             new AnswerEvent(self::QUESTION, isCorrect: false, answeredAt: '2026-12-01 10:00:00'),
         ];
 
-        $spots = (new WeakSpotFinder())->find($events, DrillRules::DRILL_EXIT_STREAK);
+        $spots = new WeakSpotFinder()->find($events, DrillRules::DRILL_EXIT_STREAK);
 
         self::assertCount(1, $spots);
         self::assertSame(0, $spots[0]->rightStreak);
@@ -81,9 +81,9 @@ final class WeakSpotFinderTest extends TestCase
             new AnswerEvent(self::QUESTION, isCorrect: true, answeredAt: '2026-12-03 10:00:00'),
         ];
 
-        $spots = (new WeakSpotFinder())->find($events, 3);
+        $spots = new WeakSpotFinder()->find($events, 3);
 
-        self::assertSame([2], array_map(static fn(WeakSpot $spot): int => $spot->rightStreak, $spots));
+        self::assertSame([2], array_map(static fn (WeakSpot $spot): int => $spot->rightStreak, $spots));
     }
 
     public function testSpotsComeMostRecentLastWrongFirstWithTheirLastWrongTime(): void
@@ -95,9 +95,9 @@ final class WeakSpotFinderTest extends TestCase
             new AnswerEvent(3, isCorrect: true, answeredAt: '2026-12-04 10:00:00'),
         ];
 
-        $spots = (new WeakSpotFinder())->find($events, DrillRules::DRILL_EXIT_STREAK);
+        $spots = new WeakSpotFinder()->find($events, DrillRules::DRILL_EXIT_STREAK);
 
-        self::assertSame([2, 3, 1], array_map(static fn(WeakSpot $spot): int => $spot->questionId, $spots));
+        self::assertSame([2, 3, 1], array_map(static fn (WeakSpot $spot): int => $spot->questionId, $spots));
         self::assertSame('2026-12-02 10:00:00', $spots[1]->lastWrongAt);
     }
 }

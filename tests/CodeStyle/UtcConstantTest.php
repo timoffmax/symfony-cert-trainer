@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\CodeStyle;
 
-use App\Kernel;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use SplFileInfo;
 
 /** The app names its time zone once, in Kernel::TIME_ZONE; no other source file spells it in a string, plain or interpolated. */
 final class UtcConstantTest extends TestCase
@@ -22,10 +22,13 @@ final class UtcConstantTest extends TestCase
     {
         $findings = [];
         $kernelFile = realpath(self::SOURCE_DIRECTORY . '/Kernel.php');
+        self::assertIsString($kernelFile);
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::SOURCE_DIRECTORY, RecursiveDirectoryIterator::SKIP_DOTS));
 
         foreach ($files as $file) {
+            self::assertInstanceOf(SplFileInfo::class, $file);
             $path = realpath($file->getPathname());
+            self::assertIsString($path);
 
             if (('php' === $file->getExtension()) && ($kernelFile !== $path)) {
                 foreach (token_get_all((string)file_get_contents($path)) as $token) {
@@ -37,6 +40,5 @@ final class UtcConstantTest extends TestCase
         }
 
         self::assertSame([], $findings);
-        self::assertSame('UTC', Kernel::TIME_ZONE);
     }
 }

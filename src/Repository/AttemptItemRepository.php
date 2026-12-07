@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\DbValue;
 use App\Entity\AttemptItem;
 use App\Entity\Question;
-use SortDirection;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * Loads AttemptItem rows.
@@ -40,8 +41,9 @@ final class AttemptItemRepository extends ServiceEntityRepository
     {
         $connection = $this->getEntityManager()->getConnection();
         $ids = $connection->fetchFirstColumn(self::SEEN_SQL);
+        $toInt = DbValue::toInt(...);
 
-        return array_map('intval', $ids);
+        return array_map($toInt, $ids);
     }
 
     /**
@@ -53,6 +55,7 @@ final class AttemptItemRepository extends ServiceEntityRepository
      */
     public function findByQuestion(Question $question): array
     {
+        // @phpstan-ignore argument.type (phpstan-doctrine's repository stub predates SortDirection, which the ORM's findBy/findOneBy accept)
         return $this->findBy(['question' => $question], ['id' => SortDirection::Ascending]);
     }
 
@@ -69,6 +72,6 @@ final class AttemptItemRepository extends ServiceEntityRepository
         $questionId = $question->getId();
         $count = $connection->fetchOne(self::ANSWERED_COUNT_SQL, ['questionId' => $questionId]);
 
-        return (int)$count;
+        return DbValue::toInt($count);
     }
 }

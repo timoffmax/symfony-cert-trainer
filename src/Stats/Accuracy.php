@@ -30,7 +30,7 @@ final readonly class Accuracy
      *
      * @return self
      */
-    public function add(Accuracy $other): self
+    public function add(self $other): self
     {
         $total = $this->total + $other->total;
         $correct = $this->correct + $other->correct;

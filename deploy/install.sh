@@ -385,6 +385,7 @@ do_status() {
   systemctl --no-pager status "${RUN_UNITS[@]}" || true
   systemctl --no-pager list-timers "$TIMER_UNIT" || true
   ls -la "$CREDENTIALS_DIR" 2>/dev/null || echo "no $CREDENTIALS_DIR (run the install)"
+  # shellcheck disable=SC2012 # the listing is only shown to the owner, never parsed
   ls -la "$DATA_DIR/backups" 2>/dev/null | tail -n 6 || true
   tail -n 5 "$LOG_DIR/ensure.log" 2>/dev/null || true
 }

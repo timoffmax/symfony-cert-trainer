@@ -132,7 +132,7 @@ final readonly class BankImporter
         }
 
         if (false === $dryRun) {
-            $writeChanges = fn(): ImportReport => $this->write($contents, $imported);
+            $writeChanges = fn (): ImportReport => $this->write($contents, $imported);
             $result = $this->entityManager->wrapInTransaction($writeChanges);
         }
 

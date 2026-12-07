@@ -6,9 +6,9 @@ namespace App\Repository;
 
 use App\Entity\QuestionFix;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
-use Doctrine\Common\Collections\Order;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * Loads QuestionFix rows.
@@ -58,7 +58,7 @@ final class QuestionFixRepository extends ServiceEntityRepository
         }
 
         foreach ($fixes as $fix) {
-            $questionId = $fix->getQuestion()->getId();
+            $questionId = (int)$fix->getQuestion()->getId();
             $result[$questionId] = $fix;
         }
 
@@ -73,7 +73,7 @@ final class QuestionFixRepository extends ServiceEntityRepository
     public function findAllByStableKey(): array
     {
         $builder = $this->withQuestion();
-        $builder->orderBy(self::BY_STABLE_KEY, Order::Ascending->value);
+        $builder->orderBy(self::BY_STABLE_KEY, SortDirection::Ascending);
 
         return $builder->getQuery()->getResult();
     }
@@ -87,7 +87,7 @@ final class QuestionFixRepository extends ServiceEntityRepository
     {
         $builder = $this->withQuestion();
         $builder->andWhere(self::STALE);
-        $builder->orderBy(self::BY_UPDATED_AT, Order::Descending->value);
+        $builder->orderBy(self::BY_UPDATED_AT, SortDirection::Descending);
 
         return $builder->getQuery()->getResult();
     }
@@ -102,7 +102,7 @@ final class QuestionFixRepository extends ServiceEntityRepository
     {
         $builder = $this->withQuestion();
         $builder->andWhere(self::NEEDS_REVIEW);
-        $builder->orderBy(self::BY_UPDATED_AT, Order::Descending->value);
+        $builder->orderBy(self::BY_UPDATED_AT, SortDirection::Descending);
 
         return $builder->getQuery()->getResult();
     }

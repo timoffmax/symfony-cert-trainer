@@ -40,6 +40,6 @@ final class DocLinkMapperTest extends TestCase
     #[DataProvider('docPaths')]
     public function testMapsDocPaths(?string $docPath, ?string $expectedUrl): void
     {
-        self::assertSame($expectedUrl, (new DocLinkMapper())->map($docPath));
+        self::assertSame($expectedUrl, new DocLinkMapper()->map($docPath));
     }
 }

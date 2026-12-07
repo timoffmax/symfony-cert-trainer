@@ -27,7 +27,7 @@ class QuestionFix
     private ?int $id = null;
 
     #[ORM\OneToOne]
-    #[ORM\JoinColumn(nullable: false, unique: true)]
+    #[ORM\JoinColumn(unique: true, nullable: false)]
     private Question $question;
 
     #[ORM\Column(length: Question::ENUM_LENGTH, enumType: FixStatus::class)]
@@ -38,10 +38,10 @@ class QuestionFix
     private array $correctKeys;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
-    private ?string $note;
+    private ?string $note = null;
 
     #[ORM\Column(length: Question::URL_LENGTH, nullable: true)]
-    private ?string $docUrl;
+    private ?string $docUrl = null;
 
     #[ORM\Column(length: Question::HASH_LENGTH)]
     private string $basedOnHash;

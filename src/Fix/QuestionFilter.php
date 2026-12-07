@@ -133,6 +133,6 @@ final readonly class QuestionFilter
             self::FIELD_PAGE => $this->page,
         ];
 
-        return array_filter($result, static fn(string|int|null $value): bool => ((null !== $value) && ('' !== $value) && (0 !== $value)));
+        return array_filter($result, static fn (string|int|null $value): bool => ((null !== $value) && ('' !== $value) && (0 !== $value)));
     }
 }

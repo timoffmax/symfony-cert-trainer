@@ -31,8 +31,8 @@ final class PackReaderTest extends KernelTestCase
     #[DataProvider('packs')]
     public function testFilesHashCoversTheFilesAndEveryRuleFingerprint(Pack $pack): void
     {
-        static::bootKernel();
-        $container = static::getContainer();
+        self::bootKernel();
+        $container = self::getContainer();
         $banks = self::REAL_BANKS;
         $directory = "{$banks}/{$pack->value}";
         $format = QuestionBuilder::FORMAT_VERSION;
@@ -61,7 +61,7 @@ final class PackReaderTest extends KernelTestCase
 
     public function testReaderFingerprintsDifferPerReader(): void
     {
-        self::assertNotSame((new SimulatorJsonReader())->fingerprint(), (new CertificationyYamlReader())->fingerprint());
-        self::assertSame(64, strlen((new SimulatorJsonReader())->fingerprint()));
+        self::assertNotSame(new SimulatorJsonReader()->fingerprint(), new CertificationyYamlReader()->fingerprint());
+        self::assertSame(64, strlen(new SimulatorJsonReader()->fingerprint()));
     }
 }

@@ -10,6 +10,7 @@ use App\Enum\FixStatus;
 use App\Kernel;
 use App\Repository\QuestionFixRepository;
 use App\Repository\QuestionRepository;
+use App\Support\RawData;
 use Doctrine\ORM\EntityManagerInterface;
 use JsonException;
 use UnexpectedValueException;
@@ -125,10 +126,10 @@ final readonly class FixImporter
         $planned = $plan['planned'];
 
         if ((false === $dryRun) && ([] !== $planned)) {
-            $this->entityManager->wrapInTransaction(fn() => $this->write($planned));
+            $this->entityManager->wrapInTransaction(fn () => $this->write($planned));
         }
 
-        $createdCount = count(array_filter($planned, static fn(PlannedFix $fix): bool => null === $fix->existing));
+        $createdCount = count(array_filter($planned, static fn (PlannedFix $fix): bool => null === $fix->existing));
         $updatedCount = count($planned) - $createdCount;
 
         return new FixImportReport(
@@ -192,10 +193,11 @@ final readonly class FixImporter
      */
     private function rawEntries(mixed $data): array
     {
-        $format = $data[FixFile::KEY_FORMAT] ?? null;
-        $version = $data[FixFile::KEY_VERSION] ?? null;
-        $result = $data[FixFile::KEY_FIXES] ?? null;
-        $isFixesFile = (is_array($data) && (FixFile::FORMAT === $format) && (FixFile::VERSION === $version));
+        $fields = RawData::fields($data);
+        $format = $fields[FixFile::KEY_FORMAT] ?? null;
+        $version = $fields[FixFile::KEY_VERSION] ?? null;
+        $result = $fields[FixFile::KEY_FIXES] ?? null;
+        $isFixesFile = ((FixFile::FORMAT === $format) && (FixFile::VERSION === $version));
         $isFixesFile = $isFixesFile && is_array($result) && array_is_list($result);
 
         if (false === $isFixesFile) {
@@ -233,7 +235,7 @@ final readonly class FixImporter
                 $plannedFix = $this->planEntry($entry, $isDuplicate, $questions, $fixes, $overwriteNewer);
 
                 if (null === $plannedFix) {
-                    $unchanged++;
+                    ++$unchanged;
                 }
 
                 if (null !== $plannedFix) {
@@ -241,7 +243,7 @@ final readonly class FixImporter
                     $remarks = [...$remarks, ...$this->positionedRemarks($position, $plannedFix)];
                 }
             } catch (StoredFixNewerException $exception) {
-                $keptNewerCount++;
+                ++$keptNewerCount;
                 $skipped[] = "Entry {$position} ({$entry->stableKey}): {$exception->getMessage()}";
             } catch (UnexpectedValueException $exception) {
                 $skipped[] = "Entry {$position} ({$entry->stableKey}): {$exception->getMessage()}";
@@ -412,9 +414,9 @@ final readonly class FixImporter
     private function matchingKeys(string $text, Question $question): array
     {
         $answers = $question->getAnswers();
-        $matches = array_filter($answers, static fn(array $answer): bool => $text === $answer['text']);
+        $matches = array_filter($answers, static fn (array $answer): bool => $text === $answer['text']);
 
-        return array_values(array_column($matches, 'key'));
+        return array_column($matches, 'key');
     }
 
     /**

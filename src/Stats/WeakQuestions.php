@@ -42,7 +42,7 @@ final readonly class WeakQuestions
         $result = [];
         $events = $this->statsRepository->answerEvents();
         $spots = $this->weakSpotFinder->find($events, DrillRules::DRILL_EXIT_STREAK);
-        $questionIds = array_map(static fn(WeakSpot $spot): int => $spot->questionId, $spots);
+        $questionIds = array_map(static fn (WeakSpot $spot): int => $spot->questionId, $spots);
         $questions = $this->questionRepository->findAskableByIds($questionIds);
         $utc = new DateTimeZone(Kernel::TIME_ZONE);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
+use App\Doctrine\DbValue;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptStatus;
 use App\Enum\FixStatus;
@@ -70,10 +71,10 @@ final readonly class StatsRepository
 
         foreach ($rows as $row) {
             $result[] = [
-                'topic' => (string)$row['topic'],
-                'minute' => (string)$row['minute'],
-                'total' => (int)$row['total'],
-                'correct' => (int)$row['correct'],
+                'topic' => DbValue::toString($row['topic']),
+                'minute' => DbValue::toString($row['minute']),
+                'total' => DbValue::toInt($row['total']),
+                'correct' => DbValue::toInt($row['correct']),
             ];
         }
 
@@ -92,10 +93,10 @@ final readonly class StatsRepository
 
         foreach ($rows as $row) {
             $result[] = [
-                'bank' => (string)$row['bank'],
-                'category' => (string)$row['category'],
-                'total' => (int)$row['total'],
-                'correct' => (int)$row['correct'],
+                'bank' => DbValue::toString($row['bank']),
+                'category' => DbValue::toString($row['category']),
+                'total' => DbValue::toInt($row['total']),
+                'correct' => DbValue::toInt($row['correct']),
             ];
         }
 
@@ -114,9 +115,9 @@ final readonly class StatsRepository
 
         foreach ($rows as $row) {
             $result[] = [
-                'is_multi' => (1 === (int)$row['is_multi']),
-                'total' => (int)$row['total'],
-                'correct' => (int)$row['correct'],
+                'is_multi' => (1 === DbValue::toInt($row['is_multi'])),
+                'total' => DbValue::toInt($row['total']),
+                'correct' => DbValue::toInt($row['correct']),
             ];
         }
 
@@ -140,10 +141,10 @@ final readonly class StatsRepository
 
         foreach ($rows as $row) {
             $result[] = [
-                'id' => (int)$row['id'],
-                'finished_at' => (string)$row['finished_at'],
-                'scored' => (int)$row['scored_count'],
-                'correct' => (int)$row['correct_count'],
+                'id' => DbValue::toInt($row['id']),
+                'finished_at' => DbValue::toString($row['finished_at']),
+                'scored' => DbValue::toInt($row['scored_count']),
+                'correct' => DbValue::toInt($row['correct_count']),
             ];
         }
 
@@ -160,7 +161,7 @@ final readonly class StatsRepository
     {
         $result = [];
         $closedValues = $this->closedStatusValues();
-        $unscoredValues = array_map(static fn(FixStatus $status): string => $status->value, self::UNSCORED_FIX_STATUSES);
+        $unscoredValues = array_map(static fn (FixStatus $status): string => $status->value, self::UNSCORED_FIX_STATUSES);
         $rows = $this->connection->fetchAllAssociative(
             self::COVERAGE_SQL,
             [self::PARAM_CLOSED => $closedValues, self::PARAM_UNSCORED_FIXES => $unscoredValues],
@@ -169,9 +170,9 @@ final readonly class StatsRepository
 
         foreach ($rows as $row) {
             $result[] = [
-                'topic' => (string)$row['topic'],
-                'pool' => (int)$row['pool'],
-                'seen' => (int)$row['seen'],
+                'topic' => DbValue::toString($row['topic']),
+                'pool' => DbValue::toInt($row['pool']),
+                'seen' => DbValue::toInt($row['seen']),
             ];
         }
 
@@ -190,9 +191,9 @@ final readonly class StatsRepository
         $rows = $this->fetchScored(self::ANSWER_EVENT_SQL);
 
         foreach ($rows as $row) {
-            $questionId = (int)$row['question_id'];
-            $isCorrect = (1 === (int)$row['is_correct']);
-            $answeredAt = (string)$row['answered_at'];
+            $questionId = DbValue::toInt($row['question_id']);
+            $isCorrect = (1 === DbValue::toInt($row['is_correct']));
+            $answeredAt = DbValue::toString($row['answered_at']);
             $result[] = new AnswerEvent($questionId, $isCorrect, $answeredAt);
         }
 
@@ -224,6 +225,6 @@ final readonly class StatsRepository
      */
     private function closedStatusValues(): array
     {
-        return array_map(static fn(AttemptStatus $status): string => $status->value, self::CLOSED_STATUSES);
+        return array_map(static fn (AttemptStatus $status): string => $status->value, self::CLOSED_STATUSES);
     }
 }

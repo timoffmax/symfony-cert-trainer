@@ -34,9 +34,9 @@ final class StatsControllerTest extends WebTestCase
     protected function setUp(): void
     {
         self::mockTime('2026-12-07 12:00:00');
-        $this->client = static::createClient();
+        $this->client = self::createClient();
         $this->connection = $this->resetDatabase($this->client->getKernel());
-        $this->entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $this->questions = [
             'forms' => $this->makeQuestion('forms'),
             'twig' => $this->makeQuestion('twig', examTopic: ExamTopic::Twig),
@@ -76,7 +76,7 @@ final class StatsControllerTest extends WebTestCase
         self::assertCount(1, $crawler->filter('.exam-score'));
         self::assertCount(1, $crawler->filter('.stats-exams svg.columns line.bar-mark'));
         self::assertSame('2/2 (100%)', $crawler->filter('.coverage-forms .coverage')->text());
-        self::assertCount(0, $crawler->filter('script'));
+        self::assertCount(0, $crawler->filter('script:not([src="/js/theme.js"])'));
     }
 
     public function testWeakListAndItsTopicFilter(): void
@@ -102,10 +102,10 @@ final class StatsControllerTest extends WebTestCase
         $this->client->request('POST', '/drill', ['_token' => $token, 'topic' => 'twig', 'length' => '']);
 
         self::assertResponseRedirects('/quiz/q/1');
-        $attemptId = (int)$this->connection->fetchOne('SELECT MAX(id) FROM attempt');
+        $attemptId = $this->fetchInt($this->connection, 'SELECT MAX(id) FROM attempt');
         $attempt = $this->attemptRow($attemptId);
         self::assertSame([AttemptMode::Drill->value, AttemptStatus::Active->value, 1], [$attempt['mode'], $attempt['status'], $attempt['length']]);
-        self::assertSame([(int)$this->questions['twig']->getId()], array_map('intval', $this->connection->fetchFirstColumn('SELECT question_id FROM attempt_item WHERE attempt_id = ?', [$attemptId])));
+        self::assertSame([$this->questions['twig']->getId()], $this->connection->fetchFirstColumn('SELECT question_id FROM attempt_item WHERE attempt_id = ?', [$attemptId]));
         $this->client->request('GET', '/quiz/q/1');
         self::assertResponseIsSuccessful();
     }
@@ -117,9 +117,9 @@ final class StatsControllerTest extends WebTestCase
         $token = $this->tokenFromPage('/weak', 'form.drill-form input[name="_token"]');
 
         $this->client->request('POST', '/drill', ['_token' => $token, 'topic' => '', 'length' => '1']);
-        $length = $this->attemptRow((int)$this->connection->fetchOne('SELECT MAX(id) FROM attempt'))['length'];
+        $length = $this->attemptRow($this->fetchInt($this->connection, 'SELECT MAX(id) FROM attempt'))['length'];
         $this->client->request('POST', '/drill', ['_token' => $token, 'topic' => '']);
-        $defaultLength = $this->attemptRow((int)$this->connection->fetchOne('SELECT MAX(id) FROM attempt'))['length'];
+        $defaultLength = $this->attemptRow($this->fetchInt($this->connection, 'SELECT MAX(id) FROM attempt'))['length'];
 
         self::assertSame([1, 2], [$length, $defaultLength]);
     }
@@ -142,7 +142,7 @@ final class StatsControllerTest extends WebTestCase
 
         $this->client->request('POST', '/drill', []);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM attempt'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
     }
 
     public function testDrillGetIsNotAllowed(): void

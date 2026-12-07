@@ -78,6 +78,12 @@ final class TimerScriptTest extends TestCase
         exec($command, $output, $exitCode);
         self::assertSame(0, $exitCode, implode("\n", $output));
 
-        return json_decode(implode('', $output), associative: true, flags: JSON_THROW_ON_ERROR);
+        $result = json_decode(implode('', $output), associative: true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($result);
+        self::assertSame(['shown', 'submitCount'], array_keys($result));
+        self::assertIsString($result['shown']);
+        self::assertIsInt($result['submitCount']);
+
+        return ['shown' => $result['shown'], 'submitCount' => $result['submitCount']];
     }
 }

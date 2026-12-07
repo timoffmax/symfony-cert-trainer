@@ -23,7 +23,6 @@ final class OwnerUserProviderTest extends TestCase
 
         $user = $provider->loadUserByIdentifier(self::USERNAME);
 
-        self::assertInstanceOf(InMemoryUser::class, $user);
         self::assertSame(self::USERNAME, $user->getUserIdentifier());
         self::assertSame(self::HASH, $user->getPassword());
         self::assertSame([OwnerUserProvider::ROLE_OWNER], $user->getRoles());
@@ -54,14 +53,13 @@ final class OwnerUserProviderTest extends TestCase
 
         $user = $provider->refreshUser($oldUser);
 
-        self::assertInstanceOf(InMemoryUser::class, $user);
         self::assertSame(self::HASH, $user->getPassword());
     }
 
     public function testRefreshRefusesOtherUserClasses(): void
     {
         $provider = new OwnerUserProvider(self::USERNAME, self::HASH);
-        $user = $this->createStub(UserInterface::class);
+        $user = self::createStub(UserInterface::class);
 
         $this->expectException(UnsupportedUserException::class);
 

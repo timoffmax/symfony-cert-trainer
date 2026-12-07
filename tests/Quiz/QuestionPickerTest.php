@@ -138,7 +138,7 @@ final class QuestionPickerTest extends TestCase
         $fixed = new PickCandidate(1, Bank::Simulator, Track::Symfony, 'fixed', $keys, shuffleAnswers: false);
         $shuffledOnes = [];
 
-        for ($seed = 1; $seed <= 5; $seed++) {
+        for ($seed = 1; $seed <= 5; ++$seed) {
             $picked = $this->picker->pick(new PickRequest([$fixed, new PickCandidate(2, Bank::Simulator, Track::Symfony, 'free', $keys, shuffleAnswers: true)], 2, isMixed: false, prefersUnseen: false, seenQuestionIds: [], seed: $seed));
 
             foreach ($picked as $pick) {
@@ -165,7 +165,7 @@ final class QuestionPickerTest extends TestCase
     {
         $result = [];
 
-        for ($id = $firstId; $id < $firstId + $count; $id++) {
+        for ($id = $firstId; $id < $firstId + $count; ++$id) {
             $result[] = new PickCandidate($id, Bank::Simulator, $track, "question {$id}", ["{$id}-a", "{$id}-b", "{$id}-c"], shuffleAnswers: true);
         }
 
@@ -179,7 +179,7 @@ final class QuestionPickerTest extends TestCase
      */
     private function ids(array $picked): array
     {
-        return array_map(static fn(PickedQuestion $pick): int => $pick->questionId, $picked);
+        return array_map(static fn (PickedQuestion $pick): int => $pick->questionId, $picked);
     }
 
     /**
@@ -195,7 +195,7 @@ final class QuestionPickerTest extends TestCase
         }
 
         $ids = $this->ids($picked);
-        $onTrack = array_filter($ids, static fn(int $id): bool => $track === $tracks[$id]);
+        $onTrack = array_filter($ids, static fn (int $id): bool => $track === $tracks[$id]);
 
         return count($onTrack);
     }

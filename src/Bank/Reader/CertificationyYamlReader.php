@@ -7,6 +7,7 @@ namespace App\Bank\Reader;
 use App\Bank\SourceAnswer;
 use App\Bank\SourceQuestion;
 use App\Enum\Track;
+use App\Support\RawData;
 use Symfony\Component\Yaml\Yaml;
 use UnexpectedValueException;
 
@@ -107,8 +108,9 @@ final readonly class CertificationyYamlReader
     {
         $result = [];
         $document = Yaml::parseFile($path);
-        $category = $document[self::KEY_CATEGORY] ?? null;
-        $entries = $document[self::KEY_QUESTIONS] ?? null;
+        $fields = RawData::fields($document);
+        $category = $fields[self::KEY_CATEGORY] ?? null;
+        $entries = $fields[self::KEY_QUESTIONS] ?? null;
         $isUsable = (is_string($category) && is_array($entries) && array_is_list($entries));
 
         if (false === $isUsable) {
@@ -134,14 +136,15 @@ final readonly class CertificationyYamlReader
      */
     private function question(Track $track, string $category, mixed $entry, string $place): SourceQuestion
     {
-        $text = $entry[self::KEY_QUESTION] ?? null;
-        $answers = $entry[self::KEY_ANSWERS] ?? null;
-        $shuffle = $entry[self::KEY_SHUFFLE] ?? self::DEFAULT_SHUFFLE;
-        $help = $entry[self::KEY_HELP] ?? null;
-        $isUsable = (is_string($text) && is_array($answers) && array_is_list($answers) && is_bool($shuffle));
-        $isUsable = $isUsable && ([] !== $answers) && ((null === $help) || is_string($help));
+        $fields = RawData::fields($entry);
+        $text = $fields[self::KEY_QUESTION] ?? null;
+        $answers = $fields[self::KEY_ANSWERS] ?? null;
+        $shuffle = $fields[self::KEY_SHUFFLE] ?? self::DEFAULT_SHUFFLE;
+        $help = $fields[self::KEY_HELP] ?? null;
+        $hasShape = (is_string($text) && is_array($answers) && array_is_list($answers) && is_bool($shuffle));
+        $hasContent = (([] !== $answers) && ((null === $help) || is_string($help)));
 
-        if (false === $isUsable) {
+        if ((false === $hasShape) || (false === $hasContent)) {
             throw new UnexpectedValueException("{$place} has the wrong shape.");
         }
 
@@ -172,8 +175,9 @@ final readonly class CertificationyYamlReader
         $label = self::FIRST_LABEL;
 
         foreach ($answers as $answer) {
-            $value = $answer[self::KEY_VALUE] ?? null;
-            $isCorrect = $answer[self::KEY_CORRECT] ?? null;
+            $fields = RawData::fields($answer);
+            $value = $fields[self::KEY_VALUE] ?? null;
+            $isCorrect = $fields[self::KEY_CORRECT] ?? null;
 
             if (false === is_bool($isCorrect)) {
                 throw new UnexpectedValueException("{$place}: every answer needs a true or false \"correct\".");

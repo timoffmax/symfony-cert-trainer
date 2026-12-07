@@ -16,6 +16,7 @@ use App\Fix\FixInput;
 use App\Fix\FixSaver;
 use App\Repository\QuestionRepository;
 use App\Tests\AttemptFactoryTrait;
+use App\Tests\DatabaseReadTrait;
 use App\Tests\MigratedDatabaseTrait;
 use App\Tests\TempDirectoryTrait;
 use DateTimeImmutable;
@@ -29,6 +30,7 @@ final class BankImporterTest extends KernelTestCase
 {
     use AttemptFactoryTrait;
     use ClockSensitiveTrait;
+    use DatabaseReadTrait;
     use MigratedDatabaseTrait;
     use TempDirectoryTrait;
 
@@ -42,9 +44,9 @@ final class BankImporterTest extends KernelTestCase
 
     protected function setUp(): void
     {
-        $kernel = static::bootKernel();
+        $kernel = self::bootKernel();
         $this->connection = $this->resetDatabase($kernel);
-        static::mockTime(new DateTimeImmutable(self::NOW));
+        self::mockTime(new DateTimeImmutable(self::NOW));
         $this->fixtureBanks = $this->createTempDirectory('banks');
         mkdir("{$this->fixtureBanks}/certificationy-symfony");
         file_put_contents("{$this->fixtureBanks}/certificationy-symfony/SOURCE", "repo x\nversion 9.9\n");
@@ -66,7 +68,7 @@ final class BankImporterTest extends KernelTestCase
         self::assertSame(402, $this->countRows(Bank::Simulator, Track::Symfony));
         self::assertSame(269, $this->countRows(Bank::Simulator, Track::Php));
         self::assertSame(320, $this->countRows(Bank::Certificationy, Track::Symfony) + $this->countRows(Bank::Certificationy, Track::Php));
-        self::assertSame(3, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM bank_import'));
+        self::assertSame(3, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM bank_import'));
     }
 
     public function testSecondImportOfTheSameFilesChangesNothing(): void
@@ -101,12 +103,12 @@ final class BankImporterTest extends KernelTestCase
 
     public function testDryRunWritesNothing(): void
     {
-        $report = static::getContainer()->get(BankImporter::class)->import(Pack::Simulator, self::REAL_BANKS, ifChanged: false, dryRun: true);
+        $report = self::getContainer()->get(BankImporter::class)->import(Pack::Simulator, self::REAL_BANKS, ifChanged: false, dryRun: true);
 
         self::assertTrue($report->isDryRun);
         self::assertSame(671, $report->insertedCount);
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question'));
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM bank_import'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM bank_import'));
     }
 
     public function testRetiresAMissingQuestionAndRevivesItWhenItReturns(): void
@@ -134,7 +136,7 @@ final class BankImporterTest extends KernelTestCase
         $revived = $this->questionByText('Q two?');
         self::assertSame($idBefore, $revived->getId());
         self::assertFalse($revived->isRetired());
-        self::assertSame(2, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question'));
+        self::assertSame(2, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question'));
     }
 
     public function testAnswerReorderKeepsKeysContentHashAndFix(): void
@@ -178,8 +180,8 @@ final class BankImporterTest extends KernelTestCase
         self::assertNotSame($keysBefore['myMethod();'], $keysBefore['MyMethod();']);
         self::assertSame($keysBefore, $this->keysByText($reordered));
         self::assertSame($hashBefore, $reordered->getContentHash());
-        $correctKeys = array_column(array_filter($reordered->getAnswers(), static fn(array $answer): bool => $answer['correct']), 'key');
-        self::assertSame([$keysBefore['myMethod();']], array_values($correctKeys));
+        $correctKeys = array_column(array_filter($reordered->getAnswers(), static fn (array $answer): bool => $answer['correct']), 'key');
+        self::assertSame([$keysBefore['myMethod();']], $correctKeys);
     }
 
     public function testEditedQuestionTextRetiresTheOldRowAndListsItsFixUnderNeedsReview(): void
@@ -196,6 +198,7 @@ final class BankImporterTest extends KernelTestCase
         $this->writeYaml('a.yml', 'Forms', [['Pick one?', [['Alpha', true], ['Beta', false]]]]);
         $this->importFixture();
         $this->entityManager()->clear();
+        $fixRepository = $this->entityManager()->getRepository(QuestionFix::class);
 
         $needsReview = $fixRepository->findNeedsReview();
         self::assertCount(1, $needsReview);
@@ -227,18 +230,18 @@ final class BankImporterTest extends KernelTestCase
         $question = $this->questionByText('Pick?');
         $keys = $this->keysByText($question);
         $attempt = $this->storeAttempt($this->entityManager(), [[$question, [$keys['Beta']]]]);
-        static::getContainer()->get(FixSaver::class)->save($question, new FixInput(FixStatus::Overridden, [$keys['Beta']], null, null));
+        self::getContainer()->get(FixSaver::class)->save($question, new FixInput(FixStatus::Overridden, [$keys['Beta']], null, null));
         self::assertSame(['1', '1'], $this->attemptTotals($attempt->getId()));
 
         $this->writeYaml('a.yml', 'Forms', [['Pick?', [['Alpha', true], ['Beta', false], ['Gamma', false]]]]);
         $this->importFixture();
 
         self::assertSame(['0', '0'], $this->attemptTotals($attempt->getId()));
-        $item = $this->connection->fetchAssociative('SELECT is_correct, was_scored FROM attempt_item');
-        self::assertSame([0, 0], [(int)$item['is_correct'], (int)$item['was_scored']]);
+        $item = $this->fetchRow($this->connection, 'SELECT is_correct, was_scored FROM attempt_item');
+        self::assertSame([0, 0], [$this->intCell($item, 'is_correct'), $this->intCell($item, 'was_scored')]);
 
         $question = $this->questionByText('Pick?');
-        static::getContainer()->get(FixSaver::class)->save($question, new FixInput(FixStatus::Overridden, [$keys['Beta']], null, null));
+        self::getContainer()->get(FixSaver::class)->save($question, new FixInput(FixStatus::Overridden, [$keys['Beta']], null, null));
 
         self::assertSame(['1', '1'], $this->attemptTotals($attempt->getId()));
     }
@@ -254,9 +257,11 @@ final class BankImporterTest extends KernelTestCase
 
         self::assertSame(2, $report->insertedCount);
         $rows = $this->connection->fetchFirstColumn('SELECT stable_key FROM question ORDER BY id');
-        self::assertMatchesRegularExpression('/^certificationy:symfony:[0-9a-f]{40}$/', $rows[0]);
-        self::assertSame("{$rows[0]}#2", $rows[1]);
-        $keys = array_column($this->questionByKey($rows[0])->getAnswers(), 'key');
+        $firstKey = $rows[0] ?? null;
+        self::assertIsString($firstKey);
+        self::assertMatchesRegularExpression('/^certificationy:symfony:[0-9a-f]{40}$/', $firstKey);
+        self::assertSame("{$firstKey}#2", $rows[1] ?? null);
+        $keys = array_column($this->questionByKey($firstKey)->getAnswers(), 'key');
         self::assertMatchesRegularExpression('/^[0-9a-f]{12}$/', $keys[0]);
         self::assertSame(["{$keys[0]}#2"], [$keys[1]]);
         self::assertMatchesRegularExpression('/^[0-9a-f]{12}$/', $keys[2]);
@@ -278,8 +283,8 @@ final class BankImporterTest extends KernelTestCase
             self::assertStringContainsString('"Cooking"', $exception->getMessage());
         }
 
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM question'));
-        self::assertSame(0, (int)$this->connection->fetchOne('SELECT COUNT(*) FROM bank_import'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM bank_import'));
     }
 
     public function testKeepsShuffleFlagAndMapsTopic(): void
@@ -299,7 +304,7 @@ final class BankImporterTest extends KernelTestCase
      */
     private function importRealBanks(): array
     {
-        $importer = static::getContainer()->get(BankImporter::class);
+        $importer = self::getContainer()->get(BankImporter::class);
         $result = [];
 
         foreach (Pack::cases() as $pack) {
@@ -313,7 +318,7 @@ final class BankImporterTest extends KernelTestCase
     {
         $this->entityManager()->clear();
 
-        return static::getContainer()->get(BankImporter::class)->import(
+        return self::getContainer()->get(BankImporter::class)->import(
             Pack::CertificationySymfony,
             $this->fixtureBanks,
             ifChanged: $ifChanged,
@@ -351,7 +356,7 @@ final class BankImporterTest extends KernelTestCase
     private function questionByText(string $text): Question
     {
         $this->entityManager()->clear();
-        $question = static::getContainer()->get(QuestionRepository::class)->findOneBy(['text' => $text]);
+        $question = self::getContainer()->get(QuestionRepository::class)->findOneBy(['text' => $text]);
         self::assertInstanceOf(Question::class, $question);
 
         return $question;
@@ -359,7 +364,7 @@ final class BankImporterTest extends KernelTestCase
 
     private function questionByKey(string $stableKey): Question
     {
-        $question = static::getContainer()->get(QuestionRepository::class)->findOneBy(['stableKey' => $stableKey]);
+        $question = self::getContainer()->get(QuestionRepository::class)->findOneBy(['stableKey' => $stableKey]);
         self::assertInstanceOf(Question::class, $question);
 
         return $question;
@@ -378,7 +383,8 @@ final class BankImporterTest extends KernelTestCase
 
     private function countRows(Bank $bank, Track $track): int
     {
-        return (int)$this->connection->fetchOne(
+        return $this->fetchInt(
+            $this->connection,
             'SELECT COUNT(*) FROM question WHERE bank = ? AND track = ? AND retired_at IS NULL',
             [$bank->value, $track->value],
         );
@@ -397,13 +403,15 @@ final class BankImporterTest extends KernelTestCase
      */
     private function attemptTotals(?int $attemptId): array
     {
-        $row = $this->connection->fetchAssociative('SELECT scored_count, correct_count FROM attempt WHERE id = ?', [$attemptId]);
+        $row = $this->fetchRow($this->connection, 'SELECT scored_count, correct_count FROM attempt WHERE id = ?', [$attemptId]);
+        $scoredCount = $this->intCell($row, 'scored_count');
+        $correctCount = $this->intCell($row, 'correct_count');
 
-        return ["{$row['scored_count']}", "{$row['correct_count']}"];
+        return ["{$scoredCount}", "{$correctCount}"];
     }
 
     private function entityManager(): EntityManagerInterface
     {
-        return static::getContainer()->get(EntityManagerInterface::class);
+        return self::getContainer()->get(EntityManagerInterface::class);
     }
 }

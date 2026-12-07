@@ -91,7 +91,7 @@ final readonly class QuizRunner
         $isMixed = $setup->isMixed();
         $request = new PickRequest($candidates, $setup->length, $isMixed, $prefersUnseen, $seenQuestionIds, $seed);
         $picked = $this->questionPicker->pick($request);
-        $questionIds = array_map(static fn(PickedQuestion $pick): int => $pick->questionId, $picked);
+        $questionIds = array_map(static fn (PickedQuestion $pick): int => $pick->questionId, $picked);
         $now = $this->clock->now();
         $deadlineAt = $this->deadlineFor($setup->mode, $now);
         $result = new Attempt(
@@ -108,7 +108,7 @@ final readonly class QuizRunner
 
         foreach ($picked as $pick) {
             new AttemptItem($result, $position, $questions[$pick->questionId], $pick->answerOrder);
-            $position++;
+            ++$position;
         }
 
         $this->entityManager->wrapInTransaction(

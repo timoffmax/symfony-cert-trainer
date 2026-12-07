@@ -7,6 +7,8 @@
         <meta name="referrer" content="no-referrer">
         <title>{% block title %}Symfony exam trainer{% endblock %} · cert-trainer</title>
         <link rel="icon" href="data:,">
+        {#- Blocking on purpose: it sets data-theme before the first paint, so a stored theme never flashes. -#}
+        <script src="/js/theme.js"></script>
         <link rel="stylesheet" href="/css/app.css">
         {% block stylesheets %}{% endblock %}
         {% block javascripts %}{% endblock %}
@@ -29,6 +31,8 @@
                     <button type="submit">Log out</button>
                 </form>
             {% endif %}
+            {#- Shown and labelled by /js/theme.js; without JS the page follows the OS theme. -#}
+            <button type="button" class="secondary theme-toggle" data-theme-toggle hidden>Theme</button>
         </header>
         <main class="site-main">
             {% if app.user %}

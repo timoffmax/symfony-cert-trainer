@@ -47,7 +47,7 @@ final class ScorerTest extends TestCase
         $fix = new QuestionFix($question, FixStatus::Overridden, $keys, null, null, new DateTimeImmutable('2026-12-07 12:00:00'));
 
         foreach ($orders as $order) {
-            $selected = array_map(static fn(int $index): string => $keys[$index], $order);
+            $selected = array_map(static fn (int $index): string => $keys[$index], $order);
 
             $grade = $this->scorer->grade($question, $fix, $selected, countsUnanswered: false);
 

@@ -44,10 +44,10 @@ final class StatsBuilderTest extends KernelTestCase
 
     protected function setUp(): void
     {
-        $kernel = static::bootKernel();
+        $kernel = self::bootKernel();
         $this->resetDatabase($kernel);
-        static::mockTime(new DateTimeImmutable(self::NOW));
-        $this->entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        self::mockTime(new DateTimeImmutable(self::NOW));
+        $this->entityManager = self::getContainer()->get(EntityManagerInterface::class);
     }
 
     public function testOnlyScoredItemsOfFinishedOrExpiredAttemptsCount(): void
@@ -60,7 +60,7 @@ final class StatsBuilderTest extends KernelTestCase
         $this->storeAttempt($this->entityManager, [[$right, ['right-a']]], AttemptMode::Training, AttemptStatus::Expired);
         $this->storeAttempt($this->entityManager, [[$right, ['right-a']], [$wrong, ['wrong-a']]], AttemptMode::Training, AttemptStatus::Abandoned);
         $this->storeAttempt($this->entityManager, [[$right, ['right-a']], [$wrong, ['wrong-a']]], AttemptMode::Training, AttemptStatus::Active);
-        static::getContainer()->get(FixSaver::class)->save($disputed, new FixInput(FixStatus::Disputed, [], null, null));
+        self::getContainer()->get(FixSaver::class)->save($disputed, new FixInput(FixStatus::Disputed, [], null, null));
 
         $report = $this->build();
 
@@ -77,12 +77,13 @@ final class StatsBuilderTest extends KernelTestCase
         $plain = $this->question('plain');
         $stale = $this->question('stale');
         $this->storeAttempt($this->entityManager, [[$plain, ['plain-a']], [$stale, ['stale-b']]]);
-        static::getContainer()->get(FixSaver::class)->save($stale, new FixInput(FixStatus::Overridden, ['stale-b'], null, null));
-        $fix = static::getContainer()->get(QuestionFixRepository::class)->findOneBy(['question' => $stale]);
+        self::getContainer()->get(FixSaver::class)->save($stale, new FixInput(FixStatus::Overridden, ['stale-b'], null, null));
+        $fix = self::getContainer()->get(QuestionFixRepository::class)->findOneBy(['question' => $stale]);
+        self::assertNotNull($fix);
         $stale->applyImport(new ImportedQuestion($stale->getStableKey(), Bank::Simulator, $stale->getTrack(), 'Forms', ExamTopic::Forms, $stale->getRelevance(), 'Edited question?', $stale->getAnswers(), shuffleAnswers: true, docPath: null, docUrl: null, help: null, contentHash: hash('sha256', 'edited')));
         $this->entityManager->flush();
         self::assertTrue($fix->isStale());
-        static::getContainer()->get(Regrader::class)->regrade($stale, $fix);
+        self::getContainer()->get(Regrader::class)->regrade($stale, $fix);
         $this->entityManager->flush();
 
         $report = $this->build();
@@ -110,7 +111,7 @@ final class StatsBuilderTest extends KernelTestCase
         self::assertSame([3, 2], $this->totals($routing->recent));
         self::assertSame([1, 0], $this->totals($routing->previous));
         self::assertSame(66, $routing->trend());
-        self::assertSame(StatsBuilder::GRID_WEEKS, count($report->weeks));
+        self::assertCount(StatsBuilder::GRID_WEEKS, $report->weeks);
         self::assertSame(['2026-W39', '2026-W50'], [$report->weeks[0], $report->weeks[StatsBuilder::GRID_WEEKS - 1]]);
         self::assertSame(['2026-W43', '2026-W47', '2026-W50'], array_keys($routing->weekCells));
         self::assertSame([1, 1], $this->totals($routing->weekCells['2026-W50']));
@@ -128,7 +129,7 @@ final class StatsBuilderTest extends KernelTestCase
 
         $report = $this->build();
 
-        $scores = array_map(static fn(ExamScore $score): array => [$score->finishedAt->format('Y-m-d'), $score->accuracy->percent()], $report->examScores);
+        $scores = array_map(static fn (ExamScore $score): array => [$score->finishedAt->format('Y-m-d'), $score->accuracy->percent()], $report->examScores);
         self::assertSame([['2026-12-01', 50], ['2026-12-02', 100]], $scores);
         self::assertSame([['Single answer', 2, 2], ['Multiple answers', 3, 2]], $this->groupTotals($report->answerKinds));
     }
@@ -144,8 +145,8 @@ final class StatsBuilderTest extends KernelTestCase
         $this->storeAttempt($this->entityManager, [[$recovered, ['recovered-a']]], AttemptMode::Drill, AttemptStatus::Expired, new DateTimeImmutable('2026-12-03 10:00:00'));
         $this->storeAttempt($this->entityManager, [[$weak, ['weak-a']]], AttemptMode::Drill, AttemptStatus::Active, new DateTimeImmutable('2026-12-04 10:00:00'));
         $this->storeAttempt($this->entityManager, [[$abandonedOnly, ['abandoned-b']]], AttemptMode::Training, AttemptStatus::Abandoned);
-        static::getContainer()->get(FixSaver::class)->save($excluded, new FixInput(FixStatus::Excluded, [], null, null));
-        $weakQuestions = static::getContainer()->get(WeakQuestions::class);
+        self::getContainer()->get(FixSaver::class)->save($excluded, new FixInput(FixStatus::Excluded, [], null, null));
+        $weakQuestions = self::getContainer()->get(WeakQuestions::class);
 
         $all = $weakQuestions->find(null);
 
@@ -162,7 +163,7 @@ final class StatsBuilderTest extends KernelTestCase
         $answered = $this->question('answered');
         $this->storeAttempt($this->entityManager, [[$skipped, null], [$answered, ['answered-a']]], AttemptMode::Exam, at: new DateTimeImmutable('2026-12-03 10:00:00'));
 
-        $weak = static::getContainer()->get(WeakQuestions::class)->find(null);
+        $weak = self::getContainer()->get(WeakQuestions::class)->find(null);
 
         self::assertSame(['skipped'], $this->keys($weak));
         self::assertSame('2026-12-03 10:00', $weak[0]->lastWrongAt->format('Y-m-d H:i'));
@@ -183,12 +184,12 @@ final class StatsBuilderTest extends KernelTestCase
 
     private function build(): StatsReport
     {
-        return static::getContainer()->get(StatsBuilder::class)->build();
+        return self::getContainer()->get(StatsBuilder::class)->build();
     }
 
     private function topic(StatsReport $report, ExamTopic $topic): TopicStats
     {
-        $rows = array_values(array_filter($report->topics, static fn(TopicStats $row): bool => $topic === $row->topic));
+        $rows = array_values(array_filter($report->topics, static fn (TopicStats $row): bool => $topic === $row->topic));
         self::assertCount(1, $rows);
 
         return $rows[0];
@@ -209,7 +210,7 @@ final class StatsBuilderTest extends KernelTestCase
      */
     private function groupTotals(array $groups): array
     {
-        return array_map(static fn(GroupStats $group): array => [$group->label, $group->accuracy->total, $group->accuracy->correct], $groups);
+        return array_map(static fn (GroupStats $group): array => [$group->label, $group->accuracy->total, $group->accuracy->correct], $groups);
     }
 
     /**
@@ -219,6 +220,6 @@ final class StatsBuilderTest extends KernelTestCase
      */
     private function keys(array $weakQuestions): array
     {
-        return array_map(static fn(WeakQuestion $weak): string => substr($weak->question->getStableKey(), strlen('simulator:symfony:')), $weakQuestions);
+        return array_map(static fn (WeakQuestion $weak): string => substr($weak->question->getStableKey(), strlen('simulator:symfony:')), $weakQuestions);
     }
 }

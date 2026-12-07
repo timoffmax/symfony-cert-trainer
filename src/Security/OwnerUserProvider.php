@@ -41,11 +41,11 @@ final readonly class OwnerUserProvider implements UserProviderInterface
      *
      * @param string $identifier
      *
-     * @return UserInterface
+     * @return InMemoryUser
      *
      * @throws UserNotFoundException
      */
-    public function loadUserByIdentifier(string $identifier): UserInterface
+    public function loadUserByIdentifier(string $identifier): InMemoryUser
     {
         $isOwner = $this->isOwner($identifier);
 
@@ -64,12 +64,12 @@ final readonly class OwnerUserProvider implements UserProviderInterface
      *
      * @param UserInterface $user
      *
-     * @return UserInterface
+     * @return InMemoryUser
      *
      * @throws UnsupportedUserException
      * @throws UserNotFoundException
      */
-    public function refreshUser(UserInterface $user): UserInterface
+    public function refreshUser(UserInterface $user): InMemoryUser
     {
         $isSupported = ($user instanceof InMemoryUser);
 

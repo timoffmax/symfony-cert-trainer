@@ -155,7 +155,7 @@ final class DeployFilesTest extends TestCase
     public function testCredentialNamesMatchTheProdEnvFile(): void
     {
         $credentials = $this->matching($this->directives($this->rendered('cert-trainer.service')), 'LoadCredential=');
-        $names = array_map(static fn(string $line): string => explode(':', substr($line, strlen('LoadCredential=')))[0], $credentials);
+        $names = array_map(static fn (string $line): string => explode(':', substr($line, strlen('LoadCredential=')))[0], $credentials);
         $envProd = (string)file_get_contents(self::PROJECT . '/.env.prod');
 
         foreach ($names as $name) {
@@ -289,6 +289,7 @@ final class DeployFilesTest extends TestCase
     public function testPhpIniTurnsBothJitsOff(): void
     {
         $settings = parse_ini_file(self::DEPLOY . '/php.d/app.ini', scanner_mode: INI_SCANNER_RAW);
+        self::assertIsArray($settings);
 
         self::assertSame('disable', $settings['opcache.jit']);
         self::assertSame('0', $settings['opcache.jit_buffer_size']);
@@ -302,6 +303,7 @@ final class DeployFilesTest extends TestCase
     public function testBinaryChecksumsArePinned(): void
     {
         $lines = file(self::DEPLOY . '/frankenphp.sha256sums', FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($lines);
         $assets = [];
 
         foreach ($lines as $line) {
@@ -336,6 +338,7 @@ final class DeployFilesTest extends TestCase
         $command = ['/usr/bin/env', 'bash', self::RENDER, ...$arguments];
         $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
         $process = proc_open($command, $descriptors, $pipes);
+        self::assertIsResource($process);
         $stdout = (string)stream_get_contents($pipes[1]);
         $stderr = (string)stream_get_contents($pipes[2]);
         fclose($pipes[1]);
@@ -351,8 +354,9 @@ final class DeployFilesTest extends TestCase
     private function directives(string $file): array
     {
         $lines = file($file, FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($lines);
 
-        return array_values(array_filter($lines, static fn(string $line): bool => ('' !== $line) && ('#' !== $line[0])));
+        return array_values(array_filter($lines, static fn (string $line): bool => ('' !== $line) && ('#' !== $line[0])));
     }
 
     /**
@@ -362,6 +366,6 @@ final class DeployFilesTest extends TestCase
      */
     private function matching(array $lines, string $prefix): array
     {
-        return array_values(array_filter($lines, static fn(string $line): bool => str_starts_with($line, $prefix)));
+        return array_values(array_filter($lines, static fn (string $line): bool => str_starts_with($line, $prefix)));
     }
 }

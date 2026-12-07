@@ -153,6 +153,7 @@ server_binary() {
 rsync_tree() {
   # rsync_tree [--dry-run]: rsync app/ and bin/ into $ROOT; prints the itemized changes.
   local target="$ROOT/"
+  # shellcheck disable=SC2054 # the comma belongs to the --chmod value, it does not separate array items
   local flags=(-rlpc --delete --chown=0:0 --chmod=Dgo-w,Fgo-w --itemize-changes)
 
   if [ -n "$HOST" ]; then

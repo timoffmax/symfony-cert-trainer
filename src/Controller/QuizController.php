@@ -22,6 +22,7 @@ use App\Repository\AttemptRepository;
 use App\Repository\QuestionFixRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -226,7 +227,7 @@ final class QuizController extends AbstractController
      * @param Request $request
      * @param int $position
      *
-     * @return Response
+     * @return RedirectResponse
      */
     #[Route(
         '/quiz/q/{position}',
@@ -235,7 +236,7 @@ final class QuizController extends AbstractController
         methods: [Request::METHOD_POST],
     )]
     #[IsCsrfTokenValid(self::CSRF_ANSWER)]
-    public function answer(Request $request, int $position): Response
+    public function answer(Request $request, int $position): RedirectResponse
     {
         $attempt = $this->activeAttempt->find();
         $item = $attempt?->findItem($position);
@@ -288,11 +289,11 @@ final class QuizController extends AbstractController
      *
      * @param Request $request
      *
-     * @return Response
+     * @return RedirectResponse
      */
     #[Route('/quiz/finish', name: self::ROUTE_FINISH, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_FINISH)]
-    public function finish(Request $request): Response
+    public function finish(Request $request): RedirectResponse
     {
         $attempt = $this->activeAttempt->find();
         $isOtherAttempt = $this->postsOtherAttempt($request, $attempt);
@@ -313,11 +314,11 @@ final class QuizController extends AbstractController
      *
      * @param Request $request
      *
-     * @return Response
+     * @return RedirectResponse
      */
     #[Route('/quiz/abandon', name: self::ROUTE_ABANDON, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_ABANDON)]
-    public function abandon(Request $request): Response
+    public function abandon(Request $request): RedirectResponse
     {
         $attempt = $this->activeAttempt->find();
         $isOtherAttempt = $this->postsOtherAttempt($request, $attempt);
@@ -335,11 +336,11 @@ final class QuizController extends AbstractController
     /**
      * Puts the open attempt back into this session (after a new login, for example) and opens its first open question.
      *
-     * @return Response
+     * @return RedirectResponse
      */
     #[Route('/quiz/resume', name: self::ROUTE_RESUME, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_RESUME)]
-    public function resume(): Response
+    public function resume(): RedirectResponse
     {
         $attempt = $this->attemptRepository->findNewestActive();
         $result = $this->redirectWithFlash(DashboardController::ROUTE_DASHBOARD, self::FLASH_ERROR, self::MESSAGE_NO_ACTIVE);
@@ -359,11 +360,11 @@ final class QuizController extends AbstractController
      *
      * @param Request $request
      *
-     * @return Response
+     * @return RedirectResponse
      */
     #[Route('/quiz/expired', name: self::ROUTE_SAVE_EXPIRED, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_SAVE_EXPIRED)]
-    public function saveExpired(Request $request): Response
+    public function saveExpired(Request $request): RedirectResponse
     {
         $attempt = $this->attemptRepository->findNewestActive();
         $isOtherAttempt = $this->postsOtherAttempt($request, $attempt);
@@ -423,9 +424,9 @@ final class QuizController extends AbstractController
      *
      * @param int $position
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function redirectToQuestion(int $position): Response
+    private function redirectToQuestion(int $position): RedirectResponse
     {
         return $this->redirectToRoute(self::ROUTE_QUESTION, [self::POSITION => $position]);
     }
@@ -490,9 +491,9 @@ final class QuizController extends AbstractController
      * @param string $type
      * @param string $message
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function redirectWithFlash(string $route, string $type, string $message): Response
+    private function redirectWithFlash(string $route, string $type, string $message): RedirectResponse
     {
         $this->addFlash($type, $message);
 
@@ -523,9 +524,9 @@ final class QuizController extends AbstractController
     /**
      * Refuses a form of an attempt that is no longer the active one, without any write.
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function refuseOtherAttempt(): Response
+    private function refuseOtherAttempt(): RedirectResponse
     {
         return $this->redirectWithFlash(DashboardController::ROUTE_DASHBOARD, self::FLASH_ERROR, self::MESSAGE_OTHER_ATTEMPT);
     }
@@ -535,9 +536,9 @@ final class QuizController extends AbstractController
      *
      * @param Attempt $attempt
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function closeLate(Attempt $attempt): Response
+    private function closeLate(Attempt $attempt): RedirectResponse
     {
         return $this->closeExpired($attempt, self::FLASH_ERROR, self::MESSAGE_LATE);
     }
@@ -549,9 +550,9 @@ final class QuizController extends AbstractController
      * @param string $flashType
      * @param string $message
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function closeExpired(Attempt $attempt, string $flashType, string $message): Response
+    private function closeExpired(Attempt $attempt, string $flashType, string $message): RedirectResponse
     {
         $this->addFlash($flashType, $message);
 
@@ -566,9 +567,9 @@ final class QuizController extends AbstractController
      * @param Attempt $attempt
      * @param AttemptItem $item
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function answerExam(Request $request, Attempt $attempt, AttemptItem $item): Response
+    private function answerExam(Request $request, Attempt $attempt, AttemptItem $item): RedirectResponse
     {
         $selectedKeys = $this->selectedKeys($request, $item);
         $storedKeys = match ($selectedKeys) {
@@ -621,9 +622,9 @@ final class QuizController extends AbstractController
      *
      * @param Attempt $attempt
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function finishAttempt(Attempt $attempt): Response
+    private function finishAttempt(Attempt $attempt): RedirectResponse
     {
         $this->quizRunner->finish($attempt);
         $this->activeAttempt->forget();
@@ -638,9 +639,9 @@ final class QuizController extends AbstractController
      * @param Request $request
      * @param AttemptItem $item
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function answerTraining(Request $request, AttemptItem $item): Response
+    private function answerTraining(Request $request, AttemptItem $item): RedirectResponse
     {
         $selectedKeys = $this->selectedKeys($request, $item);
         $wasAnswered = $item->isAnswered();
@@ -696,9 +697,9 @@ final class QuizController extends AbstractController
      *
      * @param Attempt $attempt
      *
-     * @return Response
+     * @return RedirectResponse
      */
-    private function abandonAttempt(Attempt $attempt): Response
+    private function abandonAttempt(Attempt $attempt): RedirectResponse
     {
         $this->quizRunner->abandon($attempt);
         $this->activeAttempt->forget();

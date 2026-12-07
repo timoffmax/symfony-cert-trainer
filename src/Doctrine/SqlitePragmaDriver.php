@@ -6,11 +6,14 @@ namespace App\Doctrine;
 
 use Doctrine\DBAL\Driver\Connection;
 use Doctrine\DBAL\Driver\Middleware\AbstractDriverMiddleware;
+use Doctrine\DBAL\DriverManager;
 use Override;
 use SensitiveParameter;
 
 /**
  * Runs the PRAGMAs right after an SQLite connection opens; other drivers pass through unchanged.
+ *
+ * @phpstan-import-type Params from DriverManager
  */
 final class SqlitePragmaDriver extends AbstractDriverMiddleware
 {
@@ -29,7 +32,7 @@ final class SqlitePragmaDriver extends AbstractDriverMiddleware
     /**
      * Opens the connection and, for SQLite, runs the PRAGMAs on it.
      *
-     * @param array<string, mixed> $params
+     * @param Params $params
      *
      * @return Connection
      */

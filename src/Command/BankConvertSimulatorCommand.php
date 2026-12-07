@@ -24,7 +24,7 @@ final readonly class BankConvertSimulatorCommand
 {
     private const string TEMP_SUFFIX = '.tmp';
 
-    private const int FILE_MODE = 0644;
+    private const int FILE_MODE = 0o644;
 
     /**
      * Takes the converter and the banks folder.

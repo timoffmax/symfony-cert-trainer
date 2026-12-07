@@ -33,12 +33,12 @@ final class KernelTimeZoneTest extends KernelTestCase
 
     public function testBootForcesUtcOverTheHostTimeZone(): void
     {
-        static::bootKernel();
+        self::bootKernel();
 
         self::assertSame(self::UTC, date_default_timezone_get());
-        $now = static::getContainer()->get(ClockInterface::class)->now();
+        $now = self::getContainer()->get(ClockInterface::class)->now();
         self::assertSame(self::UTC, $now->getTimezone()->getName());
-        self::assertSame('+00:00', (new DateTimeImmutable())->format('P'));
+        self::assertSame('+00:00', new DateTimeImmutable()->format('P'));
     }
 
     public function testConsoleRunsInUtc(): void

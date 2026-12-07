@@ -44,7 +44,7 @@ final readonly class DatabaseBackup
 
     private const string PARAM_PATH = 'path';
 
-    private const int DIRECTORY_MODE = 0700;
+    private const int DIRECTORY_MODE = 0o700;
 
     private const string VACUUM_INTO_SQL = 'VACUUM INTO ?';
 

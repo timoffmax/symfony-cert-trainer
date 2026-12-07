@@ -64,7 +64,7 @@ final class TokenCursor
             throw new UnexpectedValueException('The file ends in the middle of the array.');
         }
 
-        $this->position++;
+        ++$this->position;
 
         return $result;
     }
@@ -117,12 +117,9 @@ final class TokenCursor
      */
     private function normalizeToken(array|string $rawToken, int $line): array
     {
-        $result = [null, $rawToken, $line];
-
-        if (true === is_array($rawToken)) {
-            $result = [$rawToken[0], $rawToken[1], $rawToken[2]];
-        }
-
-        return $result;
+        return match (true) {
+            is_string($rawToken) => [null, $rawToken, $line],
+            default => [$rawToken[0], $rawToken[1], $rawToken[2]],
+        };
     }
 }

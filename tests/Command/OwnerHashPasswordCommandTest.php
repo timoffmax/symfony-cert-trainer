@@ -28,7 +28,7 @@ final class OwnerHashPasswordCommandTest extends KernelTestCase
         $hash = trim($tester->getDisplay());
         self::assertStringNotContainsString(self::PASSWORD, $hash);
         self::assertStringNotContainsString("\n", $hash);
-        $hasher = static::getContainer()->get(PasswordHasherFactoryInterface::class)->getPasswordHasher(InMemoryUser::class);
+        $hasher = self::getContainer()->get(PasswordHasherFactoryInterface::class)->getPasswordHasher(InMemoryUser::class);
         self::assertTrue($hasher->verify($hash, self::PASSWORD));
         self::assertStringContainsString('Password', $tester->getErrorOutput());
     }
@@ -42,7 +42,7 @@ final class OwnerHashPasswordCommandTest extends KernelTestCase
 
         self::assertSame(Command::SUCCESS, $exitCode);
         $hash = trim($tester->getDisplay());
-        $hasher = static::getContainer()->get(PasswordHasherFactoryInterface::class)->getPasswordHasher(InMemoryUser::class);
+        $hasher = self::getContainer()->get(PasswordHasherFactoryInterface::class)->getPasswordHasher(InMemoryUser::class);
         self::assertTrue($hasher->verify($hash, $password));
         self::assertFalse($hasher->verify($hash, trim($password)));
     }
@@ -82,7 +82,7 @@ final class OwnerHashPasswordCommandTest extends KernelTestCase
 
     private function tester(string $password = self::PASSWORD, ?string $confirmation = null): CommandTester
     {
-        $kernel = static::bootKernel();
+        $kernel = self::bootKernel();
         $application = new Application($kernel);
         $tester = new CommandTester($application->find(self::COMMAND));
         $tester->setInputs([$password, $confirmation ?? $password]);

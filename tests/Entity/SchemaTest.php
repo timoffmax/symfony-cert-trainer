@@ -17,7 +17,7 @@ final class SchemaTest extends KernelTestCase
 
     public function testMigrationsMatchTheMapping(): void
     {
-        $kernel = static::bootKernel();
+        $kernel = self::bootKernel();
         $this->resetDatabase($kernel);
         $application = new Application($kernel);
         $application->setAutoExit(boolean: false);
@@ -32,7 +32,7 @@ final class SchemaTest extends KernelTestCase
 
     public function testForeignKeysAreEnforced(): void
     {
-        $kernel = static::bootKernel();
+        $kernel = self::bootKernel();
         $connection = $this->resetDatabase($kernel);
 
         $this->expectException(ForeignKeyConstraintViolationException::class);

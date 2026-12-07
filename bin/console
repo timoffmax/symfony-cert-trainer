@@ -1,14 +1,16 @@
 #!/usr/bin/env php
 <?php
 
+declare(strict_types=1);
+
 use App\Kernel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 
-if (!is_dir(dirname(__DIR__).'/vendor')) {
+if (!is_dir(dirname(__DIR__) . '/vendor')) {
     throw new LogicException('Dependencies are missing. Try running "composer install".');
 }
 
-if (!is_file(dirname(__DIR__).'/vendor/autoload_runtime.php')) {
+if (!is_file(dirname(__DIR__) . '/vendor/autoload_runtime.php')) {
     throw new LogicException('Symfony Runtime is missing. Try running "composer require symfony/runtime".');
 }
 
@@ -16,11 +18,17 @@ if (!is_file(dirname(__DIR__).'/vendor/autoload_runtime.php')) {
 // restores the caller's umask.
 $umask = umask();
 
-require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
+require_once dirname(__DIR__) . '/vendor/autoload_runtime.php';
 
-return function (array $context) use ($umask): Application {
+return static function (array $context) use ($umask): Application {
     umask($umask);
-    $kernel = new Kernel($context['APP_ENV'], (bool) $context['APP_DEBUG']);
+    $environment = $context['APP_ENV'];
+
+    if (false === is_string($environment)) {
+        throw new LogicException('APP_ENV must be a string.');
+    }
+
+    $kernel = new Kernel($environment, (bool)$context['APP_DEBUG']);
     $result = new Application($kernel);
 
     return $result;

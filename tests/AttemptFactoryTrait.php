@@ -32,7 +32,7 @@ trait AttemptFactoryTrait
         ?DateTimeImmutable $at = null,
     ): Attempt {
         $now = $at ?? new DateTimeImmutable('2026-12-07 10:00:00');
-        $questionIds = array_map(static fn(array $answer): int => (int)$answer[0]->getId(), $answers);
+        $questionIds = array_map(static fn (array $answer): int => (int)$answer[0]->getId(), $answers);
         $attempt = new Attempt($mode, AttemptSource::Simulator, null, [], $questionIds, 1, $now, null);
         $grader = new ItemGrader(new Scorer());
         $isClosedGraded = in_array($status, [AttemptStatus::Finished, AttemptStatus::Expired], strict: true);

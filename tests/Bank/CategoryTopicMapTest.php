@@ -22,9 +22,9 @@ final class CategoryTopicMapTest extends TestCase
     {
         $banksDirectory = self::BANKS_DIR;
         $questions = [
-            ...(new SimulatorJsonReader())->read("{$banksDirectory}/simulator"),
-            ...(new CertificationyYamlReader())->read("{$banksDirectory}/certificationy-symfony", Track::Symfony),
-            ...(new CertificationyYamlReader())->read("{$banksDirectory}/certificationy-php", Track::Php),
+            ...new SimulatorJsonReader()->read("{$banksDirectory}/simulator"),
+            ...new CertificationyYamlReader()->read("{$banksDirectory}/certificationy-symfony", Track::Symfony),
+            ...new CertificationyYamlReader()->read("{$banksDirectory}/certificationy-php", Track::Php),
         ];
         $map = new CategoryTopicMap();
         $unmapped = [];
@@ -39,9 +39,11 @@ final class CategoryTopicMapTest extends TestCase
         self::assertSame([], array_keys($unmapped));
     }
 
-    public function testTheExamHasFourteenTopics(): void
+    public function testTheExamHasFourteenTopicsNamedAsTheExamPageWritesThem(): void
     {
-        self::assertCount(14, ExamTopic::cases());
+        $labels = array_map(static fn (ExamTopic $topic): string => $topic->label(), ExamTopic::cases());
+
+        self::assertSame(['PHP', 'HTTP', 'Symfony Architecture', 'Controllers', 'Routing', 'Templating with Twig', 'Forms', 'Data Validation', 'Dependency Injection', 'Security', 'Messenger', 'Console', 'Automated Tests', 'Miscellaneous'], $labels);
     }
 
     /**
@@ -65,7 +67,7 @@ final class CategoryTopicMapTest extends TestCase
         ExamTopic $topic,
         Relevance $relevance,
     ): void {
-        $assignment = (new CategoryTopicMap())->assign($track, $category);
+        $assignment = new CategoryTopicMap()->assign($track, $category);
 
         self::assertSame($topic, $assignment->topic);
         self::assertSame($relevance, $assignment->relevance);
@@ -74,7 +76,7 @@ final class CategoryTopicMapTest extends TestCase
     public function testCertificationyHttpCacheFileIsLegacy(): void
     {
         $banksDirectory = self::BANKS_DIR;
-        $questions = (new CertificationyYamlReader())->read("{$banksDirectory}/certificationy-symfony", Track::Symfony);
+        $questions = new CertificationyYamlReader()->read("{$banksDirectory}/certificationy-symfony", Track::Symfony);
         $map = new CategoryTopicMap();
         $cacheQuestions = 0;
 
@@ -91,8 +93,8 @@ final class CategoryTopicMapTest extends TestCase
     public function testUnknownCategoryFails(): void
     {
         $this->expectException(UnexpectedValueException::class);
-        $this->expectExceptionMessage('"Cooking"');
+        $this->expectExceptionMessageIsOrContains('"Cooking"');
 
-        (new CategoryTopicMap())->assign(Track::Symfony, 'Cooking');
+        new CategoryTopicMap()->assign(Track::Symfony, 'Cooking');
     }
 }

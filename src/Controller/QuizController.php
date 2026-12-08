@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\Attempt;
 use App\Entity\AttemptItem;
+use App\Entity\User;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptScope;
 use App\Enum\AttemptSource;
@@ -28,11 +29,13 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 /**
  * Runs the quiz with Post/Redirect/Get: setup, questions, training feedback, finish, abandon, resume and the timed
- * exam's deadline. The active attempt always comes from the session or the database, never from the request.
+ * exam's deadline. The active attempt always comes from the session or the database and belongs to the signed-in
+ * user, never from the request.
  */
 final class QuizController extends AbstractController
 {
@@ -142,27 +145,30 @@ final class QuizController extends AbstractController
     /**
      * Renders the setup form with its starting values.
      *
+     * @param User $user
+     *
      * @return Response
      */
     #[Route('/quiz/new', name: self::ROUTE_NEW, methods: [Request::METHOD_GET])]
-    public function new(): Response
+    public function new(#[CurrentUser] User $user): Response
     {
         $categories = $this->setupOptions->categories();
         $values = $this->setupOptions->defaults($categories);
 
-        return $this->renderSetup($categories, $values, [], Response::HTTP_OK);
+        return $this->renderSetup($user, $categories, $values, [], Response::HTTP_OK);
     }
 
     /**
-     * Starts an attempt from the posted setup, or shows the form again with its errors.
+     * Starts an attempt of the user from the posted setup, or shows the form again with its errors.
      *
      * @param Request $request
+     * @param User $user
      *
      * @return Response
      */
     #[Route('/quiz', name: self::ROUTE_START, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_START)]
-    public function start(Request $request): Response
+    public function start(Request $request, #[CurrentUser] User $user): Response
     {
         $categories = $this->setupOptions->categories();
         $parsed = $this->setupParser->parse($request->request, $categories);
@@ -172,7 +178,7 @@ final class QuizController extends AbstractController
 
         if (null !== $setup) {
             try {
-                $attempt = $this->quizRunner->start($setup);
+                $attempt = $this->quizRunner->start($user, $setup);
             } catch (EmptyPoolException $exception) {
                 $errors[] = $exception->getMessage();
             }
@@ -183,7 +189,7 @@ final class QuizController extends AbstractController
         }
 
         return match (null === $attempt) {
-            true => $this->renderSetup($categories, $parsed->values, $errors, Response::HTTP_UNPROCESSABLE_ENTITY),
+            true => $this->renderSetup($user, $categories, $parsed->values, $errors, Response::HTTP_UNPROCESSABLE_ENTITY),
             false => $this->redirectToQuestion(self::FIRST_POSITION),
         };
     }
@@ -193,6 +199,7 @@ final class QuizController extends AbstractController
      * past its deadline shows the "time is up" page without any write.
      *
      * @param int $position
+     * @param User $user
      *
      * @return Response
      */
@@ -202,9 +209,9 @@ final class QuizController extends AbstractController
         requirements: [self::POSITION => Requirement::POSITIVE_INT],
         methods: [Request::METHOD_GET],
     )]
-    public function question(int $position): Response
+    public function question(int $position, #[CurrentUser] User $user): Response
     {
-        $attempt = $this->activeAttempt->find();
+        $attempt = $this->activeAttempt->find($user);
         $item = $attempt?->findItem($position);
         $isExamRun = $this->isExamRun($attempt);
         $showsFeedback = (null !== $item) && (false === $isExamRun) && $item->isAnswered();
@@ -226,6 +233,7 @@ final class QuizController extends AbstractController
      *
      * @param Request $request
      * @param int $position
+     * @param User $user
      *
      * @return RedirectResponse
      */
@@ -236,9 +244,9 @@ final class QuizController extends AbstractController
         methods: [Request::METHOD_POST],
     )]
     #[IsCsrfTokenValid(self::CSRF_ANSWER)]
-    public function answer(Request $request, int $position): RedirectResponse
+    public function answer(Request $request, int $position, #[CurrentUser] User $user): RedirectResponse
     {
-        $attempt = $this->activeAttempt->find();
+        $attempt = $this->activeAttempt->find($user);
         $item = $attempt?->findItem($position);
         $isExamRun = $this->isExamRun($attempt);
         $isOtherAttempt = $this->postsOtherAttempt($request, $attempt);
@@ -259,6 +267,7 @@ final class QuizController extends AbstractController
      * Shows the verdict, the correct answers, the help and the doc link of an answered training question.
      *
      * @param int $position
+     * @param User $user
      *
      * @return Response
      */
@@ -268,9 +277,9 @@ final class QuizController extends AbstractController
         requirements: [self::POSITION => Requirement::POSITIVE_INT],
         methods: [Request::METHOD_GET],
     )]
-    public function feedback(int $position): Response
+    public function feedback(int $position, #[CurrentUser] User $user): Response
     {
-        $attempt = $this->activeAttempt->find();
+        $attempt = $this->activeAttempt->find($user);
         $item = $attempt?->findItem($position);
         $isExamRun = $this->isExamRun($attempt);
         $hidesFeedback = (null !== $item) && ($isExamRun || (false === $item->isAnswered()));
@@ -288,14 +297,15 @@ final class QuizController extends AbstractController
      * closes the timed exam as expired.
      *
      * @param Request $request
+     * @param User $user
      *
      * @return RedirectResponse
      */
     #[Route('/quiz/finish', name: self::ROUTE_FINISH, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_FINISH)]
-    public function finish(Request $request): RedirectResponse
+    public function finish(Request $request, #[CurrentUser] User $user): RedirectResponse
     {
-        $attempt = $this->activeAttempt->find();
+        $attempt = $this->activeAttempt->find($user);
         $isOtherAttempt = $this->postsOtherAttempt($request, $attempt);
         $now = $this->clock->now();
         $isLate = (null !== $attempt) && $attempt->isLateAt($now);
@@ -313,14 +323,15 @@ final class QuizController extends AbstractController
      * abandoned: it closes as expired, so that its result stays.
      *
      * @param Request $request
+     * @param User $user
      *
      * @return RedirectResponse
      */
     #[Route('/quiz/abandon', name: self::ROUTE_ABANDON, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_ABANDON)]
-    public function abandon(Request $request): RedirectResponse
+    public function abandon(Request $request, #[CurrentUser] User $user): RedirectResponse
     {
-        $attempt = $this->activeAttempt->find();
+        $attempt = $this->activeAttempt->find($user);
         $isOtherAttempt = $this->postsOtherAttempt($request, $attempt);
         $now = $this->clock->now();
         $isExpired = (null !== $attempt) && $attempt->isExpiredAt($now);
@@ -334,15 +345,18 @@ final class QuizController extends AbstractController
     }
 
     /**
-     * Puts the open attempt back into this session (after a new login, for example) and opens its first open question.
+     * Puts the user's open attempt back into this session (after a new login, for example) and opens its first open
+     * question.
+     *
+     * @param User $user
      *
      * @return RedirectResponse
      */
     #[Route('/quiz/resume', name: self::ROUTE_RESUME, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_RESUME)]
-    public function resume(): RedirectResponse
+    public function resume(#[CurrentUser] User $user): RedirectResponse
     {
-        $attempt = $this->attemptRepository->findNewestActive();
+        $attempt = $this->attemptRepository->findNewestActive($user);
         $result = $this->redirectWithFlash(DashboardController::ROUTE_DASHBOARD, self::FLASH_ERROR, self::MESSAGE_NO_ACTIVE);
 
         if (null !== $attempt) {
@@ -356,17 +370,18 @@ final class QuizController extends AbstractController
 
     /**
      * Saves the result of the open timed exam whose deadline has come (the tab closed before its timer posted).
-     * The attempt is the newest open one; the posted id only has to match it.
+     * The attempt is the user's newest open one; the posted id only has to match it.
      *
      * @param Request $request
+     * @param User $user
      *
      * @return RedirectResponse
      */
     #[Route('/quiz/expired', name: self::ROUTE_SAVE_EXPIRED, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_SAVE_EXPIRED)]
-    public function saveExpired(Request $request): RedirectResponse
+    public function saveExpired(Request $request, #[CurrentUser] User $user): RedirectResponse
     {
-        $attempt = $this->attemptRepository->findNewestActive();
+        $attempt = $this->attemptRepository->findNewestActive($user);
         $isOtherAttempt = $this->postsOtherAttempt($request, $attempt);
         $now = $this->clock->now();
         $isExpired = (null !== $attempt) && $attempt->isExpiredAt($now);
@@ -380,8 +395,9 @@ final class QuizController extends AbstractController
     }
 
     /**
-     * Renders the setup form with the given values and errors.
+     * Renders the setup form with the given values and errors, and the user's open attempt.
      *
+     * @param User $user
      * @param list<CategoryOption> $categories
      * @param array{source: string, scope: string, mode: string, categories: list<string>, length: string} $values
      * @param list<string> $errors
@@ -389,9 +405,9 @@ final class QuizController extends AbstractController
      *
      * @return Response
      */
-    private function renderSetup(array $categories, array $values, array $errors, int $status): Response
+    private function renderSetup(User $user, array $categories, array $values, array $errors, int $status): Response
     {
-        $openAttempt = $this->attemptRepository->findNewestActive();
+        $openAttempt = $this->attemptRepository->findNewestActive($user);
         $now = $this->clock->now();
         $response = new Response(status: $status);
         $sources = AttemptSource::cases();

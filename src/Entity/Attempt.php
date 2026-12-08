@@ -19,12 +19,13 @@ use Doctrine\ORM\Mapping as ORM;
 use SortDirection;
 
 /**
- * Stores one quiz run: its setup, the picked questions and the totals of its scored items.
+ * Stores one quiz run of one user: its setup, the picked questions and the totals of its scored items.
  */
 #[ORM\Entity(repositoryClass: AttemptRepository::class)]
 #[ORM\Table(name: 'attempt')]
 #[ORM\Index(name: 'idx_attempt_status', columns: ['status'])]
 #[ORM\Index(name: 'idx_attempt_finished_at', columns: ['finished_at'])]
+#[ORM\Index(name: 'idx_attempt_user', columns: ['user_id'])]
 class Attempt
 {
     private const int PERCENT = 100;
@@ -33,6 +34,10 @@ class Attempt
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
+    private User $user;
 
     #[ORM\Column(length: Question::ENUM_LENGTH, enumType: AttemptMode::class)]
     private AttemptMode $mode;
@@ -81,8 +86,9 @@ class Attempt
     private Collection $items;
 
     /**
-     * Creates an active attempt with its setup and picked questions.
+     * Creates an active attempt of the user with its setup and picked questions.
      *
+     * @param User $user
      * @param AttemptMode $mode
      * @param AttemptSource $source
      * @param AttemptScope|null $scope
@@ -93,6 +99,7 @@ class Attempt
      * @param DateTimeImmutable|null $deadlineAt
      */
     public function __construct(
+        User $user,
         AttemptMode $mode,
         AttemptSource $source,
         ?AttemptScope $scope,
@@ -102,6 +109,7 @@ class Attempt
         DateTimeImmutable $startedAt,
         ?DateTimeImmutable $deadlineAt,
     ) {
+        $this->user = $user;
         $this->mode = $mode;
         $this->source = $source;
         $this->scope = $scope;
@@ -323,6 +331,16 @@ class Attempt
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    /**
+     * Returns the user who runs the attempt.
+     *
+     * @return User
+     */
+    public function getUser(): User
+    {
+        return $this->user;
     }
 
     /**

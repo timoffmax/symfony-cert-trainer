@@ -28,6 +28,7 @@
                 <form class="logout-form" method="post" action="{{ path('app_logout') }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
                     <span class="signed-in-as">{{ app.user.userIdentifier }}</span>
+                    <a class="change-password" href="{{ path('app_account_password') }}">Change password</a>
                     <button type="submit">Log out</button>
                 </form>
             {% endif %}

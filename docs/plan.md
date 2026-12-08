@@ -117,6 +117,7 @@ A question is weak until you answer it right `DRILL_EXIT_STREAK` times in a row 
 ## Login and security
 
 - **User:** OwnerUserProvider returns one InMemoryUser. The name comes from `OWNER_USERNAME`. The hash comes from `%env(trim:file:OWNER_PASSWORD_HASH_FILE)%`. The committed `.env.prod` points that variable into `${CREDENTIALS_DIRECTORY}`. APP_SECRET works the same way. The hasher is `auto`.
+  - 2026-12-08: user accounts (`app_user`, sign-up, a forced first password change, per-user attempts) replaced the single owner; README "Accounts".
 - **Login:** form_login with `enable_csrf`. Throttling allows 5 attempts per 15 min, on a filesystem pool in the share dir. Logout is a POST with CSRF.
   - The throttling runs without a lock, because `symfony/lock` is not an approved package. The limit therefore holds only for sequential attempts: parallel login posts can pass it, and a fixed window allows 5 attempts at its end and 5 more at the start of the next. The real defence is the 12-character password minimum. A flock store with `login_throttling.lock_factory: lock.factory` needs your OK.
 - **Session:** files in `data/var/share/sessions`, with httponly and SameSite=Strict cookies, and `trusted_hosts` set to the server IP and host name.

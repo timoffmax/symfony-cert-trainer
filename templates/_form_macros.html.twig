@@ -1,0 +1,10 @@
+{#- Form field helpers: the aria attributes and the error line of a field that has an error. -#}
+{%- macro field_aria(errors, field) -%}
+    {%- if errors[field] is defined %} aria-invalid="true" aria-describedby="{{ field }}-error"{% endif -%}
+{%- endmacro -%}
+
+{%- macro field_error(errors, field) -%}
+    {% if errors[field] is defined %}
+        <p class="alert-error field-error" id="{{ field }}-error" role="alert">{{ errors[field] }}</p>
+    {% endif %}
+{%- endmacro -%}

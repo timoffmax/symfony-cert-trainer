@@ -21,4 +21,8 @@
 
         <button type="submit">Log in</button>
     </form>
+
+    {% if registration_enabled %}
+        <p class="register-link">No account yet? <a href="{{ path('app_register') }}">Create an account</a></p>
+    {% endif %}
 {% endblock %}

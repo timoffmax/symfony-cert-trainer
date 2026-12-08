@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
-use App\Tests\OwnerCredentials;
+use App\Tests\MigratedDatabaseTrait;
+use App\Tests\UserFactoryTrait;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 
 final class SecurityControllerTest extends WebTestCase
 {
-    private const string LOGIN_BUTTON = 'Log in';
+    use MigratedDatabaseTrait;
+    use UserFactoryTrait;
+
+    private const string WRONG_PASSWORD = 'wrong horse battery staple';
 
     private const string LOGOUT_BUTTON = 'Log out';
 
@@ -24,8 +29,10 @@ final class SecurityControllerTest extends WebTestCase
     protected function setUp(): void
     {
         $this->client = self::createClient();
+        $this->resetDatabase($this->client->getKernel());
         $pool = self::getContainer()->get(self::THROTTLING_POOL);
         $pool->clear();
+        $this->testUser(self::getContainer()->get(EntityManagerInterface::class));
     }
 
     public function testAnonymousRequestRedirectsToLogin(): void
@@ -46,12 +53,12 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testBadPasswordShowsErrorAndKeepsLoginRequired(): void
     {
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::WRONG_PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::WRONG_PASSWORD);
 
         self::assertResponseRedirects('/login');
         $this->client->followRedirect();
         self::assertSelectorTextContains('.alert-error', 'Invalid credentials.');
-        self::assertInputValueSame('_username', OwnerCredentials::USERNAME);
+        self::assertInputValueSame('_username', self::TEST_USERNAME);
 
         $this->client->request('GET', '/');
         self::assertResponseRedirects('/login');
@@ -59,7 +66,7 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testUnknownUserIsRefusedLikeBadPassword(): void
     {
-        $this->logIn('someone-else', OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, 'someone-else', self::TEST_PASSWORD);
 
         self::assertResponseRedirects('/login');
         $this->client->followRedirect();
@@ -68,18 +75,35 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testGoodLoginOpensDashboard(): void
     {
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
 
         self::assertResponseRedirects('/');
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('h1', 'Dashboard');
-        self::assertSelectorTextContains('.signed-in-as', OwnerCredentials::USERNAME);
+        self::assertSelectorTextContains('.signed-in-as', self::TEST_USERNAME);
     }
 
-    public function testLoginPageRedirectsSignedInOwnerToDashboard(): void
+    public function testLoginIgnoresTheCaseOfTheUserName(): void
     {
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, '  TeStEr ', self::TEST_PASSWORD);
+
+        self::assertResponseRedirects('/');
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.signed-in-as', self::TEST_USERNAME);
+    }
+
+    public function testHeaderLinksToTheChangePasswordPage(): void
+    {
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
+        $this->client->followRedirect();
+
+        self::assertSelectorExists('.site-header a[href="/account/password"]');
+    }
+
+    public function testLoginPageRedirectsSignedInUserToDashboard(): void
+    {
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
 
         $this->client->request('GET', '/login');
 
@@ -89,8 +113,8 @@ final class SecurityControllerTest extends WebTestCase
     public function testLoginWithoutCsrfTokenIsRefused(): void
     {
         $this->client->request('POST', '/login', [
-            '_username' => OwnerCredentials::USERNAME,
-            '_password' => OwnerCredentials::PASSWORD,
+            '_username' => self::TEST_USERNAME,
+            '_password' => self::TEST_PASSWORD,
         ]);
 
         self::assertResponseRedirects('/login');
@@ -102,7 +126,7 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testLogoutByGetIsNotAllowed(): void
     {
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
 
         $this->client->request('GET', '/logout');
 
@@ -112,7 +136,7 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testLogoutByGetWithValidTokenIsNotAllowed(): void
     {
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
         $crawler = $this->client->request('GET', '/');
         $token = $crawler->filter('form.logout-form input[name="_csrf_token"]')->attr('value');
 
@@ -124,7 +148,7 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testLogoutPostWithoutCsrfTokenIsRefused(): void
     {
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
 
         $this->client->request('POST', '/logout');
 
@@ -134,7 +158,7 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testLogoutPostWithWrongCsrfTokenIsRefused(): void
     {
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
 
         $this->client->request('POST', '/logout', ['_csrf_token' => 'not-the-token']);
 
@@ -144,7 +168,7 @@ final class SecurityControllerTest extends WebTestCase
 
     public function testLogoutPostWithCsrfTokenEndsSession(): void
     {
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
         $this->client->request('GET', '/');
 
         $this->client->submitForm(self::LOGOUT_BUTTON);
@@ -157,12 +181,12 @@ final class SecurityControllerTest extends WebTestCase
     public function testSixthAttemptIsThrottledEvenWithGoodPassword(): void
     {
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; ++$attempt) {
-            $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::WRONG_PASSWORD);
+            $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::WRONG_PASSWORD);
             $this->client->followRedirect();
             self::assertSelectorTextContains('.alert-error', 'Invalid credentials.');
         }
 
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
 
         self::assertResponseRedirects('/login');
         $this->client->followRedirect();
@@ -174,26 +198,17 @@ final class SecurityControllerTest extends WebTestCase
     public function testGoodLoginResetsFailedAttempts(): void
     {
         for ($attempt = 1; $attempt < self::MAX_ATTEMPTS; ++$attempt) {
-            $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::WRONG_PASSWORD);
+            $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::WRONG_PASSWORD);
         }
 
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::TEST_PASSWORD);
         self::assertResponseRedirects('/');
         $this->client->followRedirect();
         $this->client->submitForm(self::LOGOUT_BUTTON);
 
-        $this->logIn(OwnerCredentials::USERNAME, OwnerCredentials::WRONG_PASSWORD);
+        $this->logInWithTheForm($this->client, self::TEST_USERNAME, self::WRONG_PASSWORD);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.alert-error', 'Invalid credentials.');
-    }
-
-    private function logIn(string $username, string $password): void
-    {
-        $this->client->request('GET', '/login');
-        $this->client->submitForm(self::LOGIN_BUTTON, [
-            '_username' => $username,
-            '_password' => $password,
-        ]);
     }
 
     private function assertStillSignedIn(): void

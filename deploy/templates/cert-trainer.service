@@ -47,11 +47,9 @@ Environment=XDG_DATA_HOME=@APP_ROOT@/data/caddy/data
 Environment=XDG_CONFIG_HOME=@APP_ROOT@/data/caddy/config
 # The Go runtime collects garbage harder near this soft limit, well under MemoryMax=.
 Environment=GOMEMLIMIT=300MiB
-Environment=OWNER_USERNAME=owner
-# systemd copies these files into a private $CREDENTIALS_DIRECTORY for this unit; .env.prod points
-# APP_SECRET_FILE and OWNER_PASSWORD_HASH_FILE there.
+# systemd copies this file into a private $CREDENTIALS_DIRECTORY for this unit; .env.prod points APP_SECRET_FILE
+# there. The accounts live in the database (app_user).
 LoadCredential=app_secret:@APP_ROOT@/credentials/app_secret
-LoadCredential=owner_password_hash:@APP_ROOT@/credentials/owner_password_hash
 # The prod kernel never checks its cache for changes, so any console command would boot the container of the
 # previous deploy. The old cache goes first; the warmup builds the new one before any other command runs.
 ExecStartPre=/bin/rm -rf @APP_ROOT@/data/var/cache/prod

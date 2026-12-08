@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\Question;
+use App\Entity\User;
 use App\Enum\ExamTopic;
 use App\Quiz\ActiveAttempt;
 use App\Quiz\ExamRules;
@@ -21,10 +22,12 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
 
 /**
- * The read-only stats page and weak list, and the POST that starts a drill over the weak questions.
+ * The read-only stats page and weak list of the signed-in user, and the POST that starts a drill over the user's weak
+ * questions.
  */
 final class StatsController extends AbstractController
 {
@@ -84,14 +87,16 @@ final class StatsController extends AbstractController
     }
 
     /**
-     * Shows the stats of the scored items of closed attempts; it writes nothing.
+     * Shows the stats of the scored items of the user's closed attempts; it writes nothing.
+     *
+     * @param User $user
      *
      * @return Response
      */
     #[Route('/stats', name: self::ROUTE_STATS, methods: [Request::METHOD_GET])]
-    public function stats(): Response
+    public function stats(#[CurrentUser] User $user): Response
     {
-        $report = $this->statsBuilder->build();
+        $report = $this->statsBuilder->build($user);
         $timezone = $this->weekGrouper->getTimezone();
         $timezoneName = $timezone->getName();
 
@@ -107,19 +112,20 @@ final class StatsController extends AbstractController
     }
 
     /**
-     * Lists the weak questions, optionally of one topic, with the drill form; it writes nothing.
+     * Lists the user's weak questions, optionally of one topic, with the drill form; it writes nothing.
      *
      * @param Request $request
+     * @param User $user
      *
      * @return Response
      */
     #[Route('/weak', name: self::ROUTE_WEAK, methods: [Request::METHOD_GET])]
-    public function weak(Request $request): Response
+    public function weak(Request $request, #[CurrentUser] User $user): Response
     {
         $topicValue = $request->query->getString(self::FIELD_TOPIC);
         $topic = ExamTopic::tryFrom($topicValue);
-        $weakQuestions = $this->weakQuestions->find($topic);
-        $openAttempt = $this->attemptRepository->findNewestActive();
+        $weakQuestions = $this->weakQuestions->find($user, $topic);
+        $openAttempt = $this->attemptRepository->findNewestActive($user);
         $now = $this->clock->now();
         $topics = ExamTopic::cases();
 
@@ -140,16 +146,17 @@ final class StatsController extends AbstractController
     }
 
     /**
-     * Starts a training-style drill over the weak questions (an optional topic, 20 by default) and opens its first
-     * question; it closes the open attempt first, as every start does.
+     * Starts a training-style drill over the user's weak questions (an optional topic, 20 by default) and opens its
+     * first question; it closes the user's open attempt first, as every start does.
      *
      * @param Request $request
+     * @param User $user
      *
      * @return RedirectResponse
      */
     #[Route('/drill', name: self::ROUTE_DRILL, methods: [Request::METHOD_POST])]
     #[IsCsrfTokenValid(self::CSRF_DRILL)]
-    public function drill(Request $request): RedirectResponse
+    public function drill(Request $request, #[CurrentUser] User $user): RedirectResponse
     {
         $topicValue = $request->request->getString(self::FIELD_TOPIC);
         $topic = ExamTopic::tryFrom($topicValue);
@@ -161,7 +168,7 @@ final class StatsController extends AbstractController
         return match (true) {
             $isBadTopic => $this->refuseDrill(self::MESSAGE_BAD_TOPIC),
             (null === $length) => $this->refuseDrill($badLengthMessage),
-            default => $this->startDrill($topic, $length),
+            default => $this->startDrill($user, $topic, $length),
         };
     }
 
@@ -206,16 +213,17 @@ final class StatsController extends AbstractController
     }
 
     /**
-     * Starts the drill over the topic's weak questions, or refuses it when there is none.
+     * Starts the drill over the user's weak questions of the topic, or refuses it when there is none.
      *
+     * @param User $user
      * @param ExamTopic|null $topic
      * @param int $length
      *
      * @return RedirectResponse
      */
-    private function startDrill(?ExamTopic $topic, int $length): RedirectResponse
+    private function startDrill(User $user, ?ExamTopic $topic, int $length): RedirectResponse
     {
-        $weakQuestions = $this->weakQuestions->find($topic);
+        $weakQuestions = $this->weakQuestions->find($user, $topic);
         $questions = [];
 
         foreach ($weakQuestions as $weakQuestion) {
@@ -225,22 +233,23 @@ final class StatsController extends AbstractController
 
         return match ([] === $questions) {
             true => $this->refuseDrill(self::MESSAGE_NO_WEAK),
-            false => $this->openDrill($questions, $length),
+            false => $this->openDrill($user, $questions, $length),
         };
     }
 
     /**
-     * Starts the drill, makes it the session's attempt and opens its first question.
+     * Starts the user's drill, makes it the session's attempt and opens its first question.
      *
+     * @param User $user
      * @param array<int, Question> $questions
      * @param int $length
      *
      * @return RedirectResponse
      */
-    private function openDrill(array $questions, int $length): RedirectResponse
+    private function openDrill(User $user, array $questions, int $length): RedirectResponse
     {
         $setup = QuizSetup::drill($length);
-        $attempt = $this->quizRunner->startWith($setup, $questions);
+        $attempt = $this->quizRunner->startWith($user, $setup, $questions);
         $this->activeAttempt->remember($attempt);
 
         return $this->redirectToRoute(QuizController::ROUTE_QUESTION, [self::POSITION => self::FIRST_POSITION]);

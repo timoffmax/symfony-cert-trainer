@@ -3,9 +3,11 @@ security:
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
+    # App\Repository\UserRepository loads a user by name in any case (names are stored lower-case).
     providers:
-        owner:
-            id: App\Security\OwnerUserProvider
+        app_users:
+            entity:
+                class: App\Entity\User
 
     firewalls:
         dev:
@@ -13,7 +15,7 @@ security:
             security: false
         main:
             lazy: true
-            provider: owner
+            provider: app_users
             user_checker_on_refresh: true
             form_login:
                 login_path: app_login
@@ -32,10 +34,11 @@ security:
                 target: app_login
                 enable_csrf: true
 
-    # Only the first matching rule applies.
+    # Only the first matching rule applies. /register is public; it answers 404 while REGISTRATION_ENABLED is 0.
     access_control:
         - { path: ^/login$, roles: PUBLIC_ACCESS }
-        - { path: ^/, roles: ROLE_OWNER }
+        - { path: ^/register$, roles: PUBLIC_ACCESS }
+        - { path: ^/, roles: ROLE_USER }
 
 when@test:
     security:

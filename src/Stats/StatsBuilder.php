@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Stats;
 
+use App\Entity\User;
 use App\Enum\Bank;
 use App\Enum\ExamTopic;
 use App\Kernel;
@@ -47,20 +48,22 @@ final readonly class StatsBuilder
     }
 
     /**
-     * Builds the whole report.
+     * Builds the whole report of the user's attempts.
+     *
+     * @param User $user
      *
      * @return StatsReport
      */
-    public function build(): StatsReport
+    public function build(User $user): StatsReport
     {
         $utc = new DateTimeZone(Kernel::TIME_ZONE);
         $clockNow = $this->clock->now();
         $now = $clockNow->setTimezone($utc);
         $weeks = $this->weekGrouper->recentWeeks($now, self::GRID_WEEKS);
-        $topics = $this->topicStats($now, $weeks);
-        $examScores = $this->examScores();
-        $banks = $this->bankStats();
-        $answerKinds = $this->answerKindStats();
+        $topics = $this->topicStats($user, $now, $weeks);
+        $examScores = $this->examScores($user);
+        $banks = $this->bankStats($user);
+        $answerKinds = $this->answerKindStats($user);
         $overall = new Accuracy();
 
         foreach ($topics as $topicStats) {
@@ -73,19 +76,20 @@ final readonly class StatsBuilder
     /**
      * Returns every exam topic with its windows, its weekly cells and its coverage.
      *
+     * @param User $user
      * @param DateTimeImmutable $now
      * @param list<string> $weeks
      *
      * @return list<TopicStats>
      */
-    private function topicStats(DateTimeImmutable $now, array $weeks): array
+    private function topicStats(User $user, DateTimeImmutable $now, array $weeks): array
     {
         $result = [];
         $recentSince = $this->minutesBefore($now, self::RECENT_DAYS);
         $previousSince = $this->minutesBefore($now, self::TREND_WINDOWS * self::RECENT_DAYS);
         $gridWeeks = array_fill_keys($weeks, value: true);
-        $totals = $this->statsRepository->topicMinuteTotals();
-        $coverage = $this->coverageByTopic();
+        $totals = $this->statsRepository->topicMinuteTotals($user);
+        $coverage = $this->coverageByTopic($user);
         $allTime = [];
         $recent = [];
         $previous = [];
@@ -148,12 +152,14 @@ final readonly class StatsBuilder
     /**
      * Returns the coverage rows keyed by topic.
      *
+     * @param User $user
+     *
      * @return array<string, array{topic: string, pool: int, seen: int}>
      */
-    private function coverageByTopic(): array
+    private function coverageByTopic(User $user): array
     {
         $result = [];
-        $rows = $this->statsRepository->topicCoverage();
+        $rows = $this->statsRepository->topicCoverage($user);
 
         foreach ($rows as $row) {
             $result[$row['topic']] = $row;
@@ -180,13 +186,15 @@ final readonly class StatsBuilder
     /**
      * Returns the closed timed exams' scores, oldest first.
      *
+     * @param User $user
+     *
      * @return list<ExamScore>
      */
-    private function examScores(): array
+    private function examScores(User $user): array
     {
         $result = [];
         $utc = new DateTimeZone(Kernel::TIME_ZONE);
-        $rows = $this->statsRepository->timedExamScores();
+        $rows = $this->statsRepository->timedExamScores($user);
 
         foreach ($rows as $row) {
             $finishedAt = new DateTimeImmutable($row['finished_at'], $utc);
@@ -200,14 +208,16 @@ final readonly class StatsBuilder
     /**
      * Returns each bank with its total and its categories.
      *
+     * @param User $user
+     *
      * @return list<GroupStats>
      */
-    private function bankStats(): array
+    private function bankStats(User $user): array
     {
         $result = [];
         $categories = [];
         $bankTotals = [];
-        $rows = $this->statsRepository->bankCategoryTotals();
+        $rows = $this->statsRepository->bankCategoryTotals($user);
 
         foreach ($rows as $row) {
             $bank = $row['bank'];
@@ -228,12 +238,14 @@ final readonly class StatsBuilder
     /**
      * Returns the single-answer and the multi-answer totals, single first.
      *
+     * @param User $user
+     *
      * @return list<GroupStats>
      */
-    private function answerKindStats(): array
+    private function answerKindStats(User $user): array
     {
         $result = [];
-        $rows = $this->statsRepository->answerKindTotals();
+        $rows = $this->statsRepository->answerKindTotals($user);
 
         foreach ($rows as $row) {
             $label = match ($row['is_multi']) {

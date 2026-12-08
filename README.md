@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/timoffmax/symfony-cert-trainer/actions/workflows/ci.yml/badge.svg)](https://github.com/timoffmax/symfony-cert-trainer/actions/workflows/ci.yml)
 
-cert-trainer is a self-hosted web app that drills you for the Symfony 8 certification exam. It has one user and
-runs on your own computer or on a small Linux server (for example a NAS) in the LAN.
+cert-trainer is a self-hosted web app that drills you for the Symfony 8 certification exam. It has user accounts,
+each with its own progress, and runs on your own computer or on a small Linux server (for example a NAS) in the LAN.
 
 The app is **unofficial**. SensioLabs and the Symfony project do not support it. The questions come from community
 banks (see "Question banks and credits"). Some answers in these banks are wrong or out of date. Use the
@@ -27,6 +27,8 @@ Use the app only on your own computer or on a trusted LAN. Do not use the same p
   its review.
 - Weak questions and a drill run over them.
 - Corrections of bad bank answers (disputed, overridden or excluded). A correction rescores the past answers.
+- User accounts: each account has its own attempts, statistics, weak questions and unseen questions. The questions
+  and the corrections are shared by all accounts. See "Accounts".
 - JSON export and import of the corrections, and daily SQLite backups in production.
 - A light and a dark theme. The app follows the light or dark setting of the operating system. The header button
   selects System, Light or Dark. The choice stays in this browser only (`localStorage`), never on the server. Without
@@ -45,7 +47,8 @@ make setup
 make serve
 ```
 
-Then open http://127.0.0.1:8790 and log in as `owner` with the password that `make setup` asked for.
+Then open http://127.0.0.1:8790 and log in as `admin` with the password `change-me-now`. The app then asks for a
+new password (see "Accounts").
 
 `make setup` does these steps. You can run it again; it keeps what is already there.
 
@@ -54,10 +57,8 @@ Then open http://127.0.0.1:8790 and log in as `owner` with the password that `ma
 2. It writes a random dev `APP_SECRET` to `.env.dev.local` (git-ignored), if there is none.
 3. It installs the Composer packages. It uses the host `composer` if there is one. Else it downloads the
    pinned `composer.phar` (checked against `tools/composer.sha256sums`) and runs it with `tools/php`.
-4. It creates the dev database (`var/data_dev.sqlite`), runs the migrations and imports the banks.
-5. It asks for the dev password (12 characters or more) and writes only its hash to
-   `var/credentials/owner_password_hash`. For a run without questions, set `DEV_PASSWORD`:
-   `DEV_PASSWORD='...' make setup`.
+4. It creates the dev database (`var/data_dev.sqlite`), runs the migrations (they create the `admin` account) and
+   imports the banks.
 
 Options:
 
@@ -82,10 +83,10 @@ but `localhost` and `127.0.0.1` (http 400).
 so the container and `make serve` share `vendor/` and `var/`.
 
 ```bash
-DEV_PASSWORD='<12 characters or more>' HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up --build
+HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up --build
 ```
 
-Then open http://127.0.0.1:8790. The port is published on the loopback address of the host only. Use
+Then open http://127.0.0.1:8790 and log in as `admin` / `change-me-now`. The port is published on the loopback address of the host only. Use
 `HOST_UID` and `HOST_GID`, not `UID` and `GID`: bash does not let a command set `UID`.
 
 ## Development
@@ -94,7 +95,6 @@ Then open http://127.0.0.1:8790. The port is published on the loopback address o
   `public/js/timer.js` under Node.js and is skipped when `node` is not installed.
 - `make lint`: run `make schema`, then lint the container, the Twig templates and the YAML config.
 - `make console ARGS='debug:router'`: any `bin/console` command.
-- `make dev-password`: write a new dev password hash.
 - `tools/composer ...`: Composer (add `--no-scripts`; the Symfony scripts call the FrankenPHP binary as PHP).
 
 ### Quality checks
@@ -138,7 +138,6 @@ Commands of the app:
 | `app:bank:convert-simulator` | Convert the PHP arrays of the simulator bank to JSON (without `include`). |
 | `app:fixes:export` / `app:fixes:import` | Write or read the corrections as JSON. |
 | `app:db:backup [--pre-start]` | Copy the database (`VACUUM INTO`), check the copy, export the corrections (not with `--pre-start`). |
-| `app:owner:hash-password` | Ask for a password and print its hash. |
 
 Contributor rules (code style, security rules, approved packages) are in `CONTRIBUTING.md`. The original design note is
 `docs/plan.md`.
@@ -154,11 +153,29 @@ The app reads these environment variables. `.env` holds the dev defaults. Put lo
 | `APP_SECRET` / `APP_SECRET_FILE` | random, in `.env.dev.local` | The kernel secret. In prod, a file (`APP_SECRET_FILE`). |
 | `DATABASE_URL` | `var/data_dev.sqlite` | The SQLite database. Only SQLite is supported. |
 | `TRUSTED_HOSTS` | `^(localhost\|127\.0\.0\.1)$` | The Host header allowlist (regular expression). |
-| `OWNER_USERNAME` | `owner` | The name of the one user. |
-| `OWNER_PASSWORD_HASH_FILE` | `var/credentials/owner_password_hash` | The file with the password hash. |
+| `REGISTRATION_ENABLED` | `1` | `1`: anyone who can open the app can create an account at `/register`. `0`: `/register` answers 404 and the login page shows no sign-up link. `deploy/site.env` has no key for it yet, so a deployment keeps `1`. |
 | `BACKUP_DIR` | `var/backups` | The folder of `app:db:backup`. |
 | `APP_TIMEZONE` | `UTC` | The time zone of the statistics weeks (an IANA name). The database uses UTC: the kernel sets the PHP default time zone to UTC at boot, whatever `date.timezone` says. In prod, the `APP_TIMEZONE` key of the site file. |
 | `DEFAULT_URI` | `http://127.0.0.1:8790` | The base URL for URLs made in console commands. |
+
+## Accounts
+
+- First login: the migrations create the account `admin` with the password `change-me-now`
+  (`App\Migrations\Version20261208113321::DEFAULT_PASSWORD`). Until you set a new password, every page of that
+  account opens "Change password". Change it at once, before other people can reach the app.
+- Upgrade of a running server: the unit runs the migrations at its start, so `admin` / `change-me-now` works as soon
+  as the unit restarts after the deploy. Log in as `admin` at once and set a new password.
+- Existing data: the same migration gives every attempt of the older single-user database to `admin`. An older
+  server install keeps a `credentials/owner_password_hash` file. The app no longer reads it, so you can delete it.
+- Fixes: only an account with the role `ROLE_ADMIN` saves or removes a fix, because a fix grades the past answers
+  of every user again. The migration gives `admin` this role; a new account has only `ROLE_USER` and sees the fix
+  without the form.
+- Sign-up: `/register` (the "Create an account" link of the login page) makes an account with a user name of 3 to 32
+  characters (a-z, 0-9, ".", "_", "-"; upper case reads as lower case) and a password of 12 characters or more.
+  One IPv4 address, or one IPv6 /64 network, can post the form 5 times an hour. `REGISTRATION_ENABLED=0` turns
+  sign-up off.
+- "Change password" in the header changes the password of the signed-in account. The account stays signed in;
+  its other sessions end. One account can post the form 5 times in 15 minutes.
 
 ## Deploy to a Linux server
 
@@ -183,9 +200,9 @@ All site values come from a site file.
 6. On the server, run `bash <APP_ROOT>/app/deploy/install.sh --dry-run` and read what it will do.
 7. On the server, run `bash <APP_ROOT>/app/deploy/install.sh`. It creates the user `certtrainer`, the folders,
    `credentials/app_secret`, the unit links and `/etc/cron.d/cert-trainer`. It starts nothing.
-8. Set the password credential (see the next section).
-9. On the server, run `bash <APP_ROOT>/app/deploy/install.sh --enable`.
-10. On a LAN computer, open `http://<BIND_ADDRESS>:<PORT>` and log in as `owner`.
+8. On the server, run `bash <APP_ROOT>/app/deploy/install.sh --enable`.
+9. On a LAN computer, open `http://<BIND_ADDRESS>:<PORT>` and log in as `admin` / `change-me-now` at once. Set a new
+   password on the page that opens (see "Accounts").
 
 The layout under `<APP_ROOT>`:
 
@@ -194,7 +211,7 @@ The layout under `<APP_ROOT>`:
 | `bin/frankenphp` | 0:0, 0755 | The binary (sha256 checked). |
 | `app/` | 0:0 | The code and the rendered deploy files. `bin/deploy` writes it. |
 | `etc/` | 0:0 | `Caddyfile` and `php.d/app.ini`, copied from `app/deploy/`. |
-| `credentials/` | 0:0, 0700, files 0600 | `app_secret` and `owner_password_hash`. Only systemd reads them. |
+| `credentials/` | 0:0, 0700, files 0600 | `app_secret`. Only systemd reads it. |
 | `data/` | certtrainer, 0700 | `db/cert.sqlite`, `backups/`, `var/` (cache, sessions, logs), `home/`, `caddy/`. |
 | `log/`, `enabled` | 0:0 | The `ensure-running` log and the on/off marker. |
 
@@ -204,33 +221,7 @@ cron job runs `deploy/ensure-running` at boot and every 15 minutes. It starts th
 mounts after systemd loads its units. It runs as the name of uid 0, which `install.sh` reads with
 `getent passwd 0`.
 
-### Set the password credential
-
-The password must have at least 12 characters. The credential file holds only the password hash.
-
-1. On your computer, in the project folder, run this command. It asks for the password two times:
-
-   ```bash
-   (umask 077; tools/php bin/console app:owner:hash-password > /tmp/owner_password_hash)
-   ```
-
-2. Copy the file to the server through ssh, then delete the local copy:
-
-   ```bash
-   ssh <server> 'umask 077; cat > <APP_ROOT>/credentials/owner_password_hash' < /tmp/owner_password_hash
-   rm /tmp/owner_password_hash
-   ```
-
-3. On the server, set the owner and the mode, then restart the app:
-
-   ```bash
-   chown 0:0 <APP_ROOT>/credentials/owner_password_hash
-   chmod 600 <APP_ROOT>/credentials/owner_password_hash
-   systemctl try-restart cert-trainer.service
-   ```
-
-To change the password, do the same steps again. `install.sh` creates `credentials/app_secret` one time (32 random
-bytes). A new `app_secret` ends all sessions.
+`install.sh` creates `credentials/app_secret` one time (32 random bytes). A new `app_secret` ends all sessions.
 
 ### Backups
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Entity\User;
 use App\Quiz\ExamRules;
 use App\Quiz\ItemPresenter;
 use App\Repository\AttemptRepository;
@@ -14,10 +15,11 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
- * Read-only result pages: the attempt list and the review of a closed attempt. An active attempt has no review, so
- * that its answers stay hidden until it ends.
+ * Read-only result pages of the signed-in user: the attempt list and the review of a closed attempt. An active
+ * attempt has no review, so that its answers stay hidden until it ends; another user's attempt is not found.
  */
 final class AttemptController extends AbstractController
 {
@@ -48,23 +50,26 @@ final class AttemptController extends AbstractController
     }
 
     /**
-     * Lists every attempt, newest first; an open timed exam past its deadline shows as expired, not yet saved.
+     * Lists the user's attempts, newest first; an open timed exam past its deadline shows as expired, not yet saved.
+     *
+     * @param User $user
      *
      * @return Response
      */
     #[Route('/attempts', name: self::ROUTE_LIST, methods: [Request::METHOD_GET])]
-    public function list(): Response
+    public function list(#[CurrentUser] User $user): Response
     {
-        $attempts = $this->attemptRepository->findNewestFirst();
+        $attempts = $this->attemptRepository->findNewestFirst($user);
         $now = $this->clock->now();
 
         return $this->render(self::TEMPLATE_LIST, ['attempts' => $attempts, 'now' => $now]);
     }
 
     /**
-     * Shows a closed attempt with every item, its verdict and the correct answers it was graded against.
+     * Shows a closed attempt of the user with every item, its verdict and the correct answers it was graded against.
      *
      * @param int $id
+     * @param User $user
      *
      * @return Response
      */
@@ -74,9 +79,9 @@ final class AttemptController extends AbstractController
         requirements: [self::ID => Requirement::POSITIVE_INT],
         methods: [Request::METHOD_GET],
     )]
-    public function show(int $id): Response
+    public function show(int $id, #[CurrentUser] User $user): Response
     {
-        $attempt = $this->attemptRepository->find($id);
+        $attempt = $this->attemptRepository->findOwned($id, $user);
         $isReviewable = (null !== $attempt) && (false === $attempt->isActive());
 
         if (false === $isReviewable) {

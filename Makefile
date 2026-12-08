@@ -7,8 +7,6 @@ PORT ?= 8790
 CONSOLE := $(PHP) bin/console
 COMPOSER := PHP="$(PHP)" tools/composer
 PINNED_PHP := tools/php
-DEV_CREDENTIALS := var/credentials
-DEV_HASH := $(DEV_CREDENTIALS)/owner_password_hash
 DEV_STATE := $(CURDIR)/var/caddy
 DEV_SECRET_FILE := .env.dev.local
 LOOPBACK_HOSTS := 127.0.0.1 localhost
@@ -32,11 +30,11 @@ SHELLCHECK ?= shellcheck
 SHELL_SCRIPTS := bin/deploy deploy/install.sh deploy/render-site deploy/ensure-running \
 	tools/php tools/composer tools/fetch-composer tools/fetch-frankenphp tools/sha256
 
-.PHONY: help setup runtime secret vendor database banks password dev-password serve console test lint schema \
+.PHONY: help setup runtime secret vendor database banks serve console test lint schema \
 	phpstan cs cs-fix rector rector-fix composer-check coverage qa shellcheck deploy-dry-run
 
 help:
-	@echo "make setup [DEV_PASSWORD=...]      runtime, Composer packages, dev database, banks, dev password"
+	@echo "make setup                         runtime, Composer packages, dev database (with the admin account), banks"
 	@echo "make serve [HOST=...] [PORT=...]   serve the app (default http://127.0.0.1:8790)"
 	@echo "make test [ARGS='--filter X']      run phpunit"
 	@echo "make lint                          lint the container, the templates, the config and the schema"
@@ -49,13 +47,12 @@ help:
 	@echo "make qa                            lint, composer-check, phpstan, cs, rector and test (before a pull request)"
 	@echo "make shellcheck                    shellcheck the shell scripts (skipped without shellcheck)"
 	@echo "make console ARGS='debug:router'   run bin/console"
-	@echo "make dev-password                  write a new dev owner password hash ($(DEV_HASH))"
 	@echo "make deploy-dry-run                build HEAD and show the rsync dry run to the server (bin/deploy)"
 	@echo "Options: PHP=php (a host PHP 8.4+ with pdo_sqlite and mbstring), FRANKENPHP=frankenphp, TRUSTED_HOSTS='^...$$'"
 	@echo "         QA_PHP=php (the PHP of PHPStan, PHP-CS-Fixer and Rector; never the FrankenPHP binary)"
 
-setup: runtime secret vendor database banks password
-	@echo "Ready. Run \"make serve\", open http://$(HOST):$(PORT) and log in as \"owner\"."
+setup: runtime secret vendor database banks
+	@echo "Ready. Run \"make serve\", open http://$(HOST):$(PORT) and log in as \"admin\" with \"change-me-now\" (the app asks for a new password)."
 
 # The pinned binary is fetched only when it is the PHP or the web server.
 runtime:
@@ -81,19 +78,6 @@ database:
 
 banks:
 	$(CONSOLE) app:bank:import --if-changed
-
-password:
-	@if [ -s $(DEV_HASH) ]; then echo "Keep $(DEV_HASH) (make dev-password writes a new one)."; fi
-	@if [ ! -s $(DEV_HASH) ]; then $(MAKE) --no-print-directory dev-password PHP="$(PHP)"; fi
-
-# Asks for the password twice (prompts on stderr), or reads DEV_PASSWORD; the file gets only the hash.
-dev-password:
-	@umask 077 && mkdir -p $(DEV_CREDENTIALS)
-	@umask 077 && { if [ -n "$$DEV_PASSWORD" ]; then printf '%s\n%s\n' "$$DEV_PASSWORD" "$$DEV_PASSWORD" \
-		| $(CONSOLE) app:owner:hash-password; else $(CONSOLE) app:owner:hash-password; fi; } > $(DEV_HASH).new \
-		|| { rm -f $(DEV_HASH).new; exit 1; }
-	@mv $(DEV_HASH).new $(DEV_HASH)
-	@echo "Wrote $(DEV_HASH)" >&2
 
 # Caddy keeps its own state under var/caddy, not in the home dir. Without FrankenPHP, the PHP built-in server runs.
 serve:

@@ -9,6 +9,7 @@ use App\Entity\Attempt;
 use App\Entity\AttemptItem;
 use App\Entity\Question;
 use App\Entity\QuestionFix;
+use App\Entity\User;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptSource;
 use App\Enum\Bank;
@@ -211,7 +212,7 @@ final class ItemPresenterTest extends TestCase
 
     private function trainingAttempt(): Attempt
     {
-        return new Attempt(AttemptMode::Training, AttemptSource::Simulator, null, [], [1], 1, $this->now, null);
+        return new Attempt(new User('tester', 'hash', mustChangePassword: false, createdAt: $this->now), AttemptMode::Training, AttemptSource::Simulator, null, [], [1], 1, $this->now, null);
     }
 
     /**

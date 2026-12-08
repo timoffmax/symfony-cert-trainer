@@ -14,6 +14,12 @@ parameters:
     app.backup_dir: '%env(resolve:BACKUP_DIR)%'
     # The stats group by ISO weeks of this zone; the database stores UTC.
     app.timezone: '%env(APP_TIMEZONE)%'
+    # 0 turns the sign-up page off (/register answers 404 and the login page has no sign-up link).
+    app.registration_enabled: '%env(bool:REGISTRATION_ENABLED)%'
+    # The windows of the sign-up and "Change password" limits (config/packages/rate_limiter.yaml); their error
+    # messages name them.
+    app.registration_limit_interval: '1 hour'
+    app.password_change_limit_interval: '15 minutes'
 
 services:
     # default configuration for services in *this* file

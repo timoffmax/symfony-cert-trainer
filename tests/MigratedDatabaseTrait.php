@@ -12,12 +12,13 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpKernel\KernelInterface;
 
 /**
- * Runs the real migrations once per test run on the temp SQLite file, then empties every table before each test.
+ * Runs the real migrations once per test run on the temp SQLite file, then empties every table before each test (the
+ * migrated admin account too: tests store their own accounts, UserFactoryTrait).
  */
 trait MigratedDatabaseTrait
 {
     /** Children first, so that the foreign keys allow each DELETE. */
-    private const array TABLES = ['attempt_item', 'attempt', 'question_fix', 'bank_import', 'question'];
+    private const array TABLES = ['attempt_item', 'attempt', 'question_fix', 'bank_import', 'question', 'app_user'];
 
     private static bool $isMigrated = false;
 

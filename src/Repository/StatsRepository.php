@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Doctrine\DbValue;
+use App\Entity\User;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptStatus;
 use App\Enum\FixStatus;
@@ -13,8 +14,8 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 
 /**
- * Read-only SQL for the stats page and the weak list. It counts only scored items of closed (finished or expired)
- * attempts; an unanswered exam item counts at its attempt's end.
+ * Read-only SQL for the stats page and the weak list of one user. It counts only scored items of the user's closed
+ * (finished or expired) attempts; an unanswered exam item counts at its attempt's end.
  */
 final readonly class StatsRepository
 {
@@ -24,12 +25,14 @@ final readonly class StatsRepository
 
     private const string PARAM_UNSCORED_FIXES = 'unscoredFixes';
 
+    private const string PARAM_USER = 'userId';
+
     private const array CLOSED_STATUSES = [AttemptStatus::Finished, AttemptStatus::Expired];
 
     /** Fixes that stop a question from counting, so that the question leaves the coverage pool; a stale fix does too. */
     private const array UNSCORED_FIX_STATUSES = [FixStatus::Disputed, FixStatus::Excluded];
 
-    private const string SCORED_ITEMS = 'FROM attempt_item i JOIN attempt a ON a.id = i.attempt_id JOIN question q ON q.id = i.question_id WHERE a.status IN (:' . self::PARAM_CLOSED . ') AND i.was_scored = 1';
+    private const string SCORED_ITEMS = 'FROM attempt_item i JOIN attempt a ON a.id = i.attempt_id JOIN question q ON q.id = i.question_id WHERE a.user_id = :' . self::PARAM_USER . ' AND a.status IN (:' . self::PARAM_CLOSED . ') AND i.was_scored = 1';
 
     private const string CORRECT_SUM = 'SUM(CASE WHEN i.is_correct = 1 THEN 1 ELSE 0 END) AS correct';
 
@@ -41,9 +44,9 @@ final readonly class StatsRepository
     /** The correct keys the item was graded against decide single or multi, so that an owner's override counts. */
     private const string ANSWER_KIND_SQL = 'SELECT CASE WHEN json_array_length(i.correct_keys_at_grading) > 1 THEN 1 ELSE 0 END AS is_multi, COUNT(*) AS total, ' . self::CORRECT_SUM . ' ' . self::SCORED_ITEMS . ' GROUP BY is_multi ORDER BY is_multi';
 
-    private const string EXAM_SCORE_SQL = 'SELECT id, finished_at, scored_count, correct_count FROM attempt WHERE mode = :' . self::PARAM_TIMED_EXAM . ' AND status IN (:' . self::PARAM_CLOSED . ') AND scored_count > 0 ORDER BY finished_at, id';
+    private const string EXAM_SCORE_SQL = 'SELECT id, finished_at, scored_count, correct_count FROM attempt WHERE user_id = :' . self::PARAM_USER . ' AND mode = :' . self::PARAM_TIMED_EXAM . ' AND status IN (:' . self::PARAM_CLOSED . ') AND scored_count > 0 ORDER BY finished_at, id';
 
-    private const string SEEN_SUBQUERY = 'SELECT i.question_id FROM attempt_item i JOIN attempt a ON a.id = i.attempt_id WHERE a.status IN (:' . self::PARAM_CLOSED . ') AND i.was_scored = 1 AND i.answered_at IS NOT NULL';
+    private const string SEEN_SUBQUERY = 'SELECT i.question_id FROM attempt_item i JOIN attempt a ON a.id = i.attempt_id WHERE a.user_id = :' . self::PARAM_USER . ' AND a.status IN (:' . self::PARAM_CLOSED . ') AND i.was_scored = 1 AND i.answered_at IS NOT NULL';
 
     private const string COVERAGE_SQL = 'SELECT q.exam_topic AS topic, COUNT(*) AS pool, SUM(CASE WHEN q.id IN (' . self::SEEN_SUBQUERY . ') THEN 1 ELSE 0 END) AS seen FROM question q LEFT JOIN question_fix f ON f.question_id = q.id WHERE q.retired_at IS NULL AND (f.id IS NULL OR (f.status NOT IN (:' . self::PARAM_UNSCORED_FIXES . ') AND f.based_on_hash = q.content_hash)) GROUP BY topic ORDER BY topic';
 
@@ -62,12 +65,14 @@ final readonly class StatsRepository
     /**
      * Returns the scored items per exam topic and UTC minute ("Y-m-d H:i").
      *
+     * @param User $user
+     *
      * @return list<array{topic: string, minute: string, total: int, correct: int}>
      */
-    public function topicMinuteTotals(): array
+    public function topicMinuteTotals(User $user): array
     {
         $result = [];
-        $rows = $this->fetchScored(self::TOPIC_MINUTE_SQL);
+        $rows = $this->fetchScored(self::TOPIC_MINUTE_SQL, $user);
 
         foreach ($rows as $row) {
             $result[] = [
@@ -84,12 +89,14 @@ final readonly class StatsRepository
     /**
      * Returns the scored items per bank and raw category.
      *
+     * @param User $user
+     *
      * @return list<array{bank: string, category: string, total: int, correct: int}>
      */
-    public function bankCategoryTotals(): array
+    public function bankCategoryTotals(User $user): array
     {
         $result = [];
-        $rows = $this->fetchScored(self::BANK_CATEGORY_SQL);
+        $rows = $this->fetchScored(self::BANK_CATEGORY_SQL, $user);
 
         foreach ($rows as $row) {
             $result[] = [
@@ -106,12 +113,14 @@ final readonly class StatsRepository
     /**
      * Returns the scored items of single-answer and of multi-answer questions.
      *
+     * @param User $user
+     *
      * @return list<array{is_multi: bool, total: int, correct: int}>
      */
-    public function answerKindTotals(): array
+    public function answerKindTotals(User $user): array
     {
         $result = [];
-        $rows = $this->fetchScored(self::ANSWER_KIND_SQL);
+        $rows = $this->fetchScored(self::ANSWER_KIND_SQL, $user);
 
         foreach ($rows as $row) {
             $result[] = [
@@ -127,15 +136,18 @@ final readonly class StatsRepository
     /**
      * Returns every closed timed exam with a scored item, oldest first.
      *
+     * @param User $user
+     *
      * @return list<array{id: int, finished_at: string, scored: int, correct: int}>
      */
-    public function timedExamScores(): array
+    public function timedExamScores(User $user): array
     {
         $result = [];
         $closedValues = $this->closedStatusValues();
+        $userId = $user->getId();
         $rows = $this->connection->fetchAllAssociative(
             self::EXAM_SCORE_SQL,
-            [self::PARAM_TIMED_EXAM => AttemptMode::TimedExam->value, self::PARAM_CLOSED => $closedValues],
+            [self::PARAM_USER => $userId, self::PARAM_TIMED_EXAM => AttemptMode::TimedExam->value, self::PARAM_CLOSED => $closedValues],
             [self::PARAM_CLOSED => ArrayParameterType::STRING],
         );
 
@@ -155,16 +167,19 @@ final readonly class StatsRepository
      * Returns per exam topic the live questions that can count (no fix, or a current one that is not disputed or
      * excluded) and how many of them hold a scored answer of a closed attempt.
      *
+     * @param User $user
+     *
      * @return list<array{topic: string, pool: int, seen: int}>
      */
-    public function topicCoverage(): array
+    public function topicCoverage(User $user): array
     {
         $result = [];
         $closedValues = $this->closedStatusValues();
         $unscoredValues = array_map(static fn (FixStatus $status): string => $status->value, self::UNSCORED_FIX_STATUSES);
+        $userId = $user->getId();
         $rows = $this->connection->fetchAllAssociative(
             self::COVERAGE_SQL,
-            [self::PARAM_CLOSED => $closedValues, self::PARAM_UNSCORED_FIXES => $unscoredValues],
+            [self::PARAM_USER => $userId, self::PARAM_CLOSED => $closedValues, self::PARAM_UNSCORED_FIXES => $unscoredValues],
             [self::PARAM_CLOSED => ArrayParameterType::STRING, self::PARAM_UNSCORED_FIXES => ArrayParameterType::STRING],
         );
 
@@ -183,12 +198,14 @@ final readonly class StatsRepository
      * Returns every scored item of a closed attempt in answer order (an unanswered one at its attempt's end), for the
      * weak-spot rule.
      *
+     * @param User $user
+     *
      * @return list<AnswerEvent>
      */
-    public function answerEvents(): array
+    public function answerEvents(User $user): array
     {
         $result = [];
-        $rows = $this->fetchScored(self::ANSWER_EVENT_SQL);
+        $rows = $this->fetchScored(self::ANSWER_EVENT_SQL, $user);
 
         foreach ($rows as $row) {
             $questionId = DbValue::toInt($row['question_id']);
@@ -201,19 +218,21 @@ final readonly class StatsRepository
     }
 
     /**
-     * Runs a query over the scored items of closed attempts.
+     * Runs a query over the scored items of the user's closed attempts.
      *
      * @param string $sql
+     * @param User $user
      *
      * @return list<array<string, mixed>>
      */
-    private function fetchScored(string $sql): array
+    private function fetchScored(string $sql, User $user): array
     {
         $closedValues = $this->closedStatusValues();
+        $userId = $user->getId();
 
         return $this->connection->fetchAllAssociative(
             $sql,
-            [self::PARAM_CLOSED => $closedValues],
+            [self::PARAM_USER => $userId, self::PARAM_CLOSED => $closedValues],
             [self::PARAM_CLOSED => ArrayParameterType::STRING],
         );
     }

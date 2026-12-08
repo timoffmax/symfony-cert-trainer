@@ -23,7 +23,8 @@ final class SecurityController extends AbstractController
     private const string TEMPLATE_LOGIN = 'security/login.html.twig';
 
     /**
-     * Renders the login form, or sends a signed-in owner to the dashboard.
+     * Renders the login form (with the sign-up link while REGISTRATION_ENABLED is 1), or sends a signed-in user to the
+     * dashboard.
      *
      * @param AuthenticationUtils $authenticationUtils
      *

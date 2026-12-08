@@ -18,7 +18,7 @@
 #   bin/frankenphp   0:0 0755, sha256 checked against app/deploy/frankenphp.sha256sums (the asset of this CPU)
 #   app/             0:0, the code (bin/deploy)
 #   etc/             0:0, Caddyfile and php.d/app.ini (copied from app/deploy/)
-#   credentials/     0:0 0700, files 0600: app_secret, owner_password_hash (LoadCredential= sources)
+#   credentials/     0:0 0700, files 0600: app_secret (the LoadCredential= source)
 #   data/            certtrainer 0700: db/, backups/, var/{cache,share,log}, home/, caddy/{data,config}
 #   log/             0:0: the ensure-running log;  enabled: the on/off marker
 # The units are symlinks into /etc/systemd/system, and /etc/cron.d/cert-trainer starts them after boot (also when
@@ -35,7 +35,7 @@ BACKUP_UNIT=cert-trainer-backup.service
 TIMER_UNIT=cert-trainer-backup.timer
 RUN_UNITS=("$MAIN_UNIT" "$TIMER_UNIT")
 LINK_UNITS=("$MAIN_UNIT" "$BACKUP_UNIT" "$TIMER_UNIT")
-CREDENTIALS=(app_secret owner_password_hash)
+CREDENTIALS=(app_secret)
 SYSTEMD_DIR="${CERT_TRAINER_SYSTEMD_DIR:-/etc/systemd/system}"
 CRON="${CERT_TRAINER_CRON:-/etc/cron.d/cert-trainer}"
 BINARY="$ROOT/bin/frankenphp"
@@ -233,7 +233,6 @@ install_data() {
 install_credentials() {
   local name
   local secret="$CREDENTIALS_DIR/app_secret"
-  local hash="$CREDENTIALS_DIR/owner_password_hash"
 
   say "credentials dir $CREDENTIALS_DIR (0:0, 0700; files 0600)"
   run mkdir -p "$CREDENTIALS_DIR"
@@ -249,27 +248,10 @@ install_credentials() {
     fi
   fi
 
-  if [ ! -e "$hash" ]; then
-    say "create empty $hash (the unit refuses a missing credential file)"
-    run touch "$hash"
-  fi
-
   for name in "${CREDENTIALS[@]}"; do
     run chown 0:0 "$CREDENTIALS_DIR/$name"
     run chmod 600 "$CREDENTIALS_DIR/$name"
   done
-
-  if [ ! -s "$hash" ]; then
-    cat <<EOF
-
-OWNER STEP: $hash is empty, so no login works. On the PC, in the project folder, run
-  (umask 077; tools/php bin/console app:owner:hash-password > /tmp/owner_password_hash)
-(it asks for the password twice, at least 12 characters), then copy the one line to the server:
-  ssh <server> 'umask 077; cat > $hash' < /tmp/owner_password_hash && rm /tmp/owner_password_hash
-  ssh <server> 'chown 0:0 $hash && chmod 600 $hash && systemctl try-restart $MAIN_UNIT'
-
-EOF
-  fi
 }
 
 install_units() {
@@ -351,8 +333,8 @@ do_units() {
 }
 
 do_enable() {
-  if [ ! -s "$CREDENTIALS_DIR/owner_password_hash" ]; then
-    die "$CREDENTIALS_DIR/owner_password_hash is empty: run the install first and follow its OWNER STEP"
+  if [ ! -s "$CREDENTIALS_DIR/app_secret" ]; then
+    die "$CREDENTIALS_DIR/app_secret is missing or empty: run the install first"
   fi
 
   say "switch on: $MARKER, then ensure-running and enable --now ${RUN_UNITS[*]}"

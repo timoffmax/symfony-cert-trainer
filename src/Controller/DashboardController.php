@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Entity\User;
 use App\Quiz\ActiveAttempt;
 use App\Quiz\ExamRules;
 use App\Repository\AttemptRepository;
@@ -12,6 +13,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * The start page behind the login: the active quiz (continue, resume, abandon, or save an expired timed exam) and the
@@ -39,15 +41,17 @@ final class DashboardController extends AbstractController
 
     /**
      * Renders the dashboard; an open attempt that this session does not hold gets a Resume button, and a timed exam
-     * past its deadline a "Save expired result" button instead. It writes nothing.
+     * past its deadline a "Save expired result" button instead. Only the user's own attempts count. It writes nothing.
+     *
+     * @param User $user
      *
      * @return Response
      */
     #[Route('/', name: self::ROUTE_DASHBOARD, methods: [Request::METHOD_GET])]
-    public function index(): Response
+    public function index(#[CurrentUser] User $user): Response
     {
-        $sessionAttempt = $this->activeAttempt->find();
-        $openAttempt = $this->attemptRepository->findNewestActive();
+        $sessionAttempt = $this->activeAttempt->find($user);
+        $openAttempt = $this->attemptRepository->findNewestActive($user);
         $now = $this->clock->now();
 
         return $this->render(

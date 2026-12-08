@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Doctrine\DbValue;
 use App\Entity\AttemptItem;
 use App\Entity\Question;
+use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use SortDirection;
@@ -18,9 +19,9 @@ use SortDirection;
  */
 final class AttemptItemRepository extends ServiceEntityRepository
 {
-    private const string ANSWERED_COUNT_SQL = 'SELECT COUNT(*) FROM attempt_item WHERE question_id = :questionId AND answered_at IS NOT NULL';
+    private const string ANSWERED_COUNT_SQL = 'SELECT COUNT(*) FROM attempt_item i JOIN attempt a ON a.id = i.attempt_id WHERE i.question_id = :questionId AND a.user_id = :userId AND i.answered_at IS NOT NULL';
 
-    private const string SEEN_SQL = 'SELECT DISTINCT question_id FROM attempt_item WHERE answered_at IS NOT NULL ORDER BY question_id';
+    private const string SEEN_SQL = 'SELECT DISTINCT i.question_id FROM attempt_item i JOIN attempt a ON a.id = i.attempt_id WHERE a.user_id = :userId AND i.answered_at IS NOT NULL ORDER BY i.question_id';
 
     /**
      * Binds the repository to its entity.
@@ -33,21 +34,25 @@ final class AttemptItemRepository extends ServiceEntityRepository
     }
 
     /**
-     * Returns the ids of every question that holds an answer in any attempt; a picked but unanswered item is unseen.
+     * Returns the ids of every question that holds an answer in any attempt of the user; a picked but unanswered item
+     * is unseen.
+     *
+     * @param User $user
      *
      * @return list<int>
      */
-    public function findSeenQuestionIds(): array
+    public function findSeenQuestionIds(User $user): array
     {
         $connection = $this->getEntityManager()->getConnection();
-        $ids = $connection->fetchFirstColumn(self::SEEN_SQL);
+        $userId = $user->getId();
+        $ids = $connection->fetchFirstColumn(self::SEEN_SQL, ['userId' => $userId]);
         $toInt = DbValue::toInt(...);
 
         return array_map($toInt, $ids);
     }
 
     /**
-     * Returns every item of the question, in all attempts, oldest first.
+     * Returns every item of the question, in the attempts of all users, oldest first (a fix regrades them all).
      *
      * @param Question $question
      *
@@ -60,17 +65,19 @@ final class AttemptItemRepository extends ServiceEntityRepository
     }
 
     /**
-     * Counts the items of the question that hold an answer.
+     * Counts the user's items of the question that hold an answer.
      *
      * @param Question $question
+     * @param User $user
      *
      * @return int
      */
-    public function countAnsweredByQuestion(Question $question): int
+    public function countAnsweredByQuestion(Question $question, User $user): int
     {
         $connection = $this->getEntityManager()->getConnection();
         $questionId = $question->getId();
-        $count = $connection->fetchOne(self::ANSWERED_COUNT_SQL, ['questionId' => $questionId]);
+        $userId = $user->getId();
+        $count = $connection->fetchOne(self::ANSWERED_COUNT_SQL, ['questionId' => $questionId, 'userId' => $userId]);
 
         return DbValue::toInt($count);
     }

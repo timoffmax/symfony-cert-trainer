@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Controller\QuestionController;
 use App\Entity\Question;
 use App\Entity\QuestionFix;
+use App\Entity\User;
 use App\Enum\Bank;
 use App\Enum\FixStatus;
 use App\Enum\Relevance;
 use App\Enum\Track;
-use App\Security\OwnerUserProvider;
 use App\Tests\AttemptFactoryTrait;
 use App\Tests\DatabaseReadTrait;
 use App\Tests\MigratedDatabaseTrait;
-use App\Tests\OwnerCredentials;
 use App\Tests\QuestionFactoryTrait;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -57,8 +57,7 @@ final class QuestionControllerTest extends WebTestCase
         }
 
         $this->entityManager->flush();
-        $provider = self::getContainer()->get(OwnerUserProvider::class);
-        $this->client->loginUser($provider->loadUserByIdentifier(OwnerCredentials::USERNAME));
+        $this->client->loginUser($this->testUser($this->entityManager, roles: [User::ROLE_ADMIN]));
     }
 
     public function testPagesNeedTheLogin(): void
@@ -176,6 +175,25 @@ final class QuestionControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
     }
 
+    public function testUserWithoutTheAdminRoleSeesNoFixFormAndCannotSaveAFix(): void
+    {
+        $attempt = $this->storeAttempt($this->entityManager, [[$this->questions['form'], ['form-a']]]);
+        $correctBefore = $this->fetchInt($this->connection, 'SELECT correct_count FROM attempt WHERE id = ?', [$attempt->getId()]);
+        $this->client->disableReboot();
+        $this->client->loginUser($this->testUser($this->entityManager, 'stranger'));
+        $this->client->request('GET', "/questions/{$this->id('form')}");
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('form.fix-form');
+        self::assertSelectorExists('.fix-admin-only');
+        $token = $this->sessionCsrfToken(QuestionController::CSRF_FIX);
+
+        $this->client->request('POST', "/questions/{$this->id('form')}/fix", ['_token' => $token, 'status' => 'overridden', 'correct_keys' => ['form-b']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
+        self::assertSame($correctBefore, $this->fetchInt($this->connection, 'SELECT correct_count FROM attempt WHERE id = ?', [$attempt->getId()]));
+    }
+
     public function testQuestionPageShowsTheEscapedExplanation(): void
     {
         $crawler = $this->client->request('GET', "/questions/{$this->id('php')}");
@@ -222,6 +240,21 @@ final class QuestionControllerTest extends WebTestCase
         $crawler = $this->client->request('GET', "/questions/{$this->id($name)}");
         $token = (string)$crawler->filter('form.fix-form input[name="_token"]')->attr('value');
         $this->client->request('POST', "/questions/{$this->id($name)}/fix", ['_token' => $token] + $fields);
+    }
+
+    /**
+     * Stores a CSRF token in the session of the browser's last request, as a page with that form would.
+     */
+    private function sessionCsrfToken(string $tokenId): string
+    {
+        $request = $this->client->getRequest();
+        $requestStack = self::getContainer()->get('request_stack');
+        $requestStack->push($request);
+        $token = self::getContainer()->get('security.csrf.token_manager')->getToken($tokenId)->getValue();
+        $request->getSession()->save();
+        $requestStack->pop();
+
+        return $token;
     }
 
     /**

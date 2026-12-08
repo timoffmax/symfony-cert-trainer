@@ -14,8 +14,8 @@
 # Synced: app/ (the build) and bin/frankenphp (the FrankenPHP binary for SERVER_ARCH, sha256 checked against
 # deploy/frankenphp.sha256sums; tools/frankenphp when it is that binary, else tools/fetch-frankenphp downloads it).
 # --delete works inside app/ and bin/ only: data/, credentials/, etc/ and log/ on the server are never touched.
-# First time: bin/deploy --apply, then on the server "bash <APP_ROOT>/app/deploy/install.sh", follow its
-# OWNER STEP, and "install.sh --enable".
+# First time: bin/deploy --apply, then on the server "bash <APP_ROOT>/app/deploy/install.sh" and
+# "install.sh --enable"; the first login is admin / change-me-now (README "Accounts").
 #
 # DEPLOY_SITE_ENV=<file> reads another site file. DEPLOY_HOST and DEPLOY_ROOT override DEPLOY_HOST and APP_ROOT
 # of the site file: DEPLOY_HOST="" with DEPLOY_ROOT=<a local folder> syncs to that folder and runs no ssh (a local
@@ -193,7 +193,7 @@ apply() {
   has_credentials="$(remote "test -d '$ROOT/credentials' && echo yes || echo no")"
 
   if [ "$has_credentials" = "no" ]; then
-    say "first deploy: on the server run  bash $ROOT/app/deploy/install.sh  (then follow its OWNER STEP and --enable)"
+    say "first deploy: on the server run  bash $ROOT/app/deploy/install.sh  (then --enable)"
   fi
 
   if [ "$has_credentials" = "yes" ]; then

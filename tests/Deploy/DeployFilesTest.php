@@ -126,7 +126,7 @@ final class DeployFilesTest extends TestCase
 
         self::assertSame($this->matching($main, 'Environment='), $this->matching($backup, 'Environment='));
         self::assertSame($this->matching($main, 'LoadCredential='), $this->matching($backup, 'LoadCredential='));
-        self::assertCount(2, $this->matching($main, 'LoadCredential='));
+        self::assertCount(1, $this->matching($main, 'LoadCredential='));
         self::assertContains('Environment=DATABASE_URL=sqlite:///' . self::APP_ROOT . '/data/db/cert.sqlite', $main);
     }
 

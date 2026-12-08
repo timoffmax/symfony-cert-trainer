@@ -148,13 +148,31 @@ final class StatsBuilderTest extends KernelTestCase
         self::getContainer()->get(FixSaver::class)->save($excluded, new FixInput(FixStatus::Excluded, [], null, null));
         $weakQuestions = self::getContainer()->get(WeakQuestions::class);
 
-        $all = $weakQuestions->find(null);
+        $all = $weakQuestions->find($this->testUser($this->entityManager), null);
 
         self::assertSame(['weak'], $this->keys($all));
         self::assertSame(1, $all[0]->spot->rightStreak);
         self::assertSame('2026-12-01 10:00', $all[0]->lastWrongAt->format('Y-m-d H:i'));
-        self::assertSame(['weak'], $this->keys($weakQuestions->find(ExamTopic::Twig)));
-        self::assertSame([], $weakQuestions->find(ExamTopic::Forms));
+        self::assertSame(['weak'], $this->keys($weakQuestions->find($this->testUser($this->entityManager), ExamTopic::Twig)));
+        self::assertSame([], $weakQuestions->find($this->testUser($this->entityManager), ExamTopic::Forms));
+    }
+
+    public function testStatsAndWeakQuestionsCountOnlyTheUsersOwnAttempts(): void
+    {
+        $mine = $this->question('mine', topic: ExamTopic::Routing);
+        $theirs = $this->question('theirs', topic: ExamTopic::Routing);
+        $other = $this->testUser($this->entityManager, 'other');
+        $this->storeAttempt($this->entityManager, [[$mine, ['mine-a']]], AttemptMode::TimedExam, at: new DateTimeImmutable('2026-12-01 10:00:00'));
+        $this->storeAttempt($this->entityManager, [[$theirs, ['theirs-b']], [$mine, ['mine-b']]], AttemptMode::TimedExam, at: new DateTimeImmutable('2026-12-02 10:00:00'), user: $other);
+
+        $report = $this->build();
+        $routing = $this->topic($report, ExamTopic::Routing);
+
+        self::assertSame([1, 1], $this->totals($report->overall));
+        self::assertSame(1, $routing->seenCount);
+        self::assertCount(1, $report->examScores);
+        self::assertSame([], self::getContainer()->get(WeakQuestions::class)->find($this->testUser($this->entityManager), null));
+        self::assertSame(['theirs', 'mine'], $this->keys(self::getContainer()->get(WeakQuestions::class)->find($other, null)));
     }
 
     public function testSkippedExamQuestionBecomesWeakAtItsAttemptsEnd(): void
@@ -163,7 +181,7 @@ final class StatsBuilderTest extends KernelTestCase
         $answered = $this->question('answered');
         $this->storeAttempt($this->entityManager, [[$skipped, null], [$answered, ['answered-a']]], AttemptMode::Exam, at: new DateTimeImmutable('2026-12-03 10:00:00'));
 
-        $weak = self::getContainer()->get(WeakQuestions::class)->find(null);
+        $weak = self::getContainer()->get(WeakQuestions::class)->find($this->testUser($this->entityManager), null);
 
         self::assertSame(['skipped'], $this->keys($weak));
         self::assertSame('2026-12-03 10:00', $weak[0]->lastWrongAt->format('Y-m-d H:i'));
@@ -184,7 +202,7 @@ final class StatsBuilderTest extends KernelTestCase
 
     private function build(): StatsReport
     {
-        return self::getContainer()->get(StatsBuilder::class)->build();
+        return self::getContainer()->get(StatsBuilder::class)->build($this->testUser($this->entityManager));
     }
 
     private function topic(StatsReport $report, ExamTopic $topic): TopicStats

@@ -1,7 +1,7 @@
 # Contributing
 
-cert-trainer is a single-user Symfony 8.2 web app that drills its owner for the Symfony 8 certification exam with
-community question banks (`banks/`). In production it runs on a Linux server with systemd under one FrankenPHP
+cert-trainer is a Symfony 8.2 web app with user accounts that drills its users for the Symfony 8 certification exam
+with community question banks (`banks/`). In production it runs on a Linux server with systemd under one FrankenPHP
 static binary (`deploy/`). The original design is `docs/plan.md`; README.md describes the current state. A change
 that departs from either gives the reason in its description.
 
@@ -34,7 +34,7 @@ that departs from either gives the reason in its description.
 ## Rules
 
 - Security: every state change is a POST with a CSRF token; a GET never writes. The active attempt id comes from the
-  session, never the request. Output only through Twig autoescape. No outbound connection from the app.
+  session, never the request, and every attempt query filters by the signed-in user. Output only through Twig autoescape. No outbound connection from the app.
 - Tests: phpunit, no network, SQLite in a temp file, `MockClock` for time. Run `make test` and `make lint`.
 - The question banks are data: never `include`/`require` a file under `banks/`.
 

@@ -15,7 +15,7 @@
         {% if question.retired %}
             <dt>Retired</dt><dd>{{ question.retiredAt|date('Y-m-d H:i') }} UTC (the bank no longer holds it)</dd>
         {% endif %}
-        <dt>Past answers</dt><dd>{{ answered_count }}</dd>
+        <dt>Your past answers</dt><dd>{{ answered_count }}</dd>
     </dl>
 
     <div class="question-text">{{ question.text }}</div>
@@ -61,6 +61,7 @@
             <p class="placeholder">No fix: the bank's answers grade this question.</p>
         {% endif %}
 
+        {% if is_granted(constant('App\\Entity\\User::ROLE_ADMIN')) %}
         {% for error in errors %}
             <p class="alert alert-error" role="alert">{{ error }}</p>
         {% endfor %}
@@ -103,5 +104,8 @@
 
             <button type="submit">Save the fix</button>
         </form>
+        {% else %}
+            <p class="hint fix-admin-only">Only an admin can change a fix: a fix grades the answers of every user again.</p>
+        {% endif %}
     </section>
 {% endblock %}

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Quiz;
 
 use App\Entity\Attempt;
+use App\Entity\User;
 use App\Repository\AttemptRepository;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
- * Keeps the id of the active attempt in the session; a request never names the attempt it changes.
+ * Keeps the id of the active attempt in the session; a request never names the attempt it changes, and only the
+ * signed-in user's own attempt counts.
  */
 final readonly class ActiveAttempt
 {
@@ -28,11 +30,13 @@ final readonly class ActiveAttempt
     }
 
     /**
-     * Returns the session's attempt while it is still active, else null.
+     * Returns the session's attempt while it is still active and belongs to the user, else null.
+     *
+     * @param User $user
      *
      * @return Attempt|null
      */
-    public function find(): ?Attempt
+    public function find(User $user): ?Attempt
     {
         $result = null;
         $session = $this->requestStack->getSession();
@@ -40,7 +44,7 @@ final readonly class ActiveAttempt
         $attempt = null;
 
         if (is_int($attemptId)) {
-            $attempt = $this->attemptRepository->find($attemptId);
+            $attempt = $this->attemptRepository->findOwned($attemptId, $user);
         }
 
         if ((null !== $attempt) && $attempt->isActive()) {

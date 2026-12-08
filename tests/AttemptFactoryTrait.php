@@ -7,6 +7,7 @@ namespace App\Tests;
 use App\Entity\Attempt;
 use App\Entity\AttemptItem;
 use App\Entity\Question;
+use App\Entity\User;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptSource;
 use App\Enum\AttemptStatus;
@@ -17,10 +18,12 @@ use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Stores attempts graded as the quiz would grade them (no fix), for the regrading and stats tests; every answer and
- * the close take the given time.
+ * the close take the given time. An attempt without a given user belongs to the test user (UserFactoryTrait).
  */
 trait AttemptFactoryTrait
 {
+    use UserFactoryTrait;
+
     /**
      * @param list<array{Question, list<string>|null}> $answers one question and its selected keys (null: unanswered) per item
      */
@@ -30,10 +33,12 @@ trait AttemptFactoryTrait
         AttemptMode $mode = AttemptMode::Exam,
         AttemptStatus $status = AttemptStatus::Finished,
         ?DateTimeImmutable $at = null,
+        ?User $user = null,
     ): Attempt {
         $now = $at ?? new DateTimeImmutable('2026-12-07 10:00:00');
         $questionIds = array_map(static fn (array $answer): int => (int)$answer[0]->getId(), $answers);
-        $attempt = new Attempt($mode, AttemptSource::Simulator, null, [], $questionIds, 1, $now, null);
+        $owner = $user ?? $this->testUser($entityManager);
+        $attempt = new Attempt($owner, $mode, AttemptSource::Simulator, null, [], $questionIds, 1, $now, null);
         $grader = new ItemGrader(new Scorer());
         $isClosedGraded = in_array($status, [AttemptStatus::Finished, AttemptStatus::Expired], strict: true);
 

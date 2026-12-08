@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Entity;
 
 use App\Entity\Attempt;
+use App\Entity\User;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptScope;
 use App\Enum\AttemptSource;
@@ -50,7 +51,7 @@ final class AttemptDeadlineTest extends TestCase
     public function testUntimedAttemptNeverExpires(): void
     {
         $clock = new MockClock(self::STARTED_AT);
-        $attempt = new Attempt(AttemptMode::Exam, AttemptSource::Simulator, AttemptScope::Symfony, [], [1], 1, $clock->now(), null);
+        $attempt = new Attempt($this->user(), AttemptMode::Exam, AttemptSource::Simulator, AttemptScope::Symfony, [], [1], 1, $clock->now(), null);
         $clock->modify('+10 years');
 
         self::assertFalse($attempt->isExpiredAt($clock->now()));
@@ -71,6 +72,7 @@ final class AttemptDeadlineTest extends TestCase
     private function timedAttempt(): Attempt
     {
         return new Attempt(
+            $this->user(),
             AttemptMode::TimedExam,
             AttemptSource::Simulator,
             AttemptScope::Mixed,
@@ -80,5 +82,10 @@ final class AttemptDeadlineTest extends TestCase
             new DateTimeImmutable(self::STARTED_AT),
             new DateTimeImmutable(self::DEADLINE),
         );
+    }
+
+    private function user(): User
+    {
+        return new User('tester', 'hash', mustChangePassword: false, createdAt: new DateTimeImmutable(self::STARTED_AT));
     }
 }

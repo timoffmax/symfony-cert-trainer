@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\Question;
+use App\Entity\User;
 use App\Enum\Bank;
 use App\Enum\ExamTopic;
 use App\Enum\FixFilter;
@@ -22,11 +23,13 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Requirement\Requirement;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * The owner's fixes: the questions browser with its "Needs review" list, one question with its fix form, and the
- * fix save, which regrades every past answer of the question at once.
+ * The shared fixes: the questions browser with its "Needs review" list, one question with its fix form, and the
+ * fix save, which regrades every past answer of the question (of every user) at once, so only ROLE_ADMIN may save.
  */
 final class QuestionController extends AbstractController
 {
@@ -117,9 +120,10 @@ final class QuestionController extends AbstractController
     }
 
     /**
-     * Shows one question with the bank's answers, its fix and the fix form.
+     * Shows one question with the bank's answers, its fix, the fix form and the user's past answer count.
      *
      * @param int $id
+     * @param User $user
      *
      * @return Response
      */
@@ -129,21 +133,22 @@ final class QuestionController extends AbstractController
         requirements: [self::ID => Requirement::POSITIVE_INT],
         methods: [Request::METHOD_GET],
     )]
-    public function show(int $id): Response
+    public function show(int $id, #[CurrentUser] User $user): Response
     {
         $question = $this->findQuestion($id);
         $fix = $this->questionFixRepository->findOneBy(['question' => $question]);
         $values = $this->fixFormParser->defaults($question, $fix);
 
-        return $this->renderQuestion($question, $values, [], Response::HTTP_OK);
+        return $this->renderQuestion($user, $question, $values, [], Response::HTTP_OK);
     }
 
     /**
      * Saves or removes the fix and regrades the question's past answers in the same transaction, or shows the form
-     * again with its errors.
+     * again with its errors; any user without ROLE_ADMIN gets 403.
      *
      * @param Request $request
      * @param int $id
+     * @param User $user
      *
      * @return Response
      */
@@ -153,8 +158,9 @@ final class QuestionController extends AbstractController
         requirements: [self::ID => Requirement::POSITIVE_INT],
         methods: [Request::METHOD_POST],
     )]
+    #[IsGranted(User::ROLE_ADMIN)]
     #[IsCsrfTokenValid(self::CSRF_FIX)]
-    public function saveFix(Request $request, int $id): Response
+    public function saveFix(Request $request, int $id, #[CurrentUser] User $user): Response
     {
         $question = $this->findQuestion($id);
         $parsed = $this->fixFormParser->parse($request->request, $question);
@@ -162,7 +168,7 @@ final class QuestionController extends AbstractController
         $result = $this->redirectToRoute(self::ROUTE_SHOW, [self::ID => $id]);
 
         if (null === $input) {
-            $result = $this->renderQuestion($question, $parsed->values, $parsed->errors, Response::HTTP_UNPROCESSABLE_ENTITY);
+            $result = $this->renderQuestion($user, $question, $parsed->values, $parsed->errors, Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
         if (null !== $input) {
@@ -214,8 +220,9 @@ final class QuestionController extends AbstractController
     }
 
     /**
-     * Renders the question page with the form values and errors.
+     * Renders the question page with the form values and errors, and the user's past answer count.
      *
+     * @param User $user
      * @param Question $question
      * @param array{status: string, correct_keys: list<string>, note: string, doc_url: string} $values
      * @param list<string> $errors
@@ -223,10 +230,10 @@ final class QuestionController extends AbstractController
      *
      * @return Response
      */
-    private function renderQuestion(Question $question, array $values, array $errors, int $status): Response
+    private function renderQuestion(User $user, Question $question, array $values, array $errors, int $status): Response
     {
         $fix = $this->questionFixRepository->findOneBy(['question' => $question]);
-        $answeredCount = $this->attemptItemRepository->countAnsweredByQuestion($question);
+        $answeredCount = $this->attemptItemRepository->countAnsweredByQuestion($question, $user);
         $response = new Response(status: $status);
         $statuses = FixStatus::cases();
         $explanationText = $question->getExplanation();

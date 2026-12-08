@@ -8,6 +8,7 @@ use App\Entity\Attempt;
 use App\Entity\AttemptItem;
 use App\Entity\Question;
 use App\Entity\QuestionFix;
+use App\Entity\User;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptStatus;
 use App\Repository\AttemptItemRepository;
@@ -52,25 +53,28 @@ final readonly class QuizRunner
     }
 
     /**
-     * Closes any open attempt (graded as expired past its deadline, else abandoned), then starts a new one.
+     * Closes any open attempt of the user (graded as expired past its deadline, else abandoned), then starts a new
+     * one for the user.
      *
+     * @param User $user
      * @param QuizSetup $setup
      *
      * @return Attempt
      *
      * @throws EmptyPoolException when no question matches the setup
      */
-    public function start(QuizSetup $setup): Attempt
+    public function start(User $user, QuizSetup $setup): Attempt
     {
         $questions = $this->questionPool->questions($setup);
 
-        return $this->startWith($setup, $questions);
+        return $this->startWith($user, $setup, $questions);
     }
 
     /**
-     * Starts an attempt over the given questions instead of the setup's pool (the weak-spot drill), closing any open
-     * attempt first as start() does.
+     * Starts an attempt of the user over the given questions instead of the setup's pool (the weak-spot drill), closing
+     * the user's open attempts first as start() does.
      *
+     * @param User $user
      * @param QuizSetup $setup
      * @param array<int, Question> $questions keyed by id
      *
@@ -78,14 +82,14 @@ final readonly class QuizRunner
      *
      * @throws EmptyPoolException when no question is given
      */
-    public function startWith(QuizSetup $setup, array $questions): Attempt
+    public function startWith(User $user, QuizSetup $setup, array $questions): Attempt
     {
         if ([] === $questions) {
             throw new EmptyPoolException();
         }
 
         $candidates = $this->questionPool->candidates($questions);
-        $seenQuestionIds = $this->attemptItemRepository->findSeenQuestionIds();
+        $seenQuestionIds = $this->attemptItemRepository->findSeenQuestionIds($user);
         $seed = random_int(self::MIN_SEED, PHP_INT_MAX);
         $prefersUnseen = $setup->mode->isExamRun();
         $isMixed = $setup->isMixed();
@@ -95,6 +99,7 @@ final readonly class QuizRunner
         $now = $this->clock->now();
         $deadlineAt = $this->deadlineFor($setup->mode, $now);
         $result = new Attempt(
+            $user,
             $setup->mode,
             $setup->source,
             $setup->scope,
@@ -112,8 +117,8 @@ final readonly class QuizRunner
         }
 
         $this->entityManager->wrapInTransaction(
-            function () use ($result, $now): void {
-                $this->closeOpenAttempts($now);
+            function () use ($user, $result, $now): void {
+                $this->closeOpenAttempts($user, $now);
                 $this->entityManager->persist($result);
                 $this->entityManager->flush();
             },
@@ -204,15 +209,17 @@ final readonly class QuizRunner
     }
 
     /**
-     * Closes every attempt that is still open, so that only one is ever active; an expired one keeps its result.
+     * Closes every attempt of the user that is still open, so that only one is ever active per user; an expired one
+     * keeps its result.
      *
+     * @param User $user
      * @param DateTimeImmutable $now
      *
      * @return void
      */
-    private function closeOpenAttempts(DateTimeImmutable $now): void
+    private function closeOpenAttempts(User $user, DateTimeImmutable $now): void
     {
-        $openAttempts = $this->attemptRepository->findActive();
+        $openAttempts = $this->attemptRepository->findActive($user);
 
         foreach ($openAttempts as $openAttempt) {
             $isExpired = $openAttempt->isExpiredAt($now);

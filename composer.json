@@ -2,7 +2,7 @@
     "name": "timoffmax/symfony-cert-trainer",
     "type": "project",
     "license": "GPL-3.0-or-later",
-    "description": "Self-hosted, single-user trainer for the Symfony certification exam, built on community question banks",
+    "description": "Self-hosted trainer for the Symfony certification exam, with user accounts, built on community question banks",
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {

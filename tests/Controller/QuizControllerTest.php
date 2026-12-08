@@ -622,7 +622,7 @@ final class QuizControllerTest extends WebTestCase
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $question = $entityManager->getRepository(Question::class)->findOneBy(['stableKey' => 'simulator:symfony:sf5']);
         self::assertNotNull($question);
-        $attempt = new Attempt(AttemptMode::Training, AttemptSource::Simulator, null, [], [(int)$question->getId()], 7, new DateTimeImmutable(), null);
+        $attempt = new Attempt($this->testUser($entityManager), AttemptMode::Training, AttemptSource::Simulator, null, [], [(int)$question->getId()], 7, new DateTimeImmutable(), null);
         new AttemptItem($attempt, 1, $question, array_column($question->getAnswers(), 'key'));
         $entityManager->persist($attempt);
         $entityManager->flush();

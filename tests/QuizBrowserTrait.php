@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
-use App\Security\OwnerUserProvider;
 use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
 use DOMElement;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DomCrawler\Crawler;
@@ -16,6 +16,7 @@ use Symfony\Component\DomCrawler\Crawler;
 trait QuizBrowserTrait
 {
     use DatabaseReadTrait;
+    use UserFactoryTrait;
 
     private KernelBrowser $client;
 
@@ -23,10 +24,10 @@ trait QuizBrowserTrait
 
     private int $attemptId = 0;
 
-    private function logIn(): void
+    private function logIn(string $username = self::TEST_USERNAME): void
     {
-        $provider = static::getContainer()->get(OwnerUserProvider::class);
-        $this->client->loginUser($provider->loadUserByIdentifier(OwnerCredentials::USERNAME));
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $this->client->loginUser($this->testUser($entityManager, $username));
     }
 
     /**

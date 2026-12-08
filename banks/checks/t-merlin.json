@@ -1,0 +1,2381 @@
+{
+  "t-merlin:php:0165670f035e02dd6023787982b830dbee59197a": {
+    "content_hash": "0e25312027d399bbb5891883166fce32286dc2e31e93ebc7717b1ccfd1c48920",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "SplLinkedList and SplArrayStorage do not exist (the real classes are SplDoublyLinkedList and SplObjectStorage); the others are SPL data structures.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/spl.datastructures.php",
+        "label": "SPL data structures"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:0c489a1bbb8638aa1c1678bb56f960568e81e356": {
+    "content_hash": "a14dea479542949ef2e540eec422795ea0745cf79ff6838919a26d58b8da3e44",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Inside a namespace a class may reuse the name Exception and extend the global `\\Exception`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.namespaces.php",
+        "label": "Namespaces"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:1c5f1029009cfc778f53b4b59b3cd73cf8ea4375": {
+    "content_hash": "4d89ea2dc88564651f1dfbe7f8cf37414bb7a9ff2c99ec40248a28c4ecb6a9f5",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Rasmus Lerdorf announced PHP/FI (Personal Home Page Tools) in 1995.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/history.php.php",
+        "label": "History of PHP"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:2b7953e5facfeb8237ff2b530ea9661adb8b0739": {
+    "content_hash": "d2faa8de6efbddc6a12052dedae927f6c349f5cfe94951c1f385beaa4c5e9288",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`bindTo()` needs a new scope to reach a private property; the scope may be a class name or an object of that class. Without a scope the closure has no class scope, and a string cannot be `$this`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/closure.bindto.php",
+        "label": "Closure::bindTo"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:4701dce55e0ff118557c0fc5a9b1d39aadf1eae5": {
+    "content_hash": "4182d1787009a8ed44565993d4488a2d76212930d3b99cdaea4c0d006b838780",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Splitting three slashes yields four empty strings, so count is 4.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.explode.php",
+        "label": "explode"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:4f1e1ed90f462fc017679f44c62c4f35ed43b900": {
+    "content_hash": "3c5e39ffa60464f2f9848b86185a83ee278842ee4db034a4e32e2afafbbe0a37",
+    "trust": 50,
+    "verdict": "unsure",
+    "suggested_keys": [],
+    "explanation": "PHP has only one floating-point type, so A is wrong; `is_double()` is a documented alias of `is_float()`, and `double` is not valid as a type declaration. B is the intended answer, but its claim that `is_double()` is a C legacy is not documented, so neither B nor C is proven exactly.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.is-double.php",
+        "label": "is_double"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.float.php",
+        "label": "Floats"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.declarations.php",
+        "label": "Type declarations"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:646f0c2c98a4e41fbcfe6648373e3e6a2e1ef609": {
+    "content_hash": "5742d186980c6b99b1772f628f3c3d4a4f61d5b7c73f70efc20b50ad817a29aa",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Two objects of the same class with equal properties compare as equal, so the spaceship operator returns 0.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.operators.comparison.php",
+        "label": "Comparison operators"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.object-comparison.php",
+        "label": "Comparing objects"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:67735f56f8ce8affb934dcf47edb2d75f0e03bc6": {
+    "content_hash": "7ebd3c24506925f4b50b6ea044c2b873fb0d079e50484a88e9d5ec787b7b4071",
+    "trust": 98,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Interfaces can extend one or more other interfaces with `extends`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.interfaces.php",
+        "label": "Object interfaces"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:8049747b0411af2dcd43c53f8fb1f4f184faaef6": {
+    "content_hash": "9e52cc7536a1c9e53d8e72141b712e9b4b4ced1f2857028e3b020bd807297900",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A callable can be a function name string, a `Class::method` string, an array of class/object and method, or a closure; `foo->bar` is not a callable form.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.callable.php",
+        "label": "Callables"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:8a93a9e0ae55c42868feddfc7ca0918cb17befe6": {
+    "content_hash": "6fed11a92b97815f9993e09d6583f08a9deefa9627e58b72d2d283cbbaf1f3a0",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Static methods run without an object instance, so `$this` is not available inside them; they can still be called on an instance and can use `self`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.static.php",
+        "label": "Static keyword"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:8cb9be7303d3a2b4e95cda760e10b4a58f2fcec8": {
+    "content_hash": "0446d3fda49850dea3014793e3940100e5f633b746ce513d2c705d048a8be0c5",
+    "trust": 98,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "PHP uses the `extends` keyword for class inheritance; `childof` and `inherits` are not keywords.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.inheritance.php",
+        "label": "Object inheritance"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:95a03681f1a2b5b0167aa8f324340dde90a8b8f6": {
+    "content_hash": "6968fcbf811282240b0480487960644376f37ece37602b59a20019eebf5ecbbf",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Since PHP 7.0 a generator can return a value, which is read with `Generator::getReturn()`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.generators.syntax.php",
+        "label": "Generator syntax"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/generator.getreturn.php",
+        "label": "Generator::getReturn"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:c19e6f0bdda87f35083636dda4b6f9f6e0e2deaa": {
+    "content_hash": "f69ea4390df5862acb0614bd90946445d966aba7eb18c0897591573d86137548",
+    "trust": 82,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Float keys are truncated to integers, so both keys become `1` and the second overwrites the first; the count is 1 (PHP 8.1+ also emits a deprecation for the lossy float-to-int key conversion).",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.array.php",
+        "label": "Arrays: key casts"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:e240d4358dc728f63091790df35dbda1783e52f9": {
+    "content_hash": "6fd5206b124463425ec46b50fedf07501d4e276d195231a1185b3c7c774b3187",
+    "trust": 10,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "d0628014bc87",
+      "560b0163ba7b"
+    ],
+    "explanation": "`explode()` with an empty separator returns false with a warning in PHP 7 and throws a `ValueError` in PHP 8, so it never produces the list; only `str_split()` and `range('A','Z')` work on all versions (`split()` was removed in PHP 7).",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.explode.php",
+        "label": "explode"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.str-split.php",
+        "label": "str_split"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.range.php",
+        "label": "range"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:php:e3487d9a27d3f928b9fa94e028b508bc5c53c2b6": {
+    "content_hash": "d697059f2ba051fe1c425b0f6c5feb5da82c755d4269a913e3334edfd5f8e209",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Since PHP 7.0 declaring two parameters with the same name is a compile-time fatal error (redefinition of parameter).",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/migration70.incompatible.php",
+        "label": "PHP 7.0 backward incompatible changes"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/functions.arguments.php",
+        "label": "Function arguments"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:05249e43bc4593fd7352186875141f11b6399e6d": {
+    "content_hash": "af23edefe8e04559eb37a0ac9f63e7559a5c28665e2ec352a0f64091a3c41cf5",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Each child form view exposes its variables in `vars`, so the field value is `form.title.vars.value`.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/form/form_customization.html",
+        "label": "Form customization - form variables"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:09ed41df599c70b8e812f47b48ad09f6ea9ac294": {
+    "content_hash": "f3877018f16366a8ba6476267c861b9e1da47796047aa664255584b92be27306",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Command is a concrete class; its default `execute()` throws only when no code was set, so a Command configured with `setCode()` works without overriding `execute()`.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Console/Command/Command.php#L199-L211",
+        "label": "Command::execute()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:0a358d6746a1405a394f4ca22c57c360c607feeb": {
+    "content_hash": "4c6c0c0cbd454dddc80823fcf4af867fb1d6b968c6b08079fbc12fb1cbd2d5fe",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`BlankValidator` only adds a violation when the value is neither `''` nor `null`, so `false` and `[]` fail while `null` and `''` pass.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Validator/Constraints/BlankValidator.php#L29",
+        "label": "BlankValidator::validate"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/constraints/Blank.html",
+        "label": "Blank constraint"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:0caf2c5ee718cc6121282fc87e870e023e5559a9": {
+    "content_hash": "0d47346b9ca78289884bb11257d1fbe785e4ca0b0c609f4dafa0883c9aafe4d4",
+    "trust": 94,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`ImmutableEventDispatcher` blocks changes but proxies read methods such as `getListeners()` to the wrapped dispatcher.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/EventDispatcher/ImmutableEventDispatcher.php#L51",
+        "label": "ImmutableEventDispatcher::getListeners"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/event_dispatcher.html#event-dispatcher-immutable-dispatcher",
+        "label": "Immutable dispatcher"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:0d6dab825e37386aef4bc55376c8a763f1cfc144": {
+    "content_hash": "49a03bca1fd478f261dc656a05d326160354e1bc50c197493350c7de48806c6c",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A form with `inherit_data` has no own data, so PRE_SET_DATA and POST_SET_DATA listeners are not called; the submit events still run.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/form/inherit_data_option.html",
+        "label": "inherit_data option"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:11cf4ef8d7a4e32ab06f34268445e6f40d2eb6f5": {
+    "content_hash": "5eef4c7b35e6dfca2ce1ee5406ab521290b445a5c00301687e4c49669456f0a1",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The Runtime component's `disable_dotenv` option turns off loading `.env` files.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/runtime.html#using-options",
+        "label": "Runtime options"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Runtime/SymfonyRuntime.php#L40",
+        "label": "SymfonyRuntime disable_dotenv"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:1b948153a689df0645d91bd12cf530b2b0bbac17": {
+    "content_hash": "456a56ef494cd4bd4e857ceb0ee70664c96b8362e65d8e0abac7668ff4ba58e3",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Terminal::getWidth()` reads the COLUMNS environment variable first and returns it as an int, so it returns 120.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Console/Terminal.php#L85-L90",
+        "label": "Terminal::getWidth()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:1c5983359221661aba8edc80699b13f5675cd846": {
+    "content_hash": "c7d729bf1b63da4e1ca4e68d27e8e2a7f8af2c24f52e842b307d154c729c9757",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "kernel.view is dispatched when the controller returns something other than a Response.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/events.html",
+        "label": "Built-in events"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpKernel/KernelEvents.php#L72-L81",
+        "label": "KernelEvents::VIEW"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:1cfcea7e39aa4d244c4b754362eaaa618efc63b9": {
+    "content_hash": "e952c9482a2a5b3a18986f15ca4f34e9faebc6e246f1fc40c65221aabef1fa6e",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Response has `setStatusCode()`; there are no `setCode()` or `setStatus()` methods.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/http_foundation.html#response",
+        "label": "HttpFoundation Response"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:1f1ebb04d57dbf93749cc1bcafd3c09695a98562": {
+    "content_hash": "61a5fc77801e3a5f748c27b7242a8ef555eadf4749aebad930ccb862a22eba8c",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `waitUntil()` callback is called with the output type (out or err) and the new output chunk.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Process/Process.php#L524-L531",
+        "label": "Process::waitUntil()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/process.html",
+        "label": "Process component"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:2017497ee92fa38f16ff5e2379fb42cd49eb6d5a": {
+    "content_hash": "ba89821c6897a0c5cf2b9f5ee4b4b3660649cc58e87344d8fab0e74b28fa1702",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `extensions` option checks the file extension and, by default, also checks that the media type matches the ones associated with that extension (JPEG types for jpg); `.jpeg` is not in the list.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/constraints/File.html#extensions",
+        "label": "File extensions option"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Validator/Constraints/FileValidator.php#L209-L251",
+        "label": "FileValidator extensions check"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:2048d070d20582a33f2e2b610513a1c5b5e7f3f0": {
+    "content_hash": "bdabd57e3f2d854b4ab11e392d531d8d0ce5185f7cb61f5ccf87aff32b75893c",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The handler return value is stored in a `HandledStamp` on the returned envelope and read with `getResult()`.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/messenger.html#messenger-getting-handler-results",
+        "label": "Getting results from handlers"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Messenger/Stamp/HandledStamp.php#L30-L43",
+        "label": "HandledStamp"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:21d17e6cb4e1f4ad5120149fcf4e7d7e863f4c0a": {
+    "content_hash": "8b9058b6e362cc2740d42c8d0406e317fcc6ed52165f5afc0a68e4ae47f31e64",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The validation map accepts both `bool` and `boolean` (each checked with `is_bool`); no BOOL/BOOLEAN constants exist on OptionsResolver.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/OptionsResolver/OptionsResolver.php#L30-L32",
+        "label": "OptionsResolver::VALIDATION_FUNCTIONS"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/options_resolver.html",
+        "label": "OptionsResolver"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:22b6b21830d5f0b020e89c0dbbddee4c811aa9f3": {
+    "content_hash": "2ab3610b64450de527186e4ea3b2fd81ded0e154ab47d15fa9758c3fa370bb2a",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `RouterListener` stores the matched controller in the `_controller` request attribute, which the controller resolver reads.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/http_kernel.html#component-http-kernel-kernel-request",
+        "label": "kernel.request event"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpKernel/EventListener/RouterListener.php#L125",
+        "label": "RouterListener _controller"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:233e3992e72a886f4ff0bbc3bb62b53ec0c03549": {
+    "content_hash": "9ac9fd56eb7fc0cf210f7540df1ed185c55e49be1366167ad12e5c1e9d146897",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The Serializer handles interfaces and abstract classes through a discriminator map (`#[DiscriminatorMap]`).",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/serializer.html#serializer-interfaces-and-abstract-classes",
+        "label": "Serializing interfaces and abstract classes"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:274721145262baa47717878ab21b956205e640ed": {
+    "content_hash": "0908ce0b739c5999354eb5d2c545ecb05c19f16efebcb2298dd04a10b42ce028",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `doctrine_transaction` middleware wraps all handlers of a bus in one Doctrine transaction and rolls back on error.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/messenger.html#middleware-doctrine",
+        "label": "Middleware for Doctrine"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Bridge/Doctrine/Messenger/DoctrineTransactionMiddleware.php#L25",
+        "label": "DoctrineTransactionMiddleware"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:28c108ac9e51fdacfce1bc0af8a8d65c367d713e": {
+    "content_hash": "e3c8c9b8e08c640ab7e69473326351755629121a037473f0897a54246dcb63db",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The docs show `debug:event-dispatcher Security` as a partial event-name match.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/event_dispatcher.html#debugging-event-listeners",
+        "label": "Debugging event listeners"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:2bed110da4bb50f043e524e6ad09a588eba5df3a": {
+    "content_hash": "a26da827bfae73f02635c801a24fcfc7c6e7f95b2edf32c06df1721f066b511f",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "HttpClient responses are lazy: `request()` returns at once, so the method runs before the body is downloaded unless the content is read first.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/http_client.html#making-requests",
+        "label": "Making Requests"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Contracts/HttpClient/HttpClientInterface.php#L113",
+        "label": "HttpClientInterface::request()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:2e4694d8609f090cd10baa65f42843c33783beb3": {
+    "content_hash": "1c837aa04e797d2bf97f057d6161cfbfd2e8e8e6c971c922ea68103c84684a2d",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Symfony generates a preload file listing container classes, which can be used with opcache.preload.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/performance.html#use-the-opcache-class-preloading",
+        "label": "OPcache class preloading"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:3000f7a6c286875a6b4111c955031819fb0ddf0a": {
+    "content_hash": "39ba630dbc9b5649f1dc799c70a3cfdb4a8c8545090658ccf5ddde3b11a35135",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "DIC stands for dependency injection container, another name for the service container.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/service_container.html",
+        "label": "Service Container"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:315f1f7f9b375008e17e93a5d2d2beaa2a0ea6ab": {
+    "content_hash": "4bc488b18098c66da3e07b59d5166094d1a1622f45b3b379de45da2cd69eb2cb",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`FlashBag::setAll()` replaces all flash messages at once.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Session/Flash/FlashBag.php#L88-L91",
+        "label": "FlashBag::setAll"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:34795a04cf926b98d0fc1e031940abba015ae5fd": {
+    "content_hash": "6a15cead7ba62f29d2d7fab421b44df2541cb9b62707ec859096dac3e7d32488",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "FilesystemAdapter extends AbstractAdapter, which implements both PSR-6 (`deleteItem()`) and the Cache contracts (`delete()`).",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Cache/Adapter/AbstractAdapter.php#L28",
+        "label": "AbstractAdapter"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Contracts/Cache/CacheInterface.php#L58",
+        "label": "CacheInterface::delete()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:3574a206145a7f250af906f61a9013d37cbf970a": {
+    "content_hash": "115caf050720d229bfcf5acf9606bfd0ae70f28555bca42829e0b0699607d9ec",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "InputArgument defines only REQUIRED, OPTIONAL and IS_ARRAY; NONE and NEGATABLE belong to InputOption.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Console/Input/InputArgument.php#L31-L41",
+        "label": "InputArgument constants"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:3716cd775324b0e3333d9cdaaee0f57657e11da5": {
+    "content_hash": "569160d303f57e3bcd23eb3ba7bf1797c9cf2ddd35bc6279cfe9a612554916b7",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "An import entry may use bundle resource notation and the `ignore_errors` key; the loader passes `ignore_errors` to `import()`.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/Loader/ContentLoaderTrait.php#L165-L176",
+        "label": "ContentLoaderTrait imports parsing"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/configuration.html",
+        "label": "Configuration imports"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:38f99dc1a43a40a571ff9e66ab48321fefd96a1f": {
+    "content_hash": "0d4b15edfdf72c93ac8cc16bef5c6e9d7fc3258f58137a09aaa19a05a6e934cb",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `Context` attribute accepts named `normalizationContext` and `groups` arguments, and one non-empty context array is enough.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Serializer/Attribute/Context.php#L34-L42",
+        "label": "Context::__construct()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/serializer.html#serializer-context",
+        "label": "Serializer context"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:3a2ca2a2244345542fca4826c2e0e282c6875bd5": {
+    "content_hash": "469709d1d490645bdf7fb5243bc3749c4b5e3eeb54ebe642e35f6ed2f96f043c",
+    "trust": 86,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Voter::voteOnAttribute()` takes the attribute, then the subject, then the token; Symfony 8 adds an optional fourth `?Vote $vote` argument, which no option names.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Security/Core/Authorization/Voter/Voter.php#L107",
+        "label": "Voter::voteOnAttribute"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/security/voters.html#the-voter-interface",
+        "label": "The Voter Interface"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:3ad45b36e7de30690407444e8e4aa802a2be2c50": {
+    "content_hash": "c8c8be56f801c1b8f3f898e1ad21207400f46d5823d74b62a995ccc2afd2f5d7",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`UserCheckerInterface` declares `checkPreAuth()` and `checkPostAuth()`, which return void and throw an exception (an `AccountStatusException`) when a check fails.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Security/Core/User/UserCheckerInterface.php#L35-L50",
+        "label": "UserCheckerInterface"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/security/user_checkers.html",
+        "label": "User checkers"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:3c84e465818577f398686acbb7949c066aa7f43a": {
+    "content_hash": "04f5e9268a422ef22148fb586b4006f5efa7b2a8a607ea1a1a80c98204d25f1f",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The docs show exactly this: several `container.preload` tags, each with a `class` attribute, on one service.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/dic_tags.html#container-preload",
+        "label": "container.preload tag"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:3ead7bfd273e6510a30dc29a25cd961ea2b861a2": {
+    "content_hash": "a5b4739c636c956f6bfaf53fc469cdae82fa0d4b045e00c92266f50028f84460",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Passing `render_rest: false` to `form_end()` stops it from rendering the remaining fields.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/form/form_customization.html",
+        "label": "form_end render_rest"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:499346b6efc856340f3d0b701206cdfd1ce51b7d": {
+    "content_hash": "98d8c59591f1d8197afa5e4e1655d3c23a493bcb8941bc4363c4e61fc0d8924c",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "In PHP config, `decorate()` together with `service('.inner')` refers to the decorated service, as shown in the docs.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/service_container/decoration.html",
+        "label": "Decorating services"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:4c3842788888afe7aba1abdf6743a81fd3b73370": {
+    "content_hash": "61a066ac5b3a5fe6519430b17b4b5080e0bd78922ce461a7ef3fd321fa2ce5c4",
+    "trust": 94,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `--dispatcher` option selects a specific dispatcher, and the docs use `security.event_dispatcher.main` as the example.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/event_dispatcher.html#debugging-event-listeners",
+        "label": "Debugging event listeners"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:4e59f0660a967a83264640214ec2ed9bf43b2df3": {
+    "content_hash": "b2613a2c4338e730e6da3b46424913c08185c432e7f360eff8c03cecd258f96e",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`ContainerBuilder::registerAttributeForAutoconfiguration()` lets you register custom attributes that configure the classes that use them.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/ContainerBuilder.php#L1579",
+        "label": "registerAttributeForAutoconfiguration"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/service_container/compiler_passes.html",
+        "label": "Compiler passes - attributes"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:51290f9bbb2abfc99c07b82a60f04e9327084bfb": {
+    "content_hash": "d6074feb7973f3fe66aa8408a30aad1e9a24a8210e88961e48b17e2fa9758b10",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Yaml::parse()` takes a YAML string, so passing the result of `file_get_contents()` is valid.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/yaml.html",
+        "label": "Yaml component"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:533418dcbc173424d6dc4ea8a55c5ae362b2ae54": {
+    "content_hash": "33b8fc003ad6659b5089e07942b9fd3fa3bf1e76ccf39a55eb63c370c655fa3d",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The security reference says the `check_path` URL must be covered by the main firewall, not by a separate firewall.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/configuration/security.html#check-path",
+        "label": "check_path"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:54c16d59afa5de2d0661d2c2aa0056bfe52acbd7": {
+    "content_hash": "6f4279904ac53dd075cd9545db030cae516100fd83903be38aa2868a734805a5",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `debug:dotenv` command shows how the env vars from .env files are parsed and resolved.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/configuration.html",
+        "label": "Configuration (debug:dotenv)"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:5598f153f3166655c16edf2fd0c08cfdac81b6ed": {
+    "content_hash": "0aedc2bc68a1b79c977e6216b68177002e14c045d6cfad74c5564ada2b60e9d3",
+    "trust": 94,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The Twig `raw` filter disables output escaping; `no_escape` does not exist and plain output is escaped.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html#output-escaping-and-xss-attacks",
+        "label": "Output escaping"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:5731b30b205bbc90fde3b6b7fc7aefc295063433": {
+    "content_hash": "49e5f32974563943b752db3d0c80e6aebf7c9b04f507324467239791e7938d7b",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The static `Response::create()` was deprecated in 5.1 and removed in 6.0; use `new Response()`.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Response.php#L22",
+        "label": "Response class"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:59b899659f44b19a4286cdcdd763e1dc140aa636": {
+    "content_hash": "ccc98273086555340372cb1835ca7bf6fb8e134ada9ee44cdd1e637b3d536684",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `enum:` processor calls `tryFrom()` on the resolved value and throws a RuntimeException when no case matches, so B is right. In this syntax `Prod` is the env var name, so the premise really means the variable's value is not a valid case.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/EnvVarProcessor.php#L95-L116",
+        "label": "EnvVarProcessor enum prefix"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/configuration/env_var_processors.html",
+        "label": "Env var processors"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:5fb09e4ddd89e9aa27f73b9629c51c3a9dda430a": {
+    "content_hash": "d724e7b84c31e06efe05968ab9eda08cc9c7e8ef706018cb6022ac99a3ce1aab",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "This is the documented `migrate_from` setup: a `legacy` sha256 hasher with `encode_as_base64` and `iterations`, and the user class hasher migrating from it.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/security/passwords.html#configure-a-new-hasher-using-migrate-from",
+        "label": "migrate_from"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:61ad8311b13311d0ecbe2171f5ea31a0f737e988": {
+    "content_hash": "ebf3f3d680a009e470837bd975a26fd8f9e919630c84e67f3a9dce841728e424",
+    "trust": 10,
+    "verdict": "wrong",
+    "suggested_keys": [],
+    "explanation": "The Twig `constant()` function takes the constant name as a quoted string; the marked option has no quotes and no closing parenthesis, so it does not compile, and none of the options is valid.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/mercure.html",
+        "label": "constant() with a quoted name"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:63a70670f64ef0799b4c4cb660c31535b98a5772": {
+    "content_hash": "d48c8746a756ed911f426734ec939f19b57e57df69af5c10c63ca662865c3a50",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "PSR-0 (deprecated) and PSR-4 are the PHP-FIG autoloading standards; the others cover coding style, logging, caching and HTTP messages.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/performance.html",
+        "label": "Composer class map for PSR-0/PSR-4"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/bundles.html",
+        "label": "PSR-4 autoload"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:664647acf7937187603b6d308c504350084e5c8c": {
+    "content_hash": "8315e01481b64ecccea928ae4d410e4e07a92b5e742f05f9bc034268559221e5",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The validator reads property values through reflection, so constraints work on public, private and protected properties.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/validation.html",
+        "label": "Validation - properties"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:679eb3031265bdaff6bdcf3ced76cd24253ab94b": {
+    "content_hash": "f131efdc5e9c5de0db2a173d848454f97a36f6782c1b5d2e9ae975e014997dc6",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`ConfigCacheFactory::cache()` takes the cache file path and a callable run when the cache must be refreshed.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Config/ConfigCacheFactory.php#L36",
+        "label": "ConfigCacheFactory::cache()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/config/caching.html",
+        "label": "Config caching"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:6932b04fcef37bbedee80de93a25a8c3026f4062": {
+    "content_hash": "0d9c27f6a2a233d3167f6f959ed7f4824dfa48732bad97c38cfc61f94f9cf463",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`add()` appends one message to a type while `set()` replaces the type's messages with a string or array.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Session/Flash/FlashBag.php#L47-L50",
+        "label": "FlashBag::add"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Session/Flash/FlashBag.php#L83-L86",
+        "label": "FlashBag::set"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:6991bb7ef43e5a42b9c20fd31f1b9ee655b8fa99": {
+    "content_hash": "2a8124fe88a92c7f98579807ebe7b881c8391f1242bed6325ad70864ba44b5ef",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`ButtonBuilder::add()` always throws a BadMethodCallException because buttons cannot have children.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Form/ButtonBuilder.php#L56-L59",
+        "label": "ButtonBuilder::add"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:6aae4c9bddfce2ee473d4f0c78c24bb0f6123a03": {
+    "content_hash": "1bfdd619f93a9ffce092c383d8c9fa2fa7e018e87a86b9ee0bf50c9cc2a611a5",
+    "trust": 45,
+    "verdict": "unsure",
+    "suggested_keys": [],
+    "explanation": "`load()` runs in `compile()` only for an extension that has config, which a config file or `loadFromExtension()` with the alias provides; either one is enough, so B and C are right. D (doing both) also works but is not needed, so marking it as a needed step is doubtful; A is a type error since `loadFromExtension()` takes a string.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/Compiler/MergeExtensionConfigurationPass.php#L71-L75",
+        "label": "MergeExtensionConfigurationPass skips unconfigured extensions"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/ContainerBuilder.php#L504-L512",
+        "label": "ContainerBuilder::loadFromExtension(string)"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:6bb370708801ed0622c110c13b96bd69205d2c25": {
+    "content_hash": "e4b14e0e5b9fa7ca0f44ddafcfb485e8230aeea7f7e8b1ab5a297fad130444d0",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `defined` processor returns false when the variable is missing or its value is `''` or null; `false` as text or spaces are non-empty, so they give true.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/EnvVarProcessor.php#L119-L123",
+        "label": "EnvVarProcessor defined prefix"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/configuration/env_var_processors.html",
+        "label": "env(defined:...)"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:6dee7350e640318e48ab8e1106576c70dc82b319": {
+    "content_hash": "10bf04fc632ab6e27ce8cb4169b4b0cc2406af9e7920e9ae249980077ec40001",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "An alias is declared as `bar: '@foo'` or as `bar: { alias: foo }`; an `alias` key on the foo definition would turn foo itself into an alias and `class` would be rejected.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/Loader/ContentLoaderTrait.php#L303-L304",
+        "label": "string '@' alias"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/Loader/ContentLoaderTrait.php#L394-L405",
+        "label": "alias key handling"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/service_container/autowiring.html#services-alias",
+        "label": "Service aliases"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:6f177f3086531672508efc3d73a3c4526fbea149": {
+    "content_hash": "f49985b6b7c40fbd4af5fcb30f349a56e46766e4ee4f914c26b0eee876b917c0",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "RepeatedType renders two fields that must match, the documented way to ask for a password twice.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/forms/types/repeated.html",
+        "label": "RepeatedType"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:76f3934926ca4d16f332173f9325b215fcfa5efc": {
+    "content_hash": "d4a353019c2f1bcace094503b2db22ff8ae1003edf52a2d20b24a4c1dcd19a27",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`PasswordHasherInterface::needsRehash()` tells whether a stored hash should be rehashed.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/PasswordHasher/PasswordHasherInterface.php#L42",
+        "label": "PasswordHasherInterface::needsRehash"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:7bf78f1a063028c2f2602d284c00f7e7329d6ef8": {
+    "content_hash": "7358b2baea9df04fa2e10151ed88972fe33dc58196d27febb5451d07b47974dd",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `.container.dumper.inline_factories` parameter makes Symfony dump the compiled container into one file.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/performance.html#dump-the-service-container-into-a-single-file",
+        "label": "Dump the container into a single file"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:7dd47b334caf964fc1bd5d78c0fced59cb7b2fe8": {
+    "content_hash": "c0d5c57a260c037bf6be4efe6651df5943faa351218eb37c31ce29936e2c0bfb",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Symfony\\Component\\Security\\Http\\Firewall\\ExceptionListener` catches authentication and access-denied exceptions and starts authentication when needed; the other class names do not exist.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Security/Http/Firewall/ExceptionListener.php#L43-L50",
+        "label": "Firewall ExceptionListener"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:8266faf6eaee3c0a105f08fce6fc38a9ada1b3a5": {
+    "content_hash": "4503d507e4e17da2249bd70638af3581163aa22dc6dd0d8efeb4bfba2cb347f0",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`FragmentListener` handles all URL paths starting with `/_fragment` as content fragments.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpKernel/EventListener/FragmentListener.php#L22-L25",
+        "label": "FragmentListener docblock"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:88252ada957be20d59d1ed93a0f7a35624f0375d": {
+    "content_hash": "8a93dc08206577b00d12236134b9fbb0f99a16a2261fbd117f4fa35dcc4a367b",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "By default only `MAGIC_GET` and `MAGIC_SET` are enabled; `MAGIC_CALL` must be enabled explicitly.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/PropertyAccess/PropertyAccessor.php#L85",
+        "label": "PropertyAccessor constructor"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/PropertyAccess/PropertyAccessorBuilder.php#L25",
+        "label": "PropertyAccessorBuilder default"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/property_access.html#components-property-access-magic-call",
+        "label": "Magic __call"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:886d5ca205df243b60f6d8f9852053ca778360e5": {
+    "content_hash": "60f55378cd67dafce0b801dda7db33b575d8fcfdbc43d7ec1f1d062ce5895799",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The Filesystem component provides the `Path` class with path manipulation utilities.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/filesystem.html#path-manipulation-utilities",
+        "label": "Path Manipulation Utilities"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:8901029fc83b101181c215d40bbbdd320f9e4a5b": {
+    "content_hash": "6fc7834d4cf1026f3f42d710f58bc1639e773ec39d72bf332cbd5b4a6f427ca9",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Crawler has `filterXPath()` to filter nodes and `evaluate()` to evaluate an XPath expression; the other names do not exist.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DomCrawler/Crawler.php#L721",
+        "label": "Crawler::filterXPath()"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DomCrawler/Crawler.php#L661",
+        "label": "Crawler::evaluate()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/dom_crawler.html#expression-evaluation",
+        "label": "Expression Evaluation"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:895f1ccaad42e85118cfab50599f486e6867c595": {
+    "content_hash": "88ed3a341ec0f30251a3cbdfc573f0cf235f4c25de83945052ba22a9c1c3fdf1",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "MoneyType's `divisor` option divides the stored value before display (e.g. 100 for amounts stored in cents).",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/forms/types/money.html#divisor",
+        "label": "MoneyType divisor"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:8b5a3295167980b313e0f75886339cb17c0a0ac5": {
+    "content_hash": "6222d1da1484319978ef9d1577301d85ef0ab61dca5e55560021abd609540650",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`FormFactoryBuilder::addExtension()` takes a `FormExtensionInterface` and is the method to register a form extension.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Form/FormFactoryBuilder.php#L57",
+        "label": "FormFactoryBuilder::addExtension"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:8ed0a5819a57b6e327554aa4f7595a53e9aaec2c": {
+    "content_hash": "7723d51e1bde90b35eea5dabd385bfd56fc8ee2f03b8c4cf91555a7973fa537a",
+    "trust": 15,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "af40ef1c9ce6"
+    ],
+    "explanation": "`map` returns an array; without `|join(', ')` printing it does not give the expected sentence (and the option nests `{{ }}` inside `{{ }}`), so none of the listed expressions works.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html",
+        "label": "Twig templates"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:8fef09e51a4448c1b0798206ca5cd4dfd9a1e0ce": {
+    "content_hash": "638dafd414fc5e42157d38f5a11ea858bc4fda036aef747e048b28c7d4507e0a",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "BinaryFileResponse, StreamedResponse, RedirectResponse and JsonResponse all extend Response; the other names do not exist in HttpFoundation.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/BinaryFileResponse.php#L27",
+        "label": "BinaryFileResponse"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/StreamedResponse.php#L27",
+        "label": "StreamedResponse"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/JsonResponse.php#L25",
+        "label": "JsonResponse"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:9057887be041b656ef55c25109f208199e4a975a": {
+    "content_hash": "aa71468fae5e6fcbae144f28f961f1b2d7cacbf6f30acaeac2dccc299764e778",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "In Twig the lexer makes tokens, the parser builds the node tree (AST), and the compiler turns that tree into PHP code.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html",
+        "label": "Twig templates"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:90824dbc5d03d71b89b8c1be0391c97d8cb23b2f": {
+    "content_hash": "358465dcefc7d40efa1be544cc5a0509922240cf07143bbc25de06b0c6a5ca17",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`KernelEvent` defines `getKernel()`, `getRequest()`, `getRequestType()` and `isMainRequest()`; response and exception accessors live on subclasses.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpKernel/Event/KernelEvent.php#L39-L69",
+        "label": "KernelEvent methods"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:91349168ebe72ce2102e4403fdf9c5fd678055e1": {
+    "content_hash": "799ea4990d228bda41e806ba581187077367555df0ea0d6ec2947c2ea8f1aa98",
+    "trust": 80,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Process has public `addOutput()` and `addErrorOutput()` methods that append a line to its STDOUT and STDERR buffers, so Yes is right. They are marked `@internal`, so this works but is not a supported public API.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Process/Process.php#L1015-L1038",
+        "label": "Process::addOutput()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:952feb1cd70bc966aa846808aa5ba09f80741ed1": {
+    "content_hash": "a2bf5928638975d5875c622ad6aeb82ea6132f7c4c54c6357e6da56c0ad44d02",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The browser stores cookies in a CookieJar returned by `getCookieJar()`, and `CookieJar::set()` adds a Cookie that later requests send.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/BrowserKit/AbstractBrowser.php#L191-L194",
+        "label": "AbstractBrowser::getCookieJar()"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/BrowserKit/CookieJar.php#L25",
+        "label": "CookieJar::set()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/browser_kit.html#setting-cookies",
+        "label": "Setting Cookies"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:97311210c0f82c159275b2a4db10c318e60911b8": {
+    "content_hash": "cd16b0aecb0490068d449eb24137af86c75152e4b6cf2cbad1bdaa3e97f99eaf",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Path::getRoot()` returns the root of an absolute Unix path, which is `/`.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/filesystem.html#finding-directories-root-directories",
+        "label": "Finding Directories/Root Directories"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Filesystem/Path.php#L209",
+        "label": "Path::getRoot()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:976d7b9c84d987ba4731d33f9aacfd4c98881b5b": {
+    "content_hash": "28ab3a0072303a9f3a5e592ced27b5f7feade4e9d97a08fd369b992ee8bc53f3",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Session attributes are stored with `$session->set()`; the other methods do not exist on Session.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Session/Session.php#L73",
+        "label": "Session::set"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/session.html",
+        "label": "Session attributes"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:99a0e7334be509c02f44fef66de6c015c37db71f": {
+    "content_hash": "3dcbf91dc6f3e179aeceab883ed3455186908c7a5799c2ce5a263fe9782ed9f1",
+    "trust": 10,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "816c52fd2bdd"
+    ],
+    "explanation": "`HttpKernel\\Kernel` extends `AbstractKernel`, whose `build()` declares a `void` return type, so an override without `: void` is a fatal incompatible declaration; the docs example declares `: void`.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/Kernel/AbstractKernel.php#L263",
+        "label": "AbstractKernel::build"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpKernel/Kernel.php#L34",
+        "label": "Kernel extends AbstractKernel"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/event_dispatcher.html#event-aliases",
+        "label": "Event aliases"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:9b6d3096531696f68a6e2cbb0475a2219e1eaf2b": {
+    "content_hash": "e848cf1f5301a8bff9bb6d6e4ea5e14869c63acc8df3b2f3f885d4397536bad9",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Languages::getAlpha3Code()` returns the ISO 639-2 three-letter code of a language.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Intl/Languages.php#L91",
+        "label": "Languages::getAlpha3Code()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/intl.html",
+        "label": "Intl component"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:9d0dcd3673e198ffd9418ce1f6e39a46af4c077f": {
+    "content_hash": "70bba0f215f9b986f45ca48abd9d32406e294371f292c6e1c584d77cc165a437",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Twig concatenates strings with the `~` operator, and assignment needs the `set` tag.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html",
+        "label": "Twig templates"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:9f82b21a0b9065a2b3d7ab490efd0a1d641d559f": {
+    "content_hash": "f4a895f0d338d8bbbd7b810263ca0a75777daf8298eac5bec1cce3721bc39e1e",
+    "trust": 82,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`range(1, 10, 2)` yields 1, 3, 5, 7, 9 and the comma is skipped on `loop.last`; the real output also has the template whitespace between items.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html",
+        "label": "Twig templates"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.range.php",
+        "label": "range"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:a07a3db1e0f06f59e7da6a299531dc1a1829f854": {
+    "content_hash": "9301f52b74b578db9258d39d66dcec3e21ccdfb431be45c48ea9ebac0bf85cb9",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Since Symfony 4.0 service ids are case sensitive (the case-insensitivity was deprecated in 3.3 and removed).",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/service_container.html",
+        "label": "Service Container"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:a21435c9a3e99a1f3d4dbd1fb703c139bc94bd87": {
+    "content_hash": "db8865b39604955638964797aeab3eb0a3135f79faddad59eaa177d92d35c414",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`RouteCompiler` throws a `DomainException` when a variable name starts with a digit, so `{2foo}` cannot be compiled.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Routing/RouteCompiler.php#L166-L170",
+        "label": "RouteCompiler digit check"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:a243aaa2b671e249c302b1d04bdb17f72e6206da": {
+    "content_hash": "1ff6dafceeff2517c269fc4dbe0225e0aee6996cd885ea94f3e01c4ac5861e31",
+    "trust": 78,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`SameSite=Strict` sends the cookie only on same-site requests, the most restrictive of the existing constants; `SAMESITE_SAME_ORIGIN` does not exist.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Cookie.php#L21-L23",
+        "label": "Cookie SAMESITE constants"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:a2950305fbcfd7fbd5a5dc5b7c63b0f6262aa933": {
+    "content_hash": "75157bbed3a1a0c1d240c715d2d7935147c604d0228f3006b058fbf656a37462",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The build directory can be changed by overriding `getBuildDir()` or setting the `APP_BUILD_DIR` environment variable.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/configuration/kernel.html#configuration-kernel-build-directory",
+        "label": "kernel.build_dir"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/Kernel/KernelTrait.php#L60-L64",
+        "label": "KernelTrait::getBuildDir"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:a73a78f652d029d8ebec222c9968d90f82352b87": {
+    "content_hash": "4646f0fc519b5b6388a64b71c8fe3ce1b36ca2174f35faa539bc2deec8addbf2",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Setting `match` to false makes the Regex constraint fail when the value matches the pattern; there is no prune, inverse or not option.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/constraints/Regex.html#match",
+        "label": "Regex match option"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:aa28d9b65089088ca01c3d5b443a15e19d6e3d4d": {
+    "content_hash": "f4417928579e3862db2b48eabbc5674ea747139597cd051202bcccef3921fbe4",
+    "trust": 75,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Twig 3 compiles the `deprecated` tag to a `trigger_deprecation()` call, and that function raises the notice through `trigger_error()` with `E_USER_DEPRECATED`; older Twig called `trigger_error()` directly, so the PHP function in play is `trigger_error()`.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Contracts/Deprecation/function.php#L23-L26",
+        "label": "trigger_deprecation"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.trigger-error.php",
+        "label": "trigger_error"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:abfbeb8d04c2dae462d07073f4934422457085ac": {
+    "content_hash": "bac4de9c3b25396897d51caa86dbf7b5838683ee807960db4f496eb05b9cb179",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`__call` support is turned on with `enableMagicCall()` on the builder before `getPropertyAccessor()`; the other forms do not exist.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/PropertyAccess/PropertyAccessorBuilder.php#L62-L64",
+        "label": "enableMagicCall()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/property_access.html#components-property-access-magic-call",
+        "label": "Magic __call"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:adb451fd6364b6ae206656c46318f022ba4ee7c1": {
+    "content_hash": "5fc92e71613aa44482bd5af4cda722de597414919db261a4e83b7fb3c542bc08",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`RouteCompiler` throws a `\\LogicException` when a route pattern references the same variable more than once.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Routing/RouteCompiler.php#L171-L173",
+        "label": "RouteCompiler duplicate variable"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:ae2870c4ef2cbb52295ec635dd8fae2a6c2c4901": {
+    "content_hash": "942f36a63b29afa8d483db56da3fc72b8296f91275e1ce536e0158dca8eba8d6",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Filesystem has mirror, copy, chown, makePathRelative and symlink; deleting is `remove()` and moving is `rename()`.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Filesystem/Filesystem.php#L37-L550",
+        "label": "Filesystem methods"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/filesystem.html#usage",
+        "label": "Filesystem usage"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:b01b52aec21b72559a0cdd0a0858d22eb17a163e": {
+    "content_hash": "6f91cf28ce848afa0cabe9b50a3ece6e0bf7b9399b827765cf8d15239c615464",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The worker exposes a `WorkerMetadata` object whose `getTransportNames()` returns the transports it consumes.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Messenger/WorkerMetadata.php#L17-L41",
+        "label": "WorkerMetadata"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:b1b53719f232915755652d9f731936d9d0deba7a": {
+    "content_hash": "d796731f8df08df4bd9d78ddbf7627d2a26da98c97034dddd678ddae0e0cc7ca",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Dispatching a `RunCommandMessage` runs a console command through Messenger via RunCommandMessageHandler.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Console/Messenger/RunCommandMessage.php#L19-L30",
+        "label": "RunCommandMessage"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/messenger.html#trigger-a-command",
+        "label": "Trigger a Command"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:b6a29b449b1ca9e5615bd02a03307e6c0dc309ea": {
+    "content_hash": "eb095fdfbda3f6c42dea9432929f3c237d6649765725aebeee8b3929e54641a1",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The docs state that for this URL (front controller at /blog/index.php) the path info is `/post/hello-world`.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/http_foundation.html#identifying-a-request",
+        "label": "Identifying a request"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:b8b665ca761b44ef3b6ab2e7d7d9f1a31e707be5": {
+    "content_hash": "a36a5f0f9d00c275b176b864bfe4ecd8033e4a76ef74420dc15b21467cb264a3",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A PSR-6 cache item reports a cache hit with `isHit()`; the other methods do not exist.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Cache/CacheItem.php#L50",
+        "label": "CacheItem::isHit()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/cache.html",
+        "label": "Cache"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:b97f297f26e39d3deb3727a4a3cbd22fd42c88bd": {
+    "content_hash": "ae971688d0c63fa638055aa29bd55ab21c3d5c49a57fc6f82785c8e9a3374559",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "For `foo.bar` Twig first checks `$foo['bar']` (array and element), then property, method, getter, isser and hasser.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html#template-variables",
+        "label": "Template variables"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:bb91d20af4df22cc272787c7cfdccca662feff21": {
+    "content_hash": "dc172d795aa2204b65b66fa0c408eae1ebbc0f76d9142a196bd33b1f530811d1",
+    "trust": 80,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "In Twig, the `node_class` option of a test (like of a filter or function) names a custom node class, so the test is compiled straight into PHP code instead of a runtime callable call. `Twig_Test` is the old Twig 1 name of `Twig\\TwigTest`; Symfony's own FormExtension uses `node_class` the same way for its functions.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Bridge/Twig/Extension/FormExtension.php#L53-L61",
+        "label": "FormExtension node_class usage"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html#templates-twig-extension",
+        "label": "Writing a Twig Extension"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:bb9741339025b305a093b294c5ca6cdc967e33ac": {
+    "content_hash": "a31a7056a6dd5d046a4c40ff61c4106d034ea7388ecd8997626acb61db523e41",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "NumberType, PercentType, RangeType, IntegerType and MoneyType are core form types; there is no IntervalType (only DateIntervalType) and no DecimalType.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/forms/types.html#supported-field-types",
+        "label": "Supported field types"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/forms/types/range.html",
+        "label": "RangeType"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:c0d604f7afa1719d40837e75da63992d3b623402": {
+    "content_hash": "ab73e70cfae1fe07407aa351dbfc233712dbb8c6298cbcf6f619bb1bd1ffd618",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "RedirectResponse accepts any status that `isRedirect()` accepts, and that list includes 201.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Response.php#L1292-L1294",
+        "label": "Response::isRedirect"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/RedirectResponse.php#L41-L43",
+        "label": "RedirectResponse status check"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:c7034c3e17c9939e179ed80e909d9d12a267d899": {
+    "content_hash": "55ef8e0afb496bd9a0bdedd37ef0d27a3dcb8dc96fe10feb9672c14727224158",
+    "trust": 86,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The kernel dispatches request, then controller, then view (only when no Response is returned), then response, and terminate after the response is sent.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpKernel/KernelEvents.php#L39-L111",
+        "label": "KernelEvents"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/http_kernel.html",
+        "label": "HttpKernel component"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:ca8144ad936ce59856d531dbb24f4d8af4fa047d": {
+    "content_hash": "8f513bad97485db98a14139d99055e18253b0bcbe1474d93c687c07438677de4",
+    "trust": 82,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Twig's `FilesystemCache` accepts an options bitmask as its second argument, and `FilesystemCache::FORCE_BYTECODE_INVALIDATION` makes it invalidate the OPcache/APC copy of a compiled template when it is rewritten. The snippet is valid (imports are elided).",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Bundle/TwigBundle/Resources/config/twig.php#L47",
+        "label": "Twig\\Cache\\FilesystemCache import"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.opcache-invalidate.php",
+        "label": "opcache_invalidate"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:d03a2d9e2f75ebc87403ecee9c27a87405b75100": {
+    "content_hash": "b1102c1df71c443fc173448d801e39c8e0adf1192f05e4ae441fb0602c910d7b",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`peek()` and `peekAll()` return messages without removing them from the bag.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Session/Flash/FlashBag.php#L52-L55",
+        "label": "FlashBag::peek"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:d421fecb1d21f5f837b404c3c564040e3f9c9dfa": {
+    "content_hash": "9bf480b1f5ccd8027ee96de72259c74674ade545f35c080c63bbd4b65569aeb7",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "VarDumperTestTrait provides `assertDumpEquals()` and `assertDumpMatchesFormat()`; the other two names do not exist.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/VarDumper/Test/VarDumperTestTrait.php#L50-L55",
+        "label": "VarDumperTestTrait"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/var_dumper.html",
+        "label": "VarDumper component"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:d4fb0776de1cdcb058e503925e1ec4e4f340ede0": {
+    "content_hash": "4708d67e7dba86761a7966853c77e0dc930f37f5fe434d37eb8c4a70901a6847",
+    "trust": 98,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The interface declares only `getFunctions()`, returning ExpressionFunction instances.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/ExpressionLanguage/ExpressionFunctionProviderInterface.php#L17-L22",
+        "label": "ExpressionFunctionProviderInterface"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:d59c6d8e8d72d20d03611e4efee8ece198d17ed1": {
+    "content_hash": "06ecddfc42bec73db3ace7f4060df4cbfd830bf09c4112427fab63b9627eca77",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The Runtime `error_handler` option sets the error handler class, or disables it with false.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/runtime.html#using-options",
+        "label": "Runtime options"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Runtime/GenericRuntime.php#L78-L80",
+        "label": "GenericRuntime error_handler"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:d6364825443ddede18f3441f578cb0700abf0867": {
+    "content_hash": "66eb7e2df7eb7c099525b66546500c82328aec103c1422b5ad71c5a418bc3dae",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Request exposes cookies through the public `cookies` property (an InputBag).",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/http_foundation.html#accessing-request-data",
+        "label": "Accessing request data"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Request.php#L190",
+        "label": "Request::$cookies"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:d668d7fdb8938d4e8e43f9478c498cac9179544e": {
+    "content_hash": "b0d333151df77b785b56646fe6dc6a4d003f142d641c0dc66c6a123a3b3fb61d",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "You can write your own extractors by implementing the PropertyInfo extractor interfaces.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/property_info.html#creating-your-own-extractors",
+        "label": "Creating Your Own Extractors"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:d6fd60037fac2ff3986421e970803b5c588d85da": {
+    "content_hash": "8bceaf7d7fc433268634da6904a0cd54236587a45ba3350221855698f7ffa10f",
+    "trust": 10,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "cffa50a32cb1"
+    ],
+    "explanation": "Only one operator can have the lowest precedence, yet all four answers are marked. In Twig, `and` (precedence 15) binds more loosely than the comparison operators `==`, `!=` and `>=` (precedence 20), so only `and` is right.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html#twig-language",
+        "label": "Twig Templating Language"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:dbab0ea4658eba27eafdf68231d9dbccc9384b8d": {
+    "content_hash": "a5fd780cb348cdd89f2bc53efca5261b1d45710f8c413aa152ecb5aaa08b13bd",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "PSR-3 is the common logger interface; Symfony's loggers implement it.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/logging.html",
+        "label": "Logging (PSR-3)"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:dd519105a4121a4ab87129674a4c6ce7396225d9": {
+    "content_hash": "9ccf267d9e4a97bec1b79f540fcf62da22eadc737384151f25780ac2187480bb",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A lock with a TTL can be extended with `refresh()`, optionally with a new TTL.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/lock.html#expiring-locks",
+        "label": "Expiring Locks"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Lock/LockInterface.php#L42",
+        "label": "LockInterface::refresh()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:df9dbedbfba0834f277a2a7beba33576619f468a": {
+    "content_hash": "7b5da9c4bc075b9549c1e78a7d78c3db32fd3204f73c7bd563712cd36815503c",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A child template that uses `extends` may not have content outside blocks; the stray text makes Twig throw a syntax error (`Twig_Error_Syntax`, now `Twig\\Error\\SyntaxError`) at compile time, so nothing renders.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html#template-inheritance-and-layouts",
+        "label": "Template Inheritance and Layouts"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:e17f8d6a91a34cc1c5de34f8c670fa0c28080939": {
+    "content_hash": "67a2a9440d3b8bd4f51efd48643b5b4e9e2b7c1def8145d3f5cfecc3eccde9d2",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `#[Context]` attribute sets serialization context on a property or class.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/serializer.html#serializer-context",
+        "label": "Serializer context"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Serializer/Attribute/Context.php#L22",
+        "label": "Context attribute"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:e2a8d723dd73bf79c9d28ada8dea34780d76be65": {
+    "content_hash": "1f3174f63e7281153246ec3d6d0ec3df8d3e8a29777e116ea6640aefdcb57ad5",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Request::create()` takes the URI first and the method second, defaulting to GET, so both marked calls build a GET request to /hello-world.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Request.php#L395",
+        "label": "Request::create()"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/http_foundation.html#identifying-a-request",
+        "label": "HttpFoundation"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:e332d6e5c6d1280e6d98319cc7f95157778ec249": {
+    "content_hash": "2f5e72217bacb0d5fc74d44778e0d159d9cb9ec262dc212003b067ad2f6ed4e1",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The Clock component main interface is `ClockInterface`, which extends the PSR-20 clock interface.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Clock/ClockInterface.php#L21",
+        "label": "ClockInterface"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:e5a4ea72fbcf244c80dd153bb42d9556600ed6a8": {
+    "content_hash": "f2f146cb8599839b0f982d47c487b9fa2cf8936271166be85e7c72ce81db5dc4",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `!` before a parameter name forces the default value to be included in generated URLs, so `path('list')` gives `/blog/1`. The annotation syntax is outdated but the routing behaviour is unchanged.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/routing.html#optional-parameters",
+        "label": "Optional parameters"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:e951a80ad3b0e57757fc45648c37acaa5232549d": {
+    "content_hash": "b58c1c603318e349c52950a9d5b4d53681bd4a86e18c5add4440bfa52fa299c8",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Handlers are registered and configured with the `#[AsMessageHandler]` attribute (bus, fromTransport, handles, method, priority).",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Messenger/Attribute/AsMessageHandler.php#L20",
+        "label": "AsMessageHandler"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/messenger.html#messenger-handler",
+        "label": "Messenger handlers"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:ea833d699d782168e455f80a785d9a7915b31c74": {
+    "content_hash": "c400e390e365b477ddbe8569b9b737373ddadcd52e5a606d327767033b963033",
+    "trust": 70,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "With `strict_variables` off, an undefined variable evaluates to null and prints as an empty string, so the output is the sentence without the color. The marked answer's wording 'partially evaluated' is odd, but it is the only option with the right output; the others claim an exception, a truncated string or a literal 'empty'.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/configuration/twig.html#config-twig-strict-variables",
+        "label": "twig strict_variables"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:ee1ffe40b868cf4f894c950422eccf058199692d": {
+    "content_hash": "2a3b33807213753d0cf21a67a4e3062623b51285b376c732ca3aacc70fe30e1b",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Twig has `for`, `include`, `do` and `embed` tags but no `while` tag; loops are done only with `for`.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/templates.html#twig-language",
+        "label": "Twig Templating Language"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:f062fad9467b23b7bef626b9ef9cc46c9fe2dbd7": {
+    "content_hash": "41cbbbad9090c2b8910ef885bf41e67536a14ce2ff4595bfb4ffb45420a6abd6",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`mirror()` copies all contents of a source directory into a target directory; `copy()` handles a single file.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/filesystem.html#mirror",
+        "label": "mirror"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Filesystem/Filesystem.php#L550",
+        "label": "Filesystem::mirror()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:f18bf81ad5feb8d74cf462c88ac0ba1b08f12987": {
+    "content_hash": "c48ff472e40a45701d01adc85af2179432a6ffca76e417b482fb83a2fc6add31",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Synthetic services are set at runtime but can still be referenced and injected into other services like any other service.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/service_container/advanced_definitions.html#services-synthetic",
+        "label": "Synthetic services"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:f1c4db4c98e17672ea01a925fce42df206e92013": {
+    "content_hash": "47ab62f4062ed3891675efd07ed6f4674f4e9de44b474d5fa9f89a648e778470",
+    "trust": 82,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Query string values are not mapped to controller arguments by default (that needs `#[MapQueryParameter]`), so the required `int $page` cannot be resolved and an error is thrown. The annotation in the snippet is outdated syntax.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/controller.html",
+        "label": "Controller: MapQueryParameter"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:f2eba31e3c8368bfa540cdfcba5a876e2a6102de": {
+    "content_hash": "a9e6f0b01718925ea4b7a036869c52d1c4655ba3ba5f3c24d25240297b810d4e",
+    "trust": 98,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`isXmlHttpRequest()` only checks that the `X-Requested-With` header equals `XMLHttpRequest`.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/HttpFoundation/Request.php#L1923-L1926",
+        "label": "Request::isXmlHttpRequest()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:f2f4a6e310b5c98b7b583b1c0f3984494ccee1c3": {
+    "content_hash": "72231fbf014eafb6ecab8a0dac8146267d91a21303c3b125d29105276313ecf1",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`#[AsDecorator(decorates: Mailer::class)]` is the documented attribute to decorate a service.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/service_container/decoration.html",
+        "label": "Decorating services"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/DependencyInjection/Attribute/AsDecorator.php#L20-L30",
+        "label": "AsDecorator"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:f3f959b05243ca2a47434471b1cb29dbb0f4df87": {
+    "content_hash": "a84bf68b4019ba44a1cb202f3fe41a1a8dddeeb32df23ab4535be47317fea08f",
+    "trust": 78,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Normalizers declare in `getSupportedTypes()` whether their supports decision is cacheable per type, so the Serializer caches it; the old CacheableSupportsMethodInterface is gone but the feature remains.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/serializer/custom_normalizer.html",
+        "label": "Custom normalizer"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Serializer/Normalizer/NormalizerInterface.php#L67",
+        "label": "getSupportedTypes()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:f738c21af680364766a685671508c0e5d71d307f": {
+    "content_hash": "a15e193bbcb6f98456f4c366bd83fa2a992c96ef016a3642150a5bec4bb057e1",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`LocaleSwitcher::runWithLocale()` takes a locale string and a callable, runs the callable with that locale and restores the original one; the docs show exactly this constructor-injected usage.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Translation/LocaleSwitcher.php#L76-L79",
+        "label": "LocaleSwitcher::runWithLocale"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/translation.html#locale-switcher",
+        "label": "Switch Locale Programmatically"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:f92bd11d5c15db76f2ced042b250e88c7a6cb101": {
+    "content_hash": "d2498ebe60e6b953539f9311df9d2dbe85c83393f326b7f0b4dce173e49ee453",
+    "trust": 94,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Listeners with the same priority run in the order they were registered; the dispatcher appends them per priority bucket.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/event_dispatcher.html",
+        "label": "Event dispatcher priorities"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/EventDispatcher/EventDispatcher.php#L141-L143",
+        "label": "EventDispatcher::addListener"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:fb912acafe53d8d179c085f9092f2ae076c28e81": {
+    "content_hash": "8b8a5c4b2b684d82be43880ec014371b2190f4d489674661610d5fcb66934dca",
+    "trust": 72,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The question targets the removed `LazyGhostTrait`, but Symfony 8 uses PHP 8.4 native lazy objects instead, and those still let you skip properties with `ReflectionProperty::skipLazyInitialization()`. So Yes stays right, although the premise is outdated.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/reflectionproperty.skiplazyinitialization.php",
+        "label": "ReflectionProperty::skipLazyInitialization"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/VarExporter/CHANGELOG.md#L10-L15",
+        "label": "VarExporter 8.0 changelog"
+      },
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/var_exporter.html#creating-lazy-objects",
+        "label": "Creating Lazy Objects"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:fbdc64d0d067776faba52f6f90e4cf4d756cd169": {
+    "content_hash": "343a4371d78aa8ada71e2ccff537846e42b27dfc0383395c256cb2956731f02d",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The Runtime component documents how to create your own runtime by implementing `RuntimeInterface`.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/components/runtime.html#create-your-own-runtime",
+        "label": "Create your own runtime"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:fd362edf485c66de063b8cd8693e5940b95dded5": {
+    "content_hash": "34f9cd607de47fe2ae73a0f84174e657dbdbafb500a6b06457a186f928368430",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Form::isValid()` only counts the errors already attached to the form; the validation itself runs in a listener on submit.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Form/Form.php#L674-L686",
+        "label": "Form::isValid"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:fdc59eef26040b78a9d1bfd9bda2db681235b7bd": {
+    "content_hash": "6459368e3c2bcca50173e8a3b4bf3d6dec7d27ce6f026904f306e205436d890a",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The Ip constraint validates IPv4 by default, so an IPv6 address produces a violation and the code throws.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/reference/constraints/Ip.html#version",
+        "label": "Ip version option"
+      },
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Validator/Constraints/Ip.php#L104",
+        "label": "Ip::$version default V4"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "t-merlin:symfony:fea4b3dd9d58a806579fdd6baf7a9832c47c46af": {
+    "content_hash": "46fba5a3a4324a21d7f33e4767f033aa9e1f47518d57fe363c4b4819fefde745",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`Command::execute()` is declared with the return type `int`.",
+    "evidence": [
+      {
+        "kind": "symfony-source",
+        "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Console/Command/Command.php#L199",
+        "label": "Command::execute()"
+      }
+    ],
+    "checked": "2026-12-08"
+  }
+}

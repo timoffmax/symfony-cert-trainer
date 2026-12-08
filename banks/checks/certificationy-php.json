@@ -1,0 +1,1509 @@
+{
+  "certificationy:php:06e121703022b756a7dba13d2048a10e4040a165": {
+    "content_hash": "1b4f4eeff27b674c08b52ac67482e31c70c8559ab073bb0d78beda4c6daba3ab",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`$array[FOO]` is `$array[10]`, which is 10, so `$array[10]` is again 10; `$array[\"FOO\"]` is 20, and 10 * 20 = 200.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.define.php",
+        "label": "define"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.array.php",
+        "label": "Arrays"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:070115ec5f19ecc52591227116c8471ae8a93391": {
+    "content_hash": "3c8fe7026188502c29ab2b469bab1b9db0fb2e9b0a8ed0f5d3cde19a832027bb",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The pattern needs five lowercase letters, then digits 1-5, then letters; `frank12345abc` and `hello34212343goodbye` fit, while the capital H and the nine-letter prefix fail without the `i` modifier.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/reference.pcre.pattern.syntax.php",
+        "label": "PCRE pattern syntax"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.preg-match.php",
+        "label": "preg_match"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:0a8cc45be1386ee8229f8c216b24a535063f5a86": {
+    "content_hash": "0c66d685ce635b7b0eda850260bde455452253398fb076e6df6e933ef235c645",
+    "trust": 25,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "94b272474d5e",
+      "3aa0ca021aa7"
+    ],
+    "explanation": "An XML declaration must contain the version attribute, so a declaration with only `standalone=\"no\"` is invalid too; `standalone` also accepts only yes or no.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/book.xml.php",
+        "label": "XML Parser"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:0bfafee37f5187a096a7de12e7ae51428bda9a8d": {
+    "content_hash": "e0a80b7c95eb218e7b09864a26da309ea241a795b2ca1040578d9737b6f440f8",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`simplexml_load_file()` parses an XML file into a SimpleXMLElement; `simplexml_load_string()` parses a string.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.simplexml-load-file.php",
+        "label": "simplexml_load_file"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:0eb6bfb09cde0a0bffb4ebb4a6c40f9abc05b005": {
+    "content_hash": "13a306f1b7bb0a2edd4df9e6f705dd1c5ff2f20442973e02cafce46d4751b82f",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Both `implode('', ...)` and the `.` operator join the strings; `+` converts the leading numbers and gives 30 with warnings.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.implode.php",
+        "label": "implode"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.operators.string.php",
+        "label": "String operators"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:0eef788f3c2b7ed17ddceaa8fc1bdf9c9141a9b1": {
+    "content_hash": "48c9935d641b6c5d16d3d43f6f20fbe6fc283eaf391be05afd9846666a3f4991",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`array_intersect()` compares values, not keys; the values 0, 2, 6 and 1, 3, 4 have nothing in common, so the result is an empty array.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-intersect.php",
+        "label": "array_intersect"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:1a4132203acd930008cb05967bb2862b9c6273da": {
+    "content_hash": "9b6531ac0f5f0f339d6f4a5542c329d9c7c012999269883c77948f464f156557",
+    "trust": 25,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "8cff227af06c",
+      "8499f1fc61d3"
+    ],
+    "explanation": "`split()` was removed in PHP 7.0 and does not exist in PHP 8.4; `explode()` and `preg_match_all()` (its matches array) still produce an array from a string.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/migration70.removed-exts-sapis.php",
+        "label": "Removed extensions in PHP 7.0"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.explode.php",
+        "label": "explode"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:1b796edf35549301693f706c6b67223ec621764b": {
+    "content_hash": "835b4815ffe9f688c5b2b8249466f616752572cfd8bfc434820aa3cf75412b67",
+    "trust": 75,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Remote include needs `allow_url_include`, which itself requires `allow_url_fopen`; of the listed options, disabling `allow_url_fopen` blocks a remote include.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/filesystem.configuration.php",
+        "label": "Filesystem runtime configuration"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:1dc9249a0261b6c3784d2ce97acbfefabbaaa229": {
+    "content_hash": "db6171cac6409d5994da7650a437c060e4017dc37b7dfe5feec277e354755e9b",
+    "trust": 80,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "With output buffering on, output is held back, so headers can still be sent after content was echoed.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.ob-start.php",
+        "label": "ob_start"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.header.php",
+        "label": "header"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:1e0971950d8f6dbfca56e105bc898d8d4864f936": {
+    "content_hash": "f955a6207d77505cf3b1d1b06ebc8165fd4231b858a5165cd0a00d6a8ba528ee",
+    "trust": 80,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`headers_list()` returns the prepared headers as strings like `Location: ...`, so `in_array()` detects an earlier call; the other functions do not exist.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.headers-list.php",
+        "label": "headers_list"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:1ef0e329a6e4bd177e550789de73064b423b8dd2": {
+    "content_hash": "655e7e210e12ef70a449966929f32966c1ae2fa6ec0af85c0936239f855ca77c",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The session_destroy page says that to kill a session completely the session cookie must also be deleted, together with `session_destroy()`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.session-destroy.php",
+        "label": "session_destroy"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:232886c4c4037eed1af563072c1942c6a39de7f9": {
+    "content_hash": "769b5ed7a38d87672fcf226894ae02a0ef76c8c7e6fe771ab80c0be2e6112433",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A string allows offset access like `$str[0]`, and `range('A', 'Z')` returns an array of letters; `explode()` with an empty separator throws a ValueError and no ALPHA_ARRAY constant exists.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.string.php",
+        "label": "Strings"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.range.php",
+        "label": "range"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:27a9a1bf92dde938e2d7e74bfad6276b6ad73d09": {
+    "content_hash": "9d1c8981ed13a7a61f2be6ca5c019b014cb7aeda16f793863c0d6268e209048a",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`require` is like `include` but a failure produces a fatal E_COMPILE_ERROR, while `include` only emits a warning.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.require.php",
+        "label": "require"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.include.php",
+        "label": "include"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:29c8566cb38b30b41a314c36275d6ae077808d61": {
+    "content_hash": "8291d4da3b40266a2d250488e436b5241467563ae2975cfb6f3b98140ea1baf2",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Only `/^[hp1-5]*\\-.*/i` matches the whole string: the `i` modifier lets `PhP5` match, then the hyphen and the rest; the other patterns fail or match only a part.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/reference.pcre.pattern.modifiers.php",
+        "label": "Pattern modifiers"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:2f667f4a3581b6b204cdef766a4497601fe69923": {
+    "content_hash": "f7b4e01242565225f252c94fb7270c1427a4d15218dae0980dfce5a41c057dbe",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`$_FILES['field']['tmp_name']` holds the temporary file name of the uploaded file on the server.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/features.file-upload.post-method.php",
+        "label": "POST method uploads"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:2f91282a12771e29da59089179cc55d25d1733ea": {
+    "content_hash": "78e40019a05c8f2a6819a9cc4879db95cb8933a46d779ca4249e606f5aeebcab",
+    "trust": 20,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "29fefbdaa465"
+    ],
+    "explanation": "The `session.hash_function` directive was removed in PHP 7.1; in PHP 8.4 a custom session handler that implements `SessionIdInterface::create_sid()` changes the ID generation.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/class.sessionidinterface.php",
+        "label": "SessionIdInterface"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/session.configuration.php",
+        "label": "Session runtime configuration"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:3c410b7beab21e024651244c0614095f815ad905": {
+    "content_hash": "58acb1dfaab8e89ec14d6bd9d200ec1715ec9d3eada120ab254865fe0828850f",
+    "trust": 30,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "f8769a530f85",
+      "7f9b91084a52"
+    ],
+    "explanation": "`md5()` returns a fingerprint of a string, and `hash()` does the same with a chosen algorithm such as md5 or sha256, so both answers are right and marking only `md5()` misses `hash()`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.md5.php",
+        "label": "md5"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.hash.php",
+        "label": "hash"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:3fdc319183239c64e44e039746067b6cf6031286": {
+    "content_hash": "b4f3ff3f9b2e9f708b7cabf09001d7a8a34fefd59bdba8cdd925d96cb6e32aa4",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A cookie with expires 0 (no expiration time) is a session cookie that ends when the browser closes.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.setcookie.php",
+        "label": "setcookie"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:3fe26dd813a25af5db40788506c61e1521c0dbd6": {
+    "content_hash": "340e223697876ecf316f2acce5681774c6ffc719b1f098918e08a8821302728e",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`global $a, $c` binds the globals, so the function returns 40 + 20 = 60 and sets global `$c` to 60; the echo prints 60 + 60 = 120.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.variables.scope.php",
+        "label": "Variable scope"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:4164599e3ffdbb5c3a42b9b268fc603e6168b2fa": {
+    "content_hash": "5c114e6fb88fa4ae363b4681b2c03e667b1563127f6c0cc7b252686da5bbdf6b",
+    "trust": 15,
+    "verdict": "wrong",
+    "suggested_keys": [],
+    "explanation": "Curly brace string offset access like `$msg{$i}` was removed in PHP 8.0 and is a fatal error in PHP 8.4; the right form `$msg[$i]` is not among the answers.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/migration80.incompatible.php",
+        "label": "PHP 8.0 backward incompatible changes"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.string.php",
+        "label": "Strings"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:43d8b475745a29a8505e45c53b39c5488c6e269a": {
+    "content_hash": "42ca747b6b6788d711ee5615d4046afe94060ef6e1873059e024899ab7c0e2e6",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`die()` and `exit()` end the script before the division, and `__halt_compiler()` stops compilation so the line is never run; quit() and stop() do not exist.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.halt-compiler.php",
+        "label": "__halt_compiler"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.exit.php",
+        "label": "exit"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/class.divisionbyzeroerror.php",
+        "label": "DivisionByZeroError"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:46cee23d66f7d36404fc5d27a06226cd7c9ad592": {
+    "content_hash": "9190133addd589c3071f3bbabb371d634e0d1003431ea3cf49d1d32a69256d0e",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`asort()` sorts by value in ascending order and keeps the key associations.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.asort.php",
+        "label": "asort"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:4a718e535adda278ab152a2cdb446beae081c05c": {
+    "content_hash": "325988ef96e91fa94fe3ace72069b9bfe64b52187b4839ac0fda118250683a26",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The PCRE `preg_*` functions are the regex API of PHP; the POSIX `ereg*` functions were slower and were removed in PHP 7.0.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/book.pcre.php",
+        "label": "PCRE"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/migration70.removed-exts-sapis.php",
+        "label": "Removed extensions in PHP 7.0"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:5103318eb23f290aa8698c4d6d41db1cac41652c": {
+    "content_hash": "299f9ec2ba61b31ae6c95c248c63bdeb092086306785a2cb57f810df8cf39e23",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`array_combine()` uses the reversed numbers 5..1 as keys and the letters as values, which gives the output shown.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-combine.php",
+        "label": "array_combine"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-reverse.php",
+        "label": "array_reverse"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:57143255a047cf749b2918198dcadd1509ca5906": {
+    "content_hash": "98038556f3afbaba3885362f352c26d97ff660568a9622b04086d84dc34eff42",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "An interface lists the required methods and a class adopts it with `implements`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.interfaces.php",
+        "label": "Object interfaces"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:606b81006c25907b5ff02bec06a39d1a071f57ec": {
+    "content_hash": "67e847ee47209a77b52fc8bc870c9202d8310a26931e8a0aaaabee17689825c6",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A secret per-session token in each form, checked on submission, is the standard defence against CSRF.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/security/csrf.html",
+        "label": "How to implement CSRF protection"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:61963e497fa7b3bc915488b8bc8b44ff18aa6de8": {
+    "content_hash": "31bb790016b4f52d42a90784744fb60006f23965fb1c2577c59432ab5f094896",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`array_walk_recursive()` descends into arrays and calls the callback only for leaf values, so the key `c` that holds an array is never passed.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-walk-recursive.php",
+        "label": "array_walk_recursive"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:632a2b4f898df3b8238be87a331023762c6b42a0": {
+    "content_hash": "4005aaaf0b300fd5be0dd0914bc2f774a3fd0013710a12c9065dc66e81f6ccad",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Float keys are truncated to integers, so both keys become 0 and the later value `c` wins; PHP 8.1+ also emits a deprecation for the lost fraction.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.array.php",
+        "label": "Arrays"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/migration81.deprecated.php",
+        "label": "PHP 8.1 deprecations"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:6818af40499fbcab1e8af4fcce58ec1d71110a6f": {
+    "content_hash": "6168a0dd8084a52d472561fc20879f028eb791f10474cc6a4eb2720131f68800",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The CLI defines the `STDIN`, `STDOUT` and `STDERR` constants as ready-opened streams.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/features.commandline.io-streams.php",
+        "label": "CLI input/output streams"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:699bc9987e2c1bc0a2140a7c427c78a8a8ce19ec": {
+    "content_hash": "4c27f58f56aa81d140a661f979fb87f3a0baddb3a741ceae7bd0c54af67a4598",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`extract()` creates `$c` from key `c` inside the function, so `$c['e']` is Smith.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.extract.php",
+        "label": "extract"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:6cc7788a0f8e7da12d1ac208d5a76cdced186fde": {
+    "content_hash": "6b60f7c511ed8c5fec36eef022ea24eb79d39d38031a7b96c3ff1419a0720b51",
+    "trust": 25,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "425faed50a30"
+    ],
+    "explanation": "The code changes session state from any request (`$_REQUEST`, also GET) with no token, so a foreign site can make a logged-in user add items: a cross-site request forgery.",
+    "evidence": [
+      {
+        "kind": "symfony-docs",
+        "url": "https://symfony.com/doc/8.2/security/csrf.html",
+        "label": "How to implement CSRF protection"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/reserved.variables.request.php",
+        "label": "$_REQUEST"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:6ebe63b6a109de4fbe570bb335287c06568a01ea": {
+    "content_hash": "62086c865e902fe0790330c5912aebf9b922a76b803b6e90da2180a7cd93c788",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "In the CLI the `STDERR` constant is an open stream, and `fopen('php://stderr', 'w')` opens one in any SAPI.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/wrappers.php.php",
+        "label": "php:// wrappers"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/features.commandline.io-streams.php",
+        "label": "CLI input/output streams"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:701105dd33a58b5b7b58e3a9205ce540871f70c9": {
+    "content_hash": "bc8de59ce18dde1b877ff6588fb155ea93bff9306c0c125ec13165a8ada16fa6",
+    "trust": 20,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "6eee13745ec0"
+    ],
+    "explanation": "A `stdClass` type accepts only stdClass instances; since PHP 7.2 the `object` type (type names are case-insensitive, so `Object` works) accepts any object.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.declarations.php",
+        "label": "Type declarations"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:706633ede7628834dcf775210c9535db09f2272f": {
+    "content_hash": "401eb1abdf2df1eb6922985cada618a91fbad698c34c313903c354a5095907e3",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Objects are passed and assigned as handles, so `$a_copy` is the same object; `clone` is needed for a real copy.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.cloning.php",
+        "label": "Object cloning"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.references.php",
+        "label": "Objects and references"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:719f93d959be9058f530670531298482bfa02a3c": {
+    "content_hash": "f9527a2406f2e0ed9435f5d8d0e9fbdecba9b77afa7d4b84561e9452b21d1331",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`===` on objects is true only when both variables refer to the same instance.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.object-comparison.php",
+        "label": "Comparing objects"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:725dd122e5b1f99e57d4981f84e3cedc81edb8c2": {
+    "content_hash": "2569a773a1b66f7b3a8b2ee6828d3310014cf713c2899f42420d7c08ec6999aa",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`010` is octal 8 and `0xA` is 10, so 8 + 10 + 2 = 20.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.integer.php",
+        "label": "Integers"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:743687d7220fa2dbc013167201c9af1ed63c91ba": {
+    "content_hash": "2afa3d5b2f8a0b0b4b52de81ebd2f4fbf74465107f5e857fd346318f6baf529e",
+    "trust": 30,
+    "verdict": "unsure",
+    "suggested_keys": [],
+    "explanation": "`magic_quotes_gpc` and `register_globals` (and `safe_mode`) were removed in PHP 5.4 and do not exist in PHP 8.4, so the premise is outdated; only `display_errors` and `allow_url_fopen` still apply.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/migration54.incompatible.php",
+        "label": "PHP 5.4 backward incompatible changes"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/errorfunc.configuration.php",
+        "label": "Error handling configuration"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:767062b71b9168053e5103f5dd5ba6256f20098d": {
+    "content_hash": "b3fb8b58900be2ad3167c26ecf42eb2038b6a46b571047a9bf4a0a2c01ead4b2",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "After a clone, PHP calls the new object's `__clone()` method, where its properties can be changed.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.cloning.php",
+        "label": "Object cloning"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:76ecaa40e2898bdc7cd0929bcaec1eb7f152537e": {
+    "content_hash": "5c68a107af314ff938e3711b107f351e3fe8059c01d63b45e3c479c9ffd8337c",
+    "trust": 75,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`===`, `==`, `strcmp()` and `strcasecmp()` all compare strings (with different strictness); `str_compare()` does not exist.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.strcmp.php",
+        "label": "strcmp"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.operators.comparison.php",
+        "label": "Comparison operators"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:7706ba4b14bb619737c502163c46e6eaee556f14": {
+    "content_hash": "45bc6df0b29d020e8e34013882f52a3c40a224e41bacc7029bc7a0a9386dced2",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`$d` is 257.5 and `$e` is 643.75; the modulo converts 901.25 to int 901, and 901 % 1 is 0, so 643.75 is printed (PHP 8.1+ adds a deprecation for the lost fraction).",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.operators.arithmetic.php",
+        "label": "Arithmetic operators"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:788f114a07a90cbe115ffc909b56c36576634465": {
+    "content_hash": "092043dc3e3504b4b998747bb9393ce2fc8a03a3c21855953e6a5d47c61641a5",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Transactions group changes so that they all apply or none do, which keeps the data consistent.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/pdo.transactions.php",
+        "label": "PDO transactions"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:7a2127e751c8fcb91f2ea2ed9b7b03f37726d132": {
+    "content_hash": "f2cc024fbf082183436f090ab05034f683d1fe9d43d09c3ece9161f43f429ed4",
+    "trust": 10,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "cfe8ce10a03a",
+      "75585a1d18fc"
+    ],
+    "explanation": "PHP 8.0 removed curly-brace offset access, so `$a{0} = ...` is a parse error in PHP 8.4 just like `$a{} = ...`; both are invalid, while the three square-bracket forms are valid.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/migration80.incompatible.php",
+        "label": "PHP 8.0 backward incompatible changes"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.array.php",
+        "label": "Arrays"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:7ae90d5637b26f67df6439db24a7f1f659a8e807": {
+    "content_hash": "03dff6012cd78bcd8609d1e682bf5b4ec74b93d2f7f5e59b243176e464daec25",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "With HTTP authentication, PHP exposes the supplied credentials in `$_SERVER['PHP_AUTH_USER']` and `$_SERVER['PHP_AUTH_PW']`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/features.http-auth.php",
+        "label": "HTTP authentication with PHP"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:823d504a084a28da3108a0cf42b40b31de42643d": {
+    "content_hash": "4e85a48a9018a0d97b47da33b10aba7e71423aea534e7a15c0976fddb1348d32",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "PHP visibility modifiers are `public`, `protected` and `private`; `static` and `final` are not access modifiers.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.visibility.php",
+        "label": "Visibility"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:8376b4a05b336739baa95957403c0bfa15adfaea": {
+    "content_hash": "d2610ae045c25e50dfb0064c5e479d2e1a35d88cb33a15b59211fbe4dc18f871",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`strpos()` returns the offset (possibly 0) or `false`, so only a strict `!== false` comparison is reliable; `strloc` does not exist.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.strpos.php",
+        "label": "strpos"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:843b492878ba20442b79e29488866ad6f5be141f": {
+    "content_hash": "0ef14a778322fcd6a37540b5ec2e30ee8d992256625a895915083a3dc712da7e",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`list()` assigns array elements to named variables in one statement.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.list.php",
+        "label": "list"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:8b6dcae06354ca96ad29920aeb779f7e6e84710a": {
+    "content_hash": "9add9a805bbb24d6a2ab79b286a75ea5b582f21dba79cc4acaeea765147ec7a2",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The array is keys 1..4 with values 0,2,3,4; the splice replaces the tail from position 3 with `x` and 4 and renumbers the integer keys, giving 0,2,3,x,4 at keys 0..4 (verified on PHP 8.x).",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-splice.php",
+        "label": "array_splice"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-slice.php",
+        "label": "array_slice"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:8be7906dd2a30cbd52a54839244c902ed4562615": {
+    "content_hash": "c8ca3872577eb721531f50ac18b38aefab263b6471c26494c1077d4614c21364",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The constructor takes a date/time string; an integer timestamp such as `time()` is not a valid format and throws, while `'@' . time()`, `'now'` and no argument all give the current time.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/datetime.construct.php",
+        "label": "DateTime::__construct"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/datetime.formats.php",
+        "label": "Supported date and time formats"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:8cabd474a4b97971b3c4d5c569c4ee3e58150544": {
+    "content_hash": "4b0dd63b3f597abff6e7c35a8b8688248a0554adf640a91a7b24c68c2c87e8f6",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`array_count_values()` counts every value in one native call; `array_total_values` does not exist.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-count-values.php",
+        "label": "array_count_values"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:90764b1716726d30036163a0a4c21411f1878dc1": {
+    "content_hash": "31290f41e59c35b07b2ab3644431305aa685e19ad1f775d4fc59ee4631b5d546",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`printf()` outputs the format string with the arguments in order, so apples (5) then oranges (10) fill the two `%d` placeholders.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.printf.php",
+        "label": "printf"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:96854bcba5d57bfa12cca8bf98d2f6a496323b4d": {
+    "content_hash": "e0222b2df1abfc7d1a45423b49b68106e819bf8e9c750bdc1264c47102439494",
+    "trust": 75,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "ASP-style tags and the script-language tag were removed in PHP 7.0; the short `<?` tag still works when `short_open_tag` is enabled, so it is the only acceptable option listed.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.basic-syntax.phptags.php",
+        "label": "PHP tags"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:979c98ede09e500311d340569d234884cc83ff19": {
+    "content_hash": "646ac15165ed3cc92252ac64a10c14f5af2ef3af0090cdd5bbff79149dd3a914",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "All of these superglobals can carry external or environment-controlled input, so none should be trusted without validation.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.variables.superglobals.php",
+        "label": "Superglobals"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:9f964ce7de247276d9b298f72ab671a67e0dbd72": {
+    "content_hash": "0d17d0e929080de684a3b584935bd81aa042a4f555bf0b00574a8e9b65db5cea",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`func_get_args()` returns the passed arguments even when the function declares no parameters, so `list($string) = func_get_args()` picks up the string.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.func-get-args.php",
+        "label": "func_get_args"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:9fdc8d6e27a115132f91e06788b17adc21d5f8fc": {
+    "content_hash": "e060d7ad0d59421198a1d4db1153888320deae8012f76f9b84c413bdd91cc612",
+    "trust": 55,
+    "verdict": "unsure",
+    "suggested_keys": [],
+    "explanation": "The manual describes `__sleep()` as the hook for cleanup before serialization, which matches the wording, but `__serialize()` is also called automatically by `serialize()` and takes precedence when defined, so excluding it is debatable.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.magic.php",
+        "label": "Magic methods"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:a25a0708b7468fb5331452d6c8958bfbd8c8f534": {
+    "content_hash": "ae1b2fe9e19e3173f26041be5c0b72bcc244b70dc76e8b0d396538973f0af177",
+    "trust": 78,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`strcmp()` is binary safe and `===` compares strings byte by byte without type juggling, so both are suitable; `==` can juggle numeric strings.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.strcmp.php",
+        "label": "strcmp"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.operators.comparison.php",
+        "label": "Comparison operators"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:a5c739ac79e55827aa520e541456d8c9b9e8f564": {
+    "content_hash": "888433f9f05ef048093b860d91dc8fc1acca355cd9d294ed85f39ea73df31548",
+    "trust": 85,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "PHP arrays are ordered maps that serve as lists, lookup/hash tables and stacks (`array_push`/`array_pop`), so all listed uses are valid.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.array.php",
+        "label": "Arrays"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:a81138e79efb7fc065e7f91e40737fe7eea61cc1": {
+    "content_hash": "3052c6dc2b3c19cbd6537ba5471b197e92ae6acca2db0f46ed64909364440df8",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Iterating with `foreach` by reference (`&$val`) lets each element be modified in place; `each()` was removed in PHP 8.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/control-structures.foreach.php",
+        "label": "foreach"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:ab0a996de322554e242e48a346be1066b3828495": {
+    "content_hash": "f430ec1478fb4faebfdfc64e77d403298863f4e7c15334cf5512b252eca893f3",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "To remove a single session variable, unset its key in `$_SESSION`; `session_destroy()` and `session_unset()` affect all session data and `$HTTP_SESSION_VARS` no longer exists.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.session-unset.php",
+        "label": "session_unset"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.session-destroy.php",
+        "label": "session_destroy"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:aeebf3a690e9e3f41548350542572ecdc3574b27": {
+    "content_hash": "e09391c7e8d23a4e488d97f29a04d3b4900e18cdcd114668dcf022d30e3d0a1f",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`json_encode()` returns the JSON representation of a value; the other APIs do not exist in core PHP.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.json-encode.php",
+        "label": "json_encode"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:b8e8ad75b1640fbea5b2b44e2b2c87e3d4811980": {
+    "content_hash": "38fa9d5e2afc56573cf83718ca1d104f3baf59e0ffa3f64a4a429038dfb4fa00",
+    "trust": 80,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "An index on the join columns speeds up the lookup without changing the result set, while WHERE, LIMIT or a different join type change which rows come back.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/book.pdo.php",
+        "label": "PDO"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:b9839ac7e6bb91b278c832fd18980ede3de02be1": {
+    "content_hash": "348b071dabcb50218813b1fee1da384996ac1a06981b378a822abd449edf2e68",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`instanceof` checks an object's type at runtime and parameter type declarations (type hints) enforce it in the function signature.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.operators.type.php",
+        "label": "Type operators"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.declarations.php",
+        "label": "Type declarations"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:baa6c418f8f77e717a22980aba0409e21e0ae45d": {
+    "content_hash": "de2020eee6d2aa0d38f10560d7623b75d967b6aad5f951413c1b9b2c0fb61e95",
+    "trust": 80,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Simple interpolation does not call methods, so `$value->getValue()` reads a property followed by literal parentheses, and single quotes do no interpolation; the other three forms embed the variable.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.string.php",
+        "label": "Strings - variable parsing"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:bab2fbc2bf0fe7a1376640b9e8728939edeaa439": {
+    "content_hash": "4e46b9cd42aff85ad626093e480af91b30541eedda786bd33e0b5e13677c1b8c",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`$string[2]` is \"3\", so offset 3 is overwritten with \"4\", giving 14342 (verified on PHP 8.x).",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.string.php",
+        "label": "Strings - string access by character"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:bb1971c08a1f77e7796d0bdf9f2516f906b2ded5": {
+    "content_hash": "0a262e21bff3c7552db1ffc22985a11d39bb60a21fb15ce9acad2eb2fd05d4cc",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`explode()` splits on a literal delimiter string; the `preg_split` call treats `-` as the regex delimiter and splits only on `=`, and `str_split` splits into fixed-size chunks.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.explode.php",
+        "label": "explode"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.preg-split.php",
+        "label": "preg_split"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:bd4fe59132e2f0d38c2ba84bdf7c33b80d075cbc": {
+    "content_hash": "7b4832d27e2e84e67b546766310e8183e3b15380109e53ecb5d061aee7703cc7",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`setrawcookie()` works like `setcookie()` but sends the value without URL-encoding it.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.setrawcookie.php",
+        "label": "setrawcookie"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:bf4a6d2cd8b89261d41a19e5f1317e0381cd0fc5": {
+    "content_hash": "c0effa2cb0472ca1ef3af47de1f90806ab8a2a16b9c8561a67a8e4eda28bd6ab",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`strrev()` reverses the string and `strtoupper()` upper-cases it; `mirror`, `toupper` and `str_reverse` are not PHP functions.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.strrev.php",
+        "label": "strrev"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.strtoupper.php",
+        "label": "strtoupper"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:c61a994b006a75128e50129b85c575558b800d80": {
+    "content_hash": "2bb4269be0487063766bd8c785223d0839d4e9102418e8458dff728f63d2d5c5",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A field name ending in `[]` makes PHP collect all selected options into an array.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/faq.html.php",
+        "label": "PHP and HTML FAQ"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:c8409ba2009fe16c1c6fcd7a3c0b2c0e0410a37c": {
+    "content_hash": "1da50d7b114a76dc237fe03fd74d04c54a26734fb8993ff22416d364a9bc3165",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`__toString()` is called when an object is used as a string.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.magic.php",
+        "label": "Magic methods"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:cb4871afd6d47146425ef98a166ac70563c63672": {
+    "content_hash": "b3d795f801a886ca5aae452314d181e4cfe4c6f76b457401463538644006813d",
+    "trust": 20,
+    "verdict": "wrong",
+    "suggested_keys": [
+      "50e0a236392b",
+      "4527904f9114",
+      "53be000f2d4e"
+    ],
+    "explanation": "`${0x0}` is a valid variable-variable expression that reads the variable named 0 and runs on PHP 8.4, so leaving it unmarked while marking the error-suppressed `@$foo` and the reference `&$variable` is inconsistent; only `$0x0` is a parse error.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.variables.variable.php",
+        "label": "Variable variables"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.variables.basics.php",
+        "label": "Variables basics"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:cd86fa7d79c5addc048616795e8395ab8c08d26d": {
+    "content_hash": "1dc8053de75057b8ca128785b7b65597d2458912c5f2b704793710fdea6f7640",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "This is Euclid's recursive algorithm: it recurses with `($q, $p % $q)` until `$q` is 0 and returns the greatest common divisor.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.operators.arithmetic.php",
+        "label": "Arithmetic operators"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:cde27163f377752d921898bc03d885a0572fad03": {
+    "content_hash": "22cb28a58ca96f78b835bae13e9b05419746e33077ff91dba7809d7be806c035",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "When privileges change, the session ID should be regenerated to prevent session fixation.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.session-regenerate-id.php",
+        "label": "session_regenerate_id"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/features.session.security.management.php",
+        "label": "Session management basics"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:d122c6b02516779811fb553ea36fa00706e1d369": {
+    "content_hash": "605fc88fe1c219277527130ce6d0b842c3d59a2a67b773c33d8e800956be7877",
+    "trust": 96,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "An `abstract` class cannot be instantiated and its abstract methods must be implemented by a child class.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.abstract.php",
+        "label": "Class abstraction"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:d2ef43538c2d85e6de92e75294d4c341543967d3": {
+    "content_hash": "68628b468877e92bc845035a614c3f08ca98c78ad04cba523732c2a92d27a32a",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Each word is upper-cased by `array_map('strtoupper', ...)` and echoed followed by a space, which prints the uppercase sentence.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-map.php",
+        "label": "array_map"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.strtoupper.php",
+        "label": "strtoupper"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:d55cc9c1d3c639f8c861cd54575d820921acafac": {
+    "content_hash": "ae23f7ef50c219c7d45a3852e440f8a9706f24af43c3c888c75d9fca08fec4c7",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`setcookie()` sends a Set-Cookie header; writing to `$_COOKIE` sends nothing to the client.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.setcookie.php",
+        "label": "setcookie"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:d5c1e762723f7a89921ce6b444a9993a38c57e0f": {
+    "content_hash": "c423f3090284b6953a4895b7ef21ddc7b02f1fbc50214a90e0b103fc8d61f009",
+    "trust": 93,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Only `$three` (15) is between 10 and 20, so the function returns a reference to it and `$var++` makes it 16 while the others stay unchanged.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.references.return.php",
+        "label": "Returning references"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:d8935aeb650e705aeed20afa5bc00e9c5e34a71e": {
+    "content_hash": "ed47ffcaf09e7200e6a60a9ddb2d1e079299743fb74b53b558352491d7b6db16",
+    "trust": 78,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`instanceof` and class/interface type declarations check whether a value is an instance of a class, one of its parent classes or an interface it implements; they cannot tell what extends from it.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.operators.type.php",
+        "label": "Type operators"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.types.declarations.php",
+        "label": "Type declarations"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:de39c0e5b8affedf6b4f9bd76ba5ceca61528d1c": {
+    "content_hash": "fa66de69e12a60d7c62f65b8f97500ec0e0558f5221cd27358ce58648fb483a3",
+    "trust": 80,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "PDO accepts a named parameter without the leading colon, so the row with id 3 is fetched; `bindColumn(3, ...)` with `FETCH_BOUND` puts the third column (email) into `$result` and `fetch()` returns true.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/pdostatement.bindcolumn.php",
+        "label": "PDOStatement::bindColumn"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/pdostatement.fetch.php",
+        "label": "PDOStatement::fetch"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:e21ecb1067d04fe5cb361fc3da10e2430fb596a5": {
+    "content_hash": "f46ff9b54e105d95e0436002aae8c2fc5decc2587747a694d189a6b38a6419f3",
+    "trust": 92,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`__get()` and `__set()` handle inaccessible properties and `__call($name, $arguments)` handles inaccessible methods; `__call` requires two parameters.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.overloading.php",
+        "label": "Overloading"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:eb4376ec13dd34330a44523bfde3c93019646ba6": {
+    "content_hash": "ae859c6663d5de65895911c00b33e9978e836a298092c03ab0032f91defbd52a",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "Static methods are called without an object, so `$this` is not available in them; they can still be called on an instance and can use `self`.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.static.php",
+        "label": "Static keyword"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:ee7be8ef559275d403159a5cf5f584aaac2c1759": {
+    "content_hash": "3800d87afe7c3ebd17e6a2da4dd56d045404c5a7585a69d4edcaddde044c2496",
+    "trust": 94,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The first call sets `a` to 10+10=20 and the second to 20+10=30, while `b` is always reset to 10.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/language.oop5.inheritance.php",
+        "label": "Object inheritance"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:f12e392665ad59eb614effa1a2c4cb43b440023b": {
+    "content_hash": "e306086109ecd1801c456aa0ddfa5bc4556c36e02607d9ead4c8c119aa1fffbd",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`strip_tags()` removes HTML and PHP tags from a string; `strip_markup` and `preg_strip` do not exist.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.strip-tags.php",
+        "label": "strip_tags"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:f635b6a5c61392e13994adf7d031181f4b8d3f68": {
+    "content_hash": "42a5b91361a1defcf84f9cc983f617b95ff9d65ebef7afd182a21b46089c7446",
+    "trust": 88,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`b` is only a flag that is appended to a mode such as `rb`; on its own it is not a mode. `x`, `a`, `w` and `r+` are all listed fopen modes.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.fopen.php",
+        "label": "fopen()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:f92eeaa122de4a83e91ed4e1fabeb9f1a1b34f50": {
+    "content_hash": "494ece0b333c7931dce0d872469498f3daad76df26088b2d02a22efabcac7732",
+    "trust": 75,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A database session store is done by providing the handler callbacks (or a `SessionHandlerInterface` object) to `session_set_save_handler()`; no extension or INI class setting is needed. Today the object form is preferred, but the marked answer still describes a valid approach.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.session-set-save-handler.php",
+        "label": "session_set_save_handler()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:fde8015f2836e8d91f43b450ba7dd5eda94aecbc": {
+    "content_hash": "6dd43103fc4723340953629e46afe8407496860461e91ee8e3350efc8fcef95d",
+    "trust": 95,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`key`, `prev`, `current` and `next` all work with the internal array pointer; PHP has no `forward()` function.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.current.php",
+        "label": "current()"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.prev.php",
+        "label": "prev()"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.key.php",
+        "label": "key()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:ffa7af0407bc1fd3ed9e61128712a483b552cdb1": {
+    "content_hash": "90cfa814774b18ef1d94e6b93265a260eb6a35fc78952dc5cc927780134b7d16",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "`array_unshift()` prepends elements to an array; shift/pop remove and push appends.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.array-unshift.php",
+        "label": "array_unshift()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:ffac747851fee8dc9838110c82b5c57fa97de150": {
+    "content_hash": "4adc5ac95da2639cdac8f55649ff701cb6e6f54845d8e83df6bb81b9731160bb",
+    "trust": 97,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "A redirect is done by sending a `Location` header with `header()`; there is no HTML redirect tag, Forward header or built-in redirect() function.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.header.php",
+        "label": "header()"
+      }
+    ],
+    "checked": "2026-12-08"
+  },
+  "certificationy:php:ffbf197b914f6b83e6da9fd6099540262809d486": {
+    "content_hash": "a8a13e32d54923f7c7eb82ee407a4cbe2901637bea8402af6ebaff0d4bb070f1",
+    "trust": 45,
+    "verdict": "unsure",
+    "suggested_keys": [],
+    "explanation": "The snippet is not even valid PHP (stray escaped quote), and header() has refused multi-line header injection since PHP 5.1.2, so the CRLF options fail. Whether a redirect to a URL carrying `PHPSESSID` counts as fixation depends on the target's session config (`session.use_trans_sid`, `use_only_cookies` defaults on), so the marked answer is not provable.",
+    "evidence": [
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/function.header.php",
+        "label": "header()"
+      },
+      {
+        "kind": "php-docs",
+        "url": "https://www.php.net/manual/en/session.configuration.php",
+        "label": "Session runtime configuration"
+      }
+    ],
+    "checked": "2026-12-08"
+  }
+}

@@ -9,8 +9,9 @@ The app is **unofficial**. SensioLabs and the Symfony project do not support it.
 banks (see "Question banks and credits"). Some answers in these banks are wrong or out of date. Use the
 correction feature to fix them, and examine each doubtful answer in the Symfony documentation.
 
-**WARNING: the app uses plain http. The password and the session cookie cross the network without encryption.
-Use the app only on your own computer or on a trusted LAN. Do not use the same password for other services.**
+In production the app uses https with a certificate from its own local certificate authority (CA). Install the root
+certificate of that CA on each device once (see "Trust the certificate"). The app is made for a trusted LAN only: do
+not open it to the internet.
 
 ## Features
 
@@ -44,7 +45,8 @@ Requirements:
   extension: `php -m` lists it when it is there.
 - Composer 2.
 - Optional: the [Symfony CLI](https://symfony.com/download) for `symfony serve`. The PHP built-in server works
-  too.
+  too. Run `symfony server:ca:install` one time: then `symfony serve` uses https with a local certificate that your
+  browsers trust. Without that CA, `symfony serve` uses http.
 
 ```bash
 git clone https://github.com/timoffmax/symfony-cert-trainer.git
@@ -55,8 +57,9 @@ php bin/console app:bank:import
 symfony serve
 ```
 
-Without the Symfony CLI, run `php -S 127.0.0.1:8000 -t public` as the last step. Then open the address that the
-server shows (http://127.0.0.1:8000 for `php -S`) and log in as `admin` with the password `change-me-now`. The app
+Without the Symfony CLI, run `php -S 127.0.0.1:8000 -t public` as the last step. `php -S` uses plain http only.
+Then open the address that the server shows (https://127.0.0.1:8000 for `symfony serve` with its CA,
+http://127.0.0.1:8000 for `php -S`) and log in as `admin` with the password `change-me-now`. The app
 then asks for a new password (see "Accounts").
 
 - `composer install` installs the packages. Then the Symfony Flex scripts clear the cache and install the assets.
@@ -84,7 +87,8 @@ make serve HOST=0.0.0.0 TRUSTED_HOSTS='^192\.0\.2\.10$'
 ```
 
 **WARNING: with HOST=0.0.0.0, every computer that can reach this one can open the dev app. The dev mode has debug
-pages, and `php -S` uses plain http. Do this only on a trusted LAN.** Without `TRUSTED_HOSTS`, the app refuses
+pages, and `php -S` (or `symfony serve` without its CA) uses plain http. Do this only on a trusted LAN.** Without
+`TRUSTED_HOSTS`, the app refuses
 every host name but `localhost` and `127.0.0.1` (http 400).
 
 The committed dev `APP_SECRET` in `.env.dev` is public. Before you open the dev app to the LAN, put your own value in
@@ -169,7 +173,7 @@ The app reads these environment variables. `.env` holds the dev defaults. Put lo
 | `REGISTRATION_ENABLED` | `1` | `1`: anyone who can open the app can create an account at `/register`. `0`: `/register` answers 404 and the login page shows no sign-up link. `deploy/site.env` has no key for it yet, so a deployment keeps `1`. |
 | `BACKUP_DIR` | `var/backups` | The folder of `app:db:backup`. |
 | `APP_TIMEZONE` | `UTC` | The time zone of the statistics weeks (an IANA name). The database uses UTC: the kernel sets the PHP default time zone to UTC at boot, whatever `date.timezone` says. In prod, the `APP_TIMEZONE` key of the site file. |
-| `DEFAULT_URI` | `http://127.0.0.1:8000` | The base URL for URLs made in console commands. |
+| `DEFAULT_URI` | `http://127.0.0.1:8000` | The base URL for URLs made in console commands. In prod (`.env.prod.local`), `https://<first name of TLS_NAMES>:<PORT>`, or `https://<BIND_ADDRESS>:<PORT>` when `TLS_NAMES` is empty. |
 
 ## Accounts
 
@@ -209,7 +213,8 @@ macOS arm64 (`deploy/frankenphp.sha256sums`). `bin/deploy` installs the packages
 
 1. Copy `deploy/site.env.example` to `deploy/site.env` (git-ignored) and set the values: the ssh host, the CPU of
    the server, the app folder, the fixed LAN address, the port, the LAN networks, the trusted hosts, the
-   folders of other apps that the units must not see and the time zone.
+   folders of other apps that the units must not see, the time zone and the optional host names of the
+   certificate (`TLS_NAMES`).
 2. Make sure that the router always gives the server the same address. The Caddyfile binds to that address.
 3. Commit your code. `bin/deploy` deploys the committed HEAD only.
 4. Run `bin/deploy`. It builds HEAD in `var/deploy-build` (`git archive`, then `composer install --no-dev` on the
@@ -221,8 +226,9 @@ macOS arm64 (`deploy/frankenphp.sha256sums`). `bin/deploy` installs the packages
 7. On the server, run `bash <APP_ROOT>/app/deploy/install.sh`. It creates the user `certtrainer`, the folders,
    `credentials/app_secret`, the unit links and `/etc/cron.d/cert-trainer`. It starts nothing.
 8. On the server, run `bash <APP_ROOT>/app/deploy/install.sh --enable`.
-9. On a LAN computer, open `http://<BIND_ADDRESS>:<PORT>` and log in as `admin` / `change-me-now` at once. Set a new
-   password on the page that opens (see "Accounts").
+9. Install the root certificate on your devices (see "Trust the certificate").
+10. On a LAN computer, open `https://<BIND_ADDRESS>:<PORT>` and log in as `admin` / `change-me-now` at once. Set a
+   new password on the page that opens (see "Accounts").
 
 The layout under `<APP_ROOT>`:
 
@@ -232,7 +238,7 @@ The layout under `<APP_ROOT>`:
 | `app/` | 0:0 | The code and the rendered deploy files. `bin/deploy` writes it. |
 | `etc/` | 0:0 | `Caddyfile` and `php.d/app.ini`, copied from `app/deploy/`. |
 | `credentials/` | 0:0, 0700, files 0600 | `app_secret`. Only systemd reads it. |
-| `data/` | certtrainer, 0700 | `db/cert.sqlite`, `backups/`, `var/` (cache, sessions, logs), `home/`, `caddy/`. |
+| `data/` | certtrainer, 0700 | `db/cert.sqlite`, `backups/`, `var/` (cache, sessions, logs), `home/`, `caddy/` (the local CA and the certificates). |
 | `log/`, `enabled` | 0:0 | The `ensure-running` log and the on/off marker. |
 
 The units are `cert-trainer.service` (the web server; each start runs the cache warmup, a backup, the migrations
@@ -242,6 +248,77 @@ mounts after systemd loads its units. It runs as the name of uid 0, which `insta
 `getent passwd 0`.
 
 `install.sh` creates `credentials/app_secret` one time (32 random bytes). A new `app_secret` ends all sessions.
+
+### HTTPS
+
+Caddy (in FrankenPHP) serves the app over https on `<BIND_ADDRESS>:<PORT>`. The certificate comes from Caddy's own
+local CA (`tls internal`), so the server needs no internet access and no domain.
+
+- The certificate holds `BIND_ADDRESS` and each name of `TLS_NAMES` in the site file. Add such a name to
+  `TRUSTED_HOSTS` too: `deploy/render-site` refuses `BIND_ADDRESS` or a name that `TRUSTED_HOSTS` does not match.
+  `deploy/check-trusted-hosts.php` does this check with Symfony's own rules (a comma-separated list of PCRE patterns,
+  case-insensitive), under `$PHP` or `tools/php`; `bin/deploy` passes `tools/php`. An invalid pattern stops the render, and so does a pattern that matches the reserved name `untrusted.invalid` (such as `a|` or `.`), since it trusts names nobody listed.
+- `deploy/render-site` also refuses a repeated name in `TLS_NAMES` and a name whose last label is a number (decimal or
+  `0x` hex), because browsers read such a name as an IPv4 address. It refuses a name that DNS does not allow too (a
+  label above 63 characters, a name above 253).
+- A plain http request on the same port gets a redirect (308) to https. Nothing listens on port 80 or 443.
+- A TLS handshake for any other name (SNI) fails, because Caddy has no certificate for it.
+- A request with a known name (or the address) in the handshake, but another `Host` header, gets
+  `421 Misdirected Request`, without the app.
+- Bookmark the https address. An http address is redirected, but that first request goes over plain http.
+- Caddy makes the CA at the first start, in `data/caddy/data/caddy/pki/`. The root certificate is valid for about
+  10 years. The intermediate certificate (7 days) and the site certificates (12 hours) renew automatically, offline.
+- Caddy never writes to the trust store of the server (`skip_install_trust`), and it makes no ACME or OCSP request.
+- The session cookie has the `Secure` flag (`cookie_secure: auto`).
+- If you delete `data/caddy/`, Caddy makes a new CA at the next start. Install the new root certificate again.
+
+### Trust the certificate
+
+Browsers trust the app only after you install the root certificate of the CA. Do these steps one time per device.
+
+**WARNING: the root certificate has no name constraints, so a device that trusts it accepts a certificate from this
+CA for any site, also a bank. Its key (`root.key`) is in `data/caddy/` on the server. A person with a copy of
+`data/` or with code execution in the app can make such a certificate. Install the root only on your own devices,
+and remove it from each device when you stop using the app.**
+
+1. Copy the root certificate from the server:
+
+   ```bash
+   ssh <DEPLOY_HOST> 'cat <APP_ROOT>/data/caddy/data/caddy/pki/authorities/local/root.crt' > cert-trainer-root.crt
+   ```
+
+2. Examine it: `openssl x509 -in cert-trainer-root.crt -noout -subject -enddate` shows
+   `Caddy Local Authority - <year> ECC Root` and a date about 10 years ahead.
+3. Install it as a trusted root CA on each device:
+   - Linux, system store (curl and most apps). Debian and Ubuntu: copy the file to
+     `/usr/local/share/ca-certificates/`, then run `sudo update-ca-certificates`. Fedora: copy it to
+     `/etc/pki/ca-trust/source/anchors/`, then run `sudo update-ca-trust`.
+   - Linux, Chrome and Chromium (they read the NSS database; `certutil` is in the package `libnss3-tools`). The
+     database exists only after the first start of Chrome. If Chrome never ran, run the first two commands too:
+
+     ```bash
+     mkdir -p "$HOME/.pki/nssdb"
+     certutil -d "sql:$HOME/.pki/nssdb" -N --empty-password
+     certutil -d "sql:$HOME/.pki/nssdb" -A -t "C,," -n cert-trainer -i cert-trainer-root.crt
+     ```
+
+   - Firefox (all systems): Settings > Privacy & Security > Certificates > View Certificates > Authorities >
+     Import. Select "Trust this CA to identify websites".
+   - macOS (Safari and Chrome use the System keychain):
+
+     ```bash
+     sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain cert-trainer-root.crt
+     ```
+
+   - Windows: double-click the file > Install Certificate > Current User > "Place all certificates in the
+     following store" > Browse > Trusted Root Certification Authorities > OK > Next > Finish. Select Yes in the
+     "Security Warning" dialog. Edge and Chrome use it.
+   - Android: Settings > Security > More security settings > Encryption & credentials > Install a certificate >
+     CA certificate, then select the file. The menu names change a little between vendors.
+   - iOS and iPadOS: send the file to the device (AirDrop, mail or Files) and open it. Install the profile in
+     Settings > General > VPN & Device Management. Then turn on full trust in Settings > General > About >
+     Certificate Trust Settings.
+4. Open `https://<BIND_ADDRESS>:<PORT>` and change your bookmarks from http to https.
 
 ### The production runtime
 
@@ -297,7 +374,7 @@ that keeps no correct answer is stored as disputed.
 | `banks-private/` | Private packs (git-ignored, optional). See "Private packs". |
 | `tests/` | The phpunit tests. |
 | `deploy/templates/` | The units, the Caddyfile and the cron, with site placeholders. |
-| `deploy/render-site`, `deploy/install.sh`, `deploy/ensure-running` | Rendering, server install and the cron check. |
+| `deploy/render-site`, `deploy/check-trusted-hosts.php`, `deploy/install.sh`, `deploy/ensure-running` | Rendering (with the `TRUSTED_HOSTS` check), server install and the cron check. |
 | `deploy/site.env.example` | The keys of the git-ignored site file. |
 | `bin/deploy` | Build, render and rsync to the server. |
 | `dev/` | The Docker dev and CI image (`dev/Dockerfile`). |

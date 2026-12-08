@@ -122,7 +122,8 @@ build() {
   PHP="" COMPOSER_PHAR=1 "$PROJECT_DIR/tools/composer" install --working-dir="$APP_BUILD" \
     --no-dev --no-scripts --no-progress --no-interaction --optimize-autoloader --classmap-authoritative
   say "render the site files from $SITE_ENV"
-  "$APP_BUILD/deploy/render-site" render "$SITE_ENV" "$APP_BUILD"
+  # tools/php also runs the TRUSTED_HOSTS check of render-site, with the vendor/ of the build.
+  PHP="$PROJECT_DIR/tools/php" "$APP_BUILD/deploy/render-site" render "$SITE_ENV" "$APP_BUILD"
   binary="$(server_binary)"
   expected="$(awk -v asset="$ASSET" '$2 == asset { print $1 }' "$APP_BUILD/$SUM_FILE")"
   actual="$("$PROJECT_DIR/tools/sha256" "$binary")"

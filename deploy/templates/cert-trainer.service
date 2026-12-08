@@ -1,4 +1,4 @@
-# cert-trainer: the Symfony exam trainer, served by one FrankenPHP binary on http://@BIND_ADDRESS@:@PORT@ (LAN only).
+# cert-trainer: the Symfony exam trainer, served by one FrankenPHP binary on https://@BIND_ADDRESS@:@PORT@ (LAN only).
 # Template: deploy/render-site fills the placeholders from deploy/site.env (bin/deploy runs it in the build).
 # install.sh links /etc/systemd/system/cert-trainer.service to the rendered file; ensure-running (root cron) starts
 # it after boot, because on a data volume that mounts late the symlink dangles while systemd loads its units.
@@ -42,7 +42,8 @@ Environment=DATABASE_URL=sqlite:///@APP_ROOT@/data/db/cert.sqlite
 Environment=BACKUP_DIR=@APP_ROOT@/data/backups
 Environment=PHP_INI_SCAN_DIR=@APP_ROOT@/etc/php.d
 Environment=HOME=@APP_ROOT@/data/home
-# Caddy keeps its small state (instance id, locks) under XDG_*; persist_config off writes no config there.
+# Caddy keeps its state under XDG_*: the local CA and the https certificates (caddy/pki, caddy/certificates),
+# the instance id and the locks; persist_config off writes no config there.
 Environment=XDG_DATA_HOME=@APP_ROOT@/data/caddy/data
 Environment=XDG_CONFIG_HOME=@APP_ROOT@/data/caddy/config
 # The Go runtime collects garbage harder near this soft limit, well under MemoryMax=.

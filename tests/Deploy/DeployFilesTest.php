@@ -21,6 +21,8 @@ final class DeployFilesTest extends TestCase
 
     private const string RENDER = self::DEPLOY . '/render-site';
 
+    private const string TRUSTED_HOSTS_CHECK = self::DEPLOY . '/check-trusted-hosts.php';
+
     private const string SITE_FIXTURE = __DIR__ . '/../Fixtures/deploy/site.env';
 
     private const string APP_ROOT = '/srv/a@b/cert-trainer';
@@ -69,6 +71,14 @@ final class DeployFilesTest extends TestCase
 
     /** Each of them undoes TemporaryFileSystem=/run:ro on systemd 249, or is ignored there. */
     private const array FORBIDDEN = ['ProtectProc', 'ProtectKernelTunables', 'ProtectControlGroups', 'LoadCredentialEncrypted'];
+
+    private const string FRANKENPHP = self::PROJECT . '/tools/frankenphp';
+
+    private const string PROJECT_PHP = self::PROJECT . '/tools/php';
+
+    private const string FIXTURE_TRUSTED_HOSTS = "TRUSTED_HOSTS='^(192\\.0\\.2\\.10|trainer\\.test)$'";
+
+    private const string FIXTURE_TLS_NAMES = 'TLS_NAMES=trainer.test';
 
     private const string PINNED_LINUX_X86_64 = '8b542302d404a4d5209bff4e66fd18001c03973f03c28f06dd1f4f0cb5b7233f';
 
@@ -168,12 +178,64 @@ final class DeployFilesTest extends TestCase
     {
         $caddyfile = (string)file_get_contents($this->rendered('Caddyfile'));
 
-        self::assertStringContainsString("http://:8791 {\n", $caddyfile);
+        self::assertStringContainsString("\nhttps://192.0.2.10:8791, https://trainer.test:8791 {\n", $caddyfile);
         self::assertStringContainsString("\tbind 192.0.2.10\n", $caddyfile);
         self::assertStringContainsString("\t@outside not remote_ip 192.0.2.0/24 198.51.100.0/24\n\trespond @outside 403\n", $caddyfile);
         self::assertStringContainsString("\tadmin off\n", $caddyfile);
-        self::assertStringContainsString("\tauto_https off\n", $caddyfile);
         self::assertStringContainsString('root * ' . self::APP_ROOT . '/app/public', $caddyfile);
+    }
+
+    public function testCaddyfileServesHttpsFromTheLocalCaOnTheAppPortOnly(): void
+    {
+        $caddyfile = (string)file_get_contents($this->rendered('Caddyfile'));
+
+        self::assertStringContainsString("\tbind 192.0.2.10\n\ttls internal\n", $caddyfile);
+        self::assertStringContainsString("\tauto_https disable_redirects\n\tskip_install_trust\n\tocsp_stapling off\n", $caddyfile);
+        self::assertStringContainsString("\t\tlistener_wrappers {\n\t\t\thttp_redirect\n\t\t\ttls\n\t\t}\n", $caddyfile);
+        self::assertStringNotContainsString('http://', $caddyfile);
+        self::assertStringNotContainsString('auto_https off', $caddyfile);
+        self::assertDoesNotMatchRegularExpression('/:(80|443)\b/', $caddyfile);
+    }
+
+    public function testCaddyfileWithoutTlsNamesServesTheAddressOnly(): void
+    {
+        $fixture = (string)file_get_contents(self::SITE_FIXTURE);
+        $siteFile = "{$this->directory}/address-site.env";
+        file_put_contents($siteFile, str_replace("TLS_NAMES=trainer.test\n", '', $fixture));
+        $output = "{$this->directory}/address-build";
+        $render = $this->runRender(['render', $siteFile, $output]);
+
+        self::assertSame(0, $render['exit'], $render['stderr']);
+        self::assertStringContainsString("\nhttps://192.0.2.10:8791 {\n", (string)file_get_contents("{$output}/deploy/Caddyfile"));
+    }
+
+    public function testRenderedCaddyfileAdapts(): void
+    {
+        $config = $this->adaptedCaddyfile();
+        $server = $this->at($config, 'apps', 'http', 'servers', 'srv0');
+        $policy = $this->at($config, 'apps', 'tls', 'automation', 'policies', 0);
+
+        self::assertSame(['192.0.2.10:8791'], $this->at($server, 'listen'));
+        self::assertSame([['wrapper' => 'http_redirect'], ['wrapper' => 'tls']], $this->at($server, 'listener_wrappers'));
+        self::assertSame(['disable_redirects' => true], $this->at($server, 'automatic_https'));
+        self::assertSame([['module' => 'internal']], $this->at($policy, 'issuers'));
+        self::assertSame(['192.0.2.10', 'trainer.test'], $this->at($policy, 'subjects'));
+        self::assertFalse($this->at($config, 'apps', 'pki', 'certificate_authorities', 'local', 'install_trust'));
+    }
+
+    public function testCaddyfileAnswersAnyOtherHostWith421(): void
+    {
+        $caddyfile = (string)file_get_contents($this->rendered('Caddyfile'));
+        $routes = $this->at($this->adaptedCaddyfile(), 'apps', 'http', 'servers', 'srv0', 'routes');
+        self::assertIsArray($routes);
+        $catchAll = $this->at($routes, count($routes) - 1);
+        self::assertIsArray($catchAll);
+        $handlers = $this->at($catchAll, 'handle', 0, 'routes', 0, 'handle');
+
+        self::assertStringEndsWith("\nhttps://:8791 {\n\tbind 192.0.2.10\n\theader -Server\n\trespond 421\n}\n", $caddyfile);
+        self::assertArrayNotHasKey('match', $catchAll);
+        self::assertSame(['Server'], $this->at($handlers, 0, 'response', 'delete'));
+        self::assertSame(['handler' => 'static_response', 'status_code' => 421], $this->at($handlers, 1));
     }
 
     public function testCaddyfileSetsTheSecurityHeadersOfTheAppOnlyWhenMissing(): void
@@ -190,8 +252,204 @@ final class DeployFilesTest extends TestCase
     {
         $envProdLocal = (string)file_get_contents("{$this->directory}/.env.prod.local");
 
-        self::assertStringEndsWith("\nTRUSTED_HOSTS='^(192\\.0\\.2\\.10|trainer\\.test)$'\n", $envProdLocal);
+        self::assertStringContainsString("\nTRUSTED_HOSTS='^(192\\.0\\.2\\.10|trainer\\.test)$'\n", $envProdLocal);
         self::assertStringNotContainsString("\nTRUSTED_HOSTS=", (string)file_get_contents(self::PROJECT . '/.env.prod'));
+    }
+
+    public function testRenderWritesTheFirstTlsNameAsDefaultUri(): void
+    {
+        $envProdLocal = (string)file_get_contents("{$this->directory}/.env.prod.local");
+
+        self::assertStringEndsWith("\nDEFAULT_URI=https://trainer.test:8791\n", $envProdLocal);
+    }
+
+    public function testRenderWithoutTlsNamesWritesTheAddressAsDefaultUri(): void
+    {
+        $fixture = (string)file_get_contents(self::SITE_FIXTURE);
+        $siteFile = "{$this->directory}/address-site.env";
+        file_put_contents($siteFile, str_replace("TLS_NAMES=trainer.test\n", "TLS_NAMES=\n", $fixture));
+        $output = "{$this->directory}/address-build";
+        $render = $this->runRender(['render', $siteFile, $output]);
+
+        self::assertSame(0, $render['exit'], $render['stderr']);
+        self::assertStringEndsWith("\nDEFAULT_URI=https://192.0.2.10:8791\n", (string)file_get_contents("{$output}/.env.prod.local"));
+    }
+
+    public function testRenderRefusesATlsNameThatTheTrustedHostsRefuse(): void
+    {
+        $fixture = (string)file_get_contents(self::SITE_FIXTURE);
+        $siteFile = "{$this->directory}/untrusted-site.env";
+        file_put_contents($siteFile, str_replace('TLS_NAMES=trainer.test', 'TLS_NAMES=other.test', $fixture));
+        $render = $this->runRender(['render', $siteFile, "{$this->directory}/untrusted-build"]);
+
+        self::assertSame(1, $render['exit']);
+        self::assertStringContainsString('does not match other.test, so the app would answer it 400', $render['stderr']);
+    }
+
+    public function testRenderChecksTheTlsNamesCaseInsensitive(): void
+    {
+        $render = $this->renderWith(self::FIXTURE_TLS_NAMES, 'TLS_NAMES=Trainer.TEST');
+
+        self::assertSame(0, $render['exit'], $render['stderr']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function trustedHostsLists(): iterable
+    {
+        yield 'comma list' => ["TRUSTED_HOSTS='^192\\.0\\.2\\.10$,^trainer\\.test$'"];
+        yield 'pcre escapes with a comma in a quantifier' => ["TRUSTED_HOSTS='^(\\d{1,3}(\\.\\d{1,3}){3}|trainer\\.test)$'"];
+        yield 'pcre-only group' => ["TRUSTED_HOSTS='^(?:192\\.0\\.2\\.10|trainer\\.test)$'"];
+    }
+
+    #[DataProvider('trustedHostsLists')]
+    public function testRenderReadsTheTrustedHostsLikeSymfony(string $trustedHosts): void
+    {
+        $render = $this->renderWith(self::FIXTURE_TRUSTED_HOSTS, $trustedHosts);
+
+        self::assertSame(0, $render['exit'], $render['stderr']);
+    }
+
+    public function testRenderRefusesAnInvalidTrustedHostsPattern(): void
+    {
+        $render = $this->renderWith(self::FIXTURE_TRUSTED_HOSTS, "TRUSTED_HOSTS='^(192\\.0\\.2\\.10|trainer\\.test$'");
+
+        self::assertSame(1, $render['exit']);
+        self::assertStringContainsString('is no valid PCRE (preg_match(): Compilation failed: missing closing parenthesis', $render['stderr']);
+    }
+
+    public function testRenderRefusesAFalsyTrustedHosts(): void
+    {
+        $render = $this->renderWith(self::FIXTURE_TRUSTED_HOSTS, 'TRUSTED_HOSTS=0');
+
+        self::assertSame(1, $render['exit']);
+        self::assertStringContainsString("TRUSTED_HOSTS='0' is falsy, so the app would answer every host", $render['stderr']);
+    }
+
+    public function testTrustedHostsCheckRefusesAnEmptyTrustedHosts(): void
+    {
+        $check = $this->runCommand([$this->renderPhp(), self::TRUSTED_HOSTS_CHECK, '', '192.0.2.10']);
+
+        self::assertSame(2, $check['exit']);
+        self::assertStringContainsString("TRUSTED_HOSTS='' is falsy, so the app would answer every host", $check['stderr']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function patternsTrustingAnyHost(): iterable
+    {
+        yield 'empty alternative' => ['^192\\.0\\.2\\.10$|'];
+        yield 'any character' => ['.'];
+        yield 'unanchored optional group' => ['(trainer\\.test)?'];
+    }
+
+    #[DataProvider('patternsTrustingAnyHost')]
+    public function testTrustedHostsCheckRefusesAPatternThatTrustsAnyHost(string $pattern): void
+    {
+        $check = $this->runCommand([$this->renderPhp(), self::TRUSTED_HOSTS_CHECK, $pattern, '192.0.2.10']);
+
+        self::assertSame(2, $check['exit']);
+        self::assertStringContainsString('matches untrusted.invalid, a reserved name no client uses, so it trusts names nobody listed', $check['stderr']);
+    }
+
+    public function testTrustedHostsCheckRefusesAPatternWhoseCanaryCheckFails(): void
+    {
+        $check = $this->runCommand([$this->renderPhp(), self::TRUSTED_HOSTS_CHECK, '^$|(?:(?:[a-z.]*)*)*!', '192.0.2.10']);
+
+        self::assertSame(2, $check['exit']);
+        self::assertStringContainsString('could not be checked against untrusted.invalid', $check['stderr']);
+    }
+
+    public function testTrustedHostsCheckTellsAnInvalidPatternFromOneThatFailsToRun(): void
+    {
+        $invalid = $this->runCommand([$this->renderPhp(), self::TRUSTED_HOSTS_CHECK, '(', '192.0.2.10']);
+        $failing = $this->runCommand([$this->renderPhp(), self::TRUSTED_HOSTS_CHECK, '(?R)', '192.0.2.10']);
+        $failingWithoutJit = $this->runCommand([$this->renderPhp(), '-d', 'pcre.jit=0', self::TRUSTED_HOSTS_CHECK, '(?R)', '192.0.2.10']);
+
+        $unknownModifier = $this->runCommand([$this->renderPhp(), self::TRUSTED_HOSTS_CHECK, 'a}', '192.0.2.10']);
+        $noEndingDelimiter = $this->runCommand([$this->renderPhp(), self::TRUSTED_HOSTS_CHECK, 'a{', '192.0.2.10']);
+
+        foreach ([$invalid, $unknownModifier, $noEndingDelimiter] as $run) {
+            self::assertSame(2, $run['exit']);
+            self::assertStringContainsString('is no valid PCRE', $run['stderr']);
+        }
+
+        foreach ([$failing, $failingWithoutJit] as $run) {
+            self::assertSame(2, $run['exit']);
+            self::assertStringContainsString("the pattern '(?R)' could not be checked (", $run['stderr']);
+            self::assertStringNotContainsString('is no valid PCRE', $run['stderr']);
+        }
+    }
+
+    public function testTrustedHostsCheckAcceptsAnAnchoredPatternWithAnOptionalGroup(): void
+    {
+        $check = $this->runCommand([$this->renderPhp(), self::TRUSTED_HOSTS_CHECK, '^(trainer\\.test)?$', 'trainer.test']);
+
+        self::assertSame(0, $check['exit']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function emptyTrustedHostsPatterns(): iterable
+    {
+        yield 'two commas' => ["TRUSTED_HOSTS='^192\\.0\\.2\\.10$,,^trainer\\.test$'"];
+        yield 'trailing comma' => ["TRUSTED_HOSTS='^(192\\.0\\.2\\.10|trainer\\.test)$,'"];
+    }
+
+    #[DataProvider('emptyTrustedHostsPatterns')]
+    public function testRenderRefusesAnEmptyTrustedHostsPattern(string $trustedHosts): void
+    {
+        $render = $this->renderWith(self::FIXTURE_TRUSTED_HOSTS, $trustedHosts);
+
+        self::assertSame(1, $render['exit']);
+        self::assertStringContainsString('holds an empty pattern', $render['stderr']);
+    }
+
+    public function testRenderRefusesABindAddressThatTheTrustedHostsRefuse(): void
+    {
+        $render = $this->renderWith(self::FIXTURE_TRUSTED_HOSTS, "TRUSTED_HOSTS='^trainer\\.test$'");
+
+        self::assertSame(1, $render['exit']);
+        self::assertStringContainsString('does not match 192.0.2.10, so the app would answer it 400', $render['stderr']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function numericLastLabels(): iterable
+    {
+        yield 'decimal' => ['trainer.8791'];
+        yield 'hex' => ['trainer.0x1F'];
+        yield 'bare hex prefix' => ['trainer.0x'];
+    }
+
+    #[DataProvider('numericLastLabels')]
+    public function testRenderRefusesATlsNameWithANumericLastLabel(string $name): void
+    {
+        $render = $this->renderWith(self::FIXTURE_TLS_NAMES, "TLS_NAMES={$name}");
+
+        self::assertSame(1, $render['exit']);
+        self::assertStringContainsString("TLS_NAMES: {$name} ends in a numeric label", $render['stderr']);
+    }
+
+    public function testRenderRefusesARepeatedTlsName(): void
+    {
+        $render = $this->renderWith(self::FIXTURE_TLS_NAMES, 'TLS_NAMES=trainer.test Trainer.Test');
+
+        self::assertSame(1, $render['exit']);
+        self::assertStringContainsString('TLS_NAMES: Trainer.Test is there twice', $render['stderr']);
+    }
+
+    public function testRenderStopsWhenItsPhpFails(): void
+    {
+        $render = $this->runCommand(['/usr/bin/env', 'bash', self::RENDER, 'render', self::SITE_FIXTURE, "{$this->directory}/no-php"], ['PHP' => '/nonexistent/php']);
+
+        self::assertSame(1, $render['exit']);
+        self::assertStringContainsString('/nonexistent/php', $render['stderr']);
+        self::assertFileDoesNotExist("{$this->directory}/no-php/deploy/cert-trainer.service");
     }
 
     public function testRenderWritesTheSiteTimezone(): void
@@ -268,6 +526,15 @@ final class DeployFilesTest extends TestCase
         yield 'quote in trusted hosts' => ["TRUSTED_HOSTS='^(192\\.0\\.2\\.10|trainer\\.test)$'", "TRUSTED_HOSTS=a'b"];
         yield 'relative extra path' => ['EXTRA_INACCESSIBLE_PATHS=-/srv/other-app /srv/secret', 'EXTRA_INACCESSIBLE_PATHS=other'];
         yield 'quote in time zone' => ['APP_TIMEZONE=Europe/Berlin', "APP_TIMEZONE=Europe/Ber'lin"];
+        yield 'wildcard tls name' => ['TLS_NAMES=trainer.test', 'TLS_NAMES=*.trainer.test'];
+        yield 'url as tls name' => ['TLS_NAMES=trainer.test', 'TLS_NAMES=https://trainer.test'];
+        yield 'bind address as tls name' => ['TLS_NAMES=trainer.test', 'TLS_NAMES=192.0.2.10'];
+        yield 'ipv4 literal as tls name' => ['TLS_NAMES=trainer.test', 'TLS_NAMES=trainer.test 198.51.100.7'];
+        yield 'numeric tls name' => ['TLS_NAMES=trainer.test', 'TLS_NAMES=8791'];
+        yield 'tls label above 63' => ['TLS_NAMES=trainer.test', 'TLS_NAMES=' . str_repeat('a', 64) . '.test'];
+        yield 'tls name above 253' => ['TLS_NAMES=trainer.test', 'TLS_NAMES=' . str_repeat(str_repeat('a', 63) . '.', 4) . 'test'];
+        yield 'tls name not trusted' => ['TLS_NAMES=trainer.test', 'TLS_NAMES=trainer.test other.test'];
+        yield 'bind address not trusted' => [self::FIXTURE_TRUSTED_HOSTS, "TRUSTED_HOSTS='^(?:trainer\\.test)$'"];
         yield 'unknown arch' => ['SERVER_ARCH=aarch64', 'SERVER_ARCH=i386'];
         yield 'unknown key' => ['SERVER_ARCH=aarch64', "SERVER_ARCH=aarch64\nEXTRA_KEY=1"];
         yield 'repeated key' => ['PORT=8791', "PORT=8791\nPORT=8792"];
@@ -340,15 +607,53 @@ final class DeployFilesTest extends TestCase
     }
 
     /**
+     * Render the site fixture with one line replaced.
+     *
+     * @return array{exit: int, stdout: string, stderr: string}
+     */
+    private function renderWith(string $line, string $replacement): array
+    {
+        $fixture = (string)file_get_contents(self::SITE_FIXTURE);
+        $site = str_replace($line, $replacement, $fixture);
+        self::assertNotSame($fixture, $site);
+        $siteFile = "{$this->directory}/changed-site.env";
+        file_put_contents($siteFile, $site);
+
+        return $this->runRender(['render', $siteFile, "{$this->directory}/changed-build"]);
+    }
+
+    /**
      * @param list<string> $arguments
      *
      * @return array{exit: int, stdout: string, stderr: string}
      */
     private function runRender(array $arguments): array
     {
-        $command = ['/usr/bin/env', 'bash', self::RENDER, ...$arguments];
+        return $this->runCommand(['/usr/bin/env', 'bash', self::RENDER, ...$arguments], ['PHP' => $this->renderPhp()]);
+    }
+
+    /** The PHP of this test run for render-site: PHP_BINARY, or tools/php under FrankenPHP (its php-cli mode). */
+    private function renderPhp(): string
+    {
+        $result = PHP_BINARY;
+
+        if (basename(self::FRANKENPHP) === basename(PHP_BINARY)) {
+            $result = self::PROJECT_PHP;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param list<string> $command
+     * @param array<string, string> $environment variables set on top of this process's environment
+     *
+     * @return array{exit: int, stdout: string, stderr: string}
+     */
+    private function runCommand(array $command, array $environment = []): array
+    {
         $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $process = proc_open($command, $descriptors, $pipes);
+        $process = proc_open($command, $descriptors, $pipes, null, [...getenv(), ...$environment]);
         self::assertIsResource($process);
         $stdout = (string)stream_get_contents($pipes[1]);
         $stderr = (string)stream_get_contents($pipes[2]);
@@ -357,6 +662,40 @@ final class DeployFilesTest extends TestCase
         $exit = proc_close($process);
 
         return ['exit' => $exit, 'stdout' => $stdout, 'stderr' => $stderr];
+    }
+
+    /**
+     * The rendered Caddyfile as Caddy's JSON config (tools/frankenphp adapt); skips the test without the binary.
+     *
+     * @return array<mixed>
+     */
+    private function adaptedCaddyfile(): array
+    {
+        if (false === is_executable(self::FRANKENPHP)) {
+            self::markTestSkipped('tools/frankenphp is missing (tools/fetch-frankenphp downloads it)');
+        }
+
+        $command = [self::FRANKENPHP, 'adapt', '--config', $this->rendered('Caddyfile'), '--adapter', 'caddyfile'];
+        $adapt = $this->runCommand($command);
+        self::assertSame(0, $adapt['exit'], $adapt['stderr']);
+        $result = json_decode($adapt['stdout'], associative: true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($result);
+
+        return $result;
+    }
+
+    /** One value of a decoded JSON document, found by its keys. */
+    private function at(mixed $data, string|int ...$keys): mixed
+    {
+        $result = $data;
+
+        foreach ($keys as $key) {
+            self::assertIsArray($result);
+            self::assertArrayHasKey($key, $result);
+            $result = $result[$key];
+        }
+
+        return $result;
     }
 
     /**

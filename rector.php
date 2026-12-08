@@ -21,7 +21,7 @@ $root = __DIR__;
 
 // A check: "make rector" is a dry run (CI too), "make rector-fix" applies it.
 return RectorConfig::configure()
-    ->withPaths(["{$root}/bin", "{$root}/config", "{$root}/public", "{$root}/src", "{$root}/tests", "{$root}/tools/coverage-check.php"])
+    ->withPaths(["{$root}/bin", "{$root}/config", "{$root}/deploy/check-trusted-hosts.php", "{$root}/public", "{$root}/src", "{$root}/tests", "{$root}/tools/coverage-check.php"])
     ->withSkip([
         "{$root}/config/bundles.php",
         "{$root}/config/reference.php",

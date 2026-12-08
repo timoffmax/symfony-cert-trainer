@@ -68,7 +68,7 @@ banks:
 	$(CONSOLE) app:bank:import --if-changed
 
 serve:
-	@case " $(LOOPBACK_HOSTS) " in *" $(HOST) "*) ;; *) echo "WARNING: HOST=$(HOST) is not loopback: other computers can reach the dev app over plain http. Set TRUSTED_HOSTS to the address or name they use." >&2 ;; esac
+	@case " $(LOOPBACK_HOSTS) " in *" $(HOST) "*) ;; *) echo "WARNING: HOST=$(HOST) is not loopback: other computers can reach the dev app, over plain http with php -S, or with symfony serve without its CA (symfony server:ca:install). Set TRUSTED_HOSTS to the address or name they use." >&2 ;; esac
 	$(if $(SYMFONY_FOUND),$(SERVE_SYMFONY),$(SERVE_BUILTIN))
 
 console:

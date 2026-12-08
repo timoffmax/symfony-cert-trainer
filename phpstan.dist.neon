@@ -13,6 +13,7 @@ parameters:
     paths:
         - bin/console
         - config
+        - deploy/check-trusted-hosts.php
         - public/index.php
         - src
         - tests

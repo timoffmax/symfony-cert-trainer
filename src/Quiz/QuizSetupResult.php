@@ -10,10 +10,10 @@ namespace App\Quiz;
 final readonly class QuizSetupResult
 {
     /**
-     * Takes the setup (null on any error), the error messages and the submitted values.
+     * Takes the setup (null on any error), the error messages by field (QuizSetupParser::FIELD_*) and the values.
      *
      * @param QuizSetup|null $setup
-     * @param list<string> $errors
+     * @param array<string, list<string>> $errors
      * @param array{source: string, scope: string, mode: string, categories: list<string>, length: string} $values
      */
     public function __construct(
@@ -21,5 +21,18 @@ final readonly class QuizSetupResult
         public array $errors,
         public array $values,
     ) {
+    }
+
+    /**
+     * Returns every error message in the order the parser found them.
+     *
+     * @return list<string>
+     */
+    public function messages(): array
+    {
+        $lists = array_values($this->errors);
+        $result = array_merge([], ...$lists);
+
+        return $result;
     }
 }

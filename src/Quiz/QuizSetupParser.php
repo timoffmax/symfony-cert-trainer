@@ -10,7 +10,8 @@ use App\Enum\AttemptSource;
 use Symfony\Component\HttpFoundation\InputBag;
 
 /**
- * Checks the posted setup form: known source, scope, mode and categories, and a length of 1-200 or empty.
+ * Checks the posted setup form: known source, scope, mode and categories, and a length of 1-200 or empty; each error
+ * is keyed by its field, so the setup page shows it in the wizard step of that field. An empty length waits for a mode.
  */
 final readonly class QuizSetupParser
 {
@@ -24,22 +25,25 @@ final readonly class QuizSetupParser
 
     public const string FIELD_LENGTH = 'length';
 
-    private const string ERROR_SOURCE = 'Choose a source.';
+    /** The error key of a problem with the whole setup (no matching question, for example), not one field. */
+    public const string FIELD_SETUP = 'setup';
 
-    private const string ERROR_SCOPE = 'Choose a simulator scope.';
+    public const string ERROR_SOURCE = 'Choose a source.';
 
-    private const string ERROR_MODE = 'Choose training or exam.';
+    public const string ERROR_SCOPE = 'Choose a simulator scope.';
 
-    private const string ERROR_CATEGORIES = 'Tick at least one certificationy category.';
+    public const string ERROR_MODE = 'Choose training or exam.';
+
+    public const string ERROR_CATEGORIES = 'Tick at least one certificationy category.';
 
     private const string ERROR_UNKNOWN_CATEGORY = 'A ticked category does not exist.';
 
-    private const string ERROR_LENGTH = 'The length must be a whole number from 1 to 200, or empty for the default.';
+    public const string ERROR_LENGTH = 'The length must be a whole number from 1 to 200, or empty for the default.';
 
     private const string DIGITS_PATTERN = '/^\d{1,3}$/';
 
     /**
-     * Returns the checked setup, or every error with the submitted values; the timed exam ignores the other fields.
+     * Returns the checked setup, or every error by field with the submitted values; the timed exam ignores the rest.
      *
      * @param InputBag<string> $input
      * @param list<CategoryOption> $categories
@@ -109,29 +113,26 @@ final readonly class QuizSetupParser
         $scope = null;
         $categoryKeys = [];
 
-        if (null === $source) {
-            $errors[] = self::ERROR_SOURCE;
-        }
-
-        if (null === $mode) {
-            $errors[] = self::ERROR_MODE;
-        }
+        $errors = $this->withError($errors, self::FIELD_SOURCE, (null === $source), self::ERROR_SOURCE);
+        $errors = $this->withError($errors, self::FIELD_MODE, (null === $mode), self::ERROR_MODE);
 
         if ((null !== $source) && $source->includesSimulator()) {
             $scope = AttemptScope::tryFrom($values[self::FIELD_SCOPE]);
-            $errors = $this->withError($errors, (null === $scope), self::ERROR_SCOPE);
+            $errors = $this->withError($errors, self::FIELD_SCOPE, (null === $scope), self::ERROR_SCOPE);
         }
 
         if ((null !== $source) && $source->includesCertificationy()) {
             $categoryKeys = $values[self::FIELD_CATEGORIES];
             $isMissing = (([] === $categoryKeys) && $source->requiresCategories());
-            $errors = $this->withError($errors, $isMissing, self::ERROR_CATEGORIES);
+            $errors = $this->withError($errors, self::FIELD_CATEGORIES, $isMissing, self::ERROR_CATEGORIES);
             $hasUnknown = $this->hasUnknownCategory($categoryKeys, $categories);
-            $errors = $this->withError($errors, $hasUnknown, self::ERROR_UNKNOWN_CATEGORY);
+            $errors = $this->withError($errors, self::FIELD_CATEGORIES, $hasUnknown, self::ERROR_UNKNOWN_CATEGORY);
         }
 
         $length = $this->length($values[self::FIELD_LENGTH], $mode, $scope);
-        $errors = $this->withError($errors, (null === $length), self::ERROR_LENGTH);
+        $isLengthTyped = ('' !== $values[self::FIELD_LENGTH]);
+        $hasLengthError = ((null === $length) && ($isLengthTyped || (null !== $mode)));
+        $errors = $this->withError($errors, self::FIELD_LENGTH, $hasLengthError, self::ERROR_LENGTH);
         $setup = null;
         $isComplete = (([] === $errors) && (null !== $source) && (null !== $mode) && (null !== $length));
 
@@ -162,20 +163,21 @@ final readonly class QuizSetupParser
     }
 
     /**
-     * Adds the message when the condition holds.
+     * Adds the message to the field's errors when the condition holds.
      *
-     * @param list<string> $errors
+     * @param array<string, list<string>> $errors
+     * @param string $field
      * @param bool $condition
      * @param string $message
      *
-     * @return list<string>
+     * @return array<string, list<string>>
      */
-    private function withError(array $errors, bool $condition, string $message): array
+    private function withError(array $errors, string $field, bool $condition, string $message): array
     {
         $result = $errors;
 
         if ($condition) {
-            $result[] = $message;
+            $result[$field][] = $message;
         }
 
         return $result;

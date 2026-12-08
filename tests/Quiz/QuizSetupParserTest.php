@@ -25,7 +25,7 @@ final class QuizSetupParserTest extends TestCase
     {
         $result = $this->parse(['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training', 'length' => '']);
 
-        self::assertSame([], $result->errors);
+        self::assertSame([], $result->messages());
         self::assertSame(10, $result->setup?->length);
         self::assertSame(AttemptScope::Symfony, $result->setup->scope);
         self::assertSame([], $result->setup->categoryKeys);
@@ -57,15 +57,40 @@ final class QuizSetupParserTest extends TestCase
         $result = $this->parse(['source' => 'both', 'mode' => 'training']);
 
         self::assertNull($result->setup);
-        self::assertContains('Choose a simulator scope.', $result->errors);
-        self::assertContains('Tick at least one certificationy category.', $result->errors);
+        self::assertContains('Choose a simulator scope.', $result->messages());
+        self::assertContains('Tick at least one certificationy category.', $result->messages());
+    }
+
+    public function testKeysEachErrorByItsField(): void
+    {
+        $result = $this->parse(['source' => 'both', 'mode' => 'drill', 'categories' => ['symfony:Nope'], 'length' => 'ten']);
+
+        self::assertSame([
+            'mode' => ['Choose training or exam.'],
+            'scope' => ['Choose a simulator scope.'],
+            'categories' => ['A ticked category does not exist.'],
+            'length' => ['The length must be a whole number from 1 to 200, or empty for the default.'],
+        ], $result->errors);
+
+        $missing = $this->parse(['mode' => 'training']);
+
+        self::assertSame(['source' => ['Choose a source.']], $missing->errors);
+    }
+
+    public function testAnEmptyLengthWithNoModeIsNoLengthError(): void
+    {
+        $empty = $this->parse(['source' => 'simulator', 'scope' => 'symfony', 'length' => '']);
+        $typed = $this->parse(['source' => 'simulator', 'scope' => 'symfony', 'length' => 'abc']);
+
+        self::assertSame(['mode' => ['Choose training or exam.']], $empty->errors);
+        self::assertArrayHasKey('length', $typed->errors);
     }
 
     public function testAllBanksNeedNoCategory(): void
     {
         $result = $this->parse(['source' => 'all', 'scope' => 'symfony', 'mode' => 'training']);
 
-        self::assertSame([], $result->errors);
+        self::assertSame([], $result->messages());
         self::assertSame(AttemptSource::All, $result->setup?->source);
         self::assertSame([], $result->setup->categoryKeys);
     }
@@ -75,14 +100,14 @@ final class QuizSetupParserTest extends TestCase
         $result = $this->parse(['source' => 'other', 'mode' => 'drill', 'length' => '201']);
 
         self::assertNull($result->setup);
-        self::assertSame(['Choose a source.', 'Choose training or exam.', 'The length must be a whole number from 1 to 200, or empty for the default.'], $result->errors);
+        self::assertSame(['Choose a source.', 'Choose training or exam.', 'The length must be a whole number from 1 to 200, or empty for the default.'], $result->messages());
     }
 
     public function testTimedExamTakesItsFixedSetupWhateverElseIsPosted(): void
     {
         $result = $this->parse(['source' => 'certificationy', 'scope' => 'symfony', 'mode' => 'timed_exam', 'categories' => ['symfony:Nope'], 'length' => '500']);
 
-        self::assertSame([], $result->errors);
+        self::assertSame([], $result->messages());
         self::assertSame(AttemptMode::TimedExam, $result->setup?->mode);
         self::assertSame(AttemptSource::All, $result->setup->source);
         self::assertSame(AttemptScope::Mixed, $result->setup->scope);
@@ -94,7 +119,7 @@ final class QuizSetupParserTest extends TestCase
     {
         $result = $this->parse(['source' => 'certificationy', 'mode' => 'training', 'categories' => ['symfony:Nope']]);
 
-        self::assertSame(['A ticked category does not exist.'], $result->errors);
+        self::assertSame(['A ticked category does not exist.'], $result->messages());
     }
 
     public function testRefusesALengthOutOfRangeOrNotANumber(): void

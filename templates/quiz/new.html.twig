@@ -2,12 +2,24 @@
 
 {% block title %}New quiz{% endblock %}
 
-{% block body %}
-    <h1>New quiz</h1>
+{#- The wizard script shows one step of the setup form at a time; without it the whole form shows. The server checks
+    every value either way. -#}
+{% block javascripts %}
+    <script src="{{ asset('js/quiz-wizard.js') }}" defer></script>
+{% endblock %}
 
-    {% for error in errors %}
-        <p class="alert alert-error" role="alert">{{ error }}</p>
-    {% endfor %}
+{% block body %}
+    {% set step_titles = ['How do you want to practise?', 'Which question banks?', 'Which simulator track?', 'Length and start'] %}
+    {% set step_labels = ['Mode', 'Banks', 'Scope', 'Start'] %}
+    {% set step_count = step_titles|length %}
+    {% set mode_hints = {training: 'The verdict and the explanation after each answer.', exam: 'The verdicts at the end. Questions you have not seen come first; legacy and outdated questions stay out.'} %}
+    {% set scope_hints = {symfony: 'The Symfony track only.', php: 'The PHP track only.', mixed: 'Symfony with a PHP share, as in the real exam.'} %}
+    {% set source_hints = {all: 'Every bank, picked by the scope, plus the ticked certificationy categories.', simulator: 'The exam simulator bank, picked by the scope.', certificationy: 'The certificationy bank, by category. The scope does not apply.', both: 'The simulator by the scope and certificationy by category.'} %}
+    {% set summary_rows = [{key: 'mode', label: 'Mode', step: 1}, {key: 'source', label: 'Banks', step: 2}, {key: 'categories', label: 'Categories', step: 2}, {key: 'scope', label: 'Scope', step: 3}, {key: 'length', label: 'Length', step: 4}] %}
+    {% set ticked_count = categories|filter(category => category.key in values.categories)|length %}
+    {% set tracks = categories|map(category => category.track.value)|reduce((shown, track) => track in shown ? shown : shown|merge([track]), []) %}
+
+    <h1>New quiz</h1>
 
     {% if open_attempt and open_attempt.isExpiredAt(now) %}
         <p class="alert alert-notice">
@@ -19,85 +31,155 @@
         </p>
     {% endif %}
 
-    <section class="card border-accent">
-        <h2>Timed exam</h2>
-        <p class="hint">
-            {{ timed_exam_length }} mixed simulator questions in {{ timed_exam_minutes }} minutes, as in the real exam.
-            You can go back and flag questions. The verdicts show at the end; the choices below do not apply.
-        </p>
-        {% include 'quiz/_timed_start.html.twig' with {length: timed_exam_length, minutes: timed_exam_minutes} only %}
-    </section>
-
-    <h2 class="mt-8">Your own quiz</h2>
-
-    <form class="setup-form grid gap-4" method="post" action="{{ path('app_quiz_start') }}">
+    {#- One form and one POST. first_step (the first step with an error, else the summary of the user's last setup, else
+        step 1) marks its step is-current-step, so the first paint under html.js-loading shows only that step; the
+        script opens it too and adds is-wizard. -#}
+    <form class="setup-form grid gap-4" method="post" action="{{ path('app_quiz_start') }}" data-wizard data-wizard-first-step="{{ first_step }}">
         <input type="hidden" name="_token" value="{{ csrf_token('quiz-start') }}">
 
-        <fieldset class="card mb-0">
-            <legend class="float-left mb-2 w-full">Source</legend>
-            <div class="grid clear-both gap-1 sm:grid-cols-2">
-                {% for source in sources %}
-                    <label class="choice">
-                        <input type="radio" name="source" value="{{ source.value }}"{% if values.source == source.value %} checked{% endif %}>
-                        {{ source.label }}
-                    </label>
-                {% endfor %}
-            </div>
-            <p class="hint mb-0">Both banks: a certificationy question whose text the simulator also holds is left out.
-                All banks: every bank by scope, plus the ticked certificationy categories (none is fine); a
-                certificationy question whose text another bank holds is left out.</p>
-        </fieldset>
-
-        <fieldset class="card mb-0">
-            <legend class="float-left mb-2 w-full">Simulator scope</legend>
-            <div class="grid clear-both gap-1 sm:grid-cols-2">
-                {% for scope in scopes %}
-                    <label class="choice">
-                        <input type="radio" name="scope" value="{{ scope.value }}"{% if values.scope == scope.value %} checked{% endif %}>
-                        {{ scope.label }}
-                    </label>
-                {% endfor %}
-            </div>
-            <p class="hint mb-0">Simulator, both banks and all banks only. Mixed takes round(n × 10 / 75) PHP questions: 10 of 75, 3 of 20.</p>
-        </fieldset>
-
-        <fieldset class="card mb-0">
-            <legend class="float-left mb-2 w-full">Mode</legend>
-            <div class="grid clear-both gap-1 sm:grid-cols-2">
-                {% for mode in modes %}
-                    <label class="choice">
-                        <input type="radio" name="mode" value="{{ mode.value }}"{% if values.mode == mode.value %} checked{% endif %}>
-                        {{ mode.label }}
-                    </label>
-                {% endfor %}
-            </div>
-            <p class="hint mb-0">Training shows the verdict after each answer. Exam shows it at the end, prefers questions you have not seen and keeps legacy and outdated questions out.</p>
-        </fieldset>
-
-        <fieldset class="card mb-0">
-            <legend class="float-left mb-2 w-full">Certificationy categories</legend>
-            <p class="hint clear-both mt-0">Certificationy and both banks need at least one; all banks may have none. Outdated categories start unticked.</p>
-            {% set shown_track = null %}
-            {% for category in categories %}
-                {% if category.track != shown_track %}
-                    {% set shown_track = category.track %}
-                    <h3 class="category-track mt-4 mb-1 text-sm tracking-wide text-muted uppercase">{{ category.track.value|capitalize }}</h3>
-                {% endif %}
-                <label class="choice">
-                    <input type="checkbox" name="categories[]" value="{{ category.key }}"{% if category.key in values.categories %} checked{% endif %}>
-                    <span class="min-w-0 flex-1">{{ category.label }} <span class="text-muted tabular-nums">({{ category.questionCount }})</span></span>
-                    {% if category.relevance.value != 'current' %}<span class="relevance badge">{{ category.relevance.value }}</span>{% endif %}
-                </label>
+        {#- A done step is a link back to it; the script adds its href and the state text. -#}
+        <ol class="wizard-only wizard-steps" aria-label="Steps">
+            {% for label in step_labels %}
+                <li class="wizard-steps-item" data-wizard-indicator-item><a class="wizard-steps-link" data-wizard-goto="{{ loop.index }}" data-wizard-indicator-link>{{ label }}</a> <span class="wizard-steps-state" data-wizard-indicator-state></span></li>
             {% endfor %}
-        </fieldset>
+        </ol>
 
-        <fieldset class="card mb-0">
-            <legend class="float-left mb-2 w-full">Length</legend>
-            <label class="clear-both mb-1.5 block font-medium" for="length">Questions ({{ min_length }}-{{ max_length }})</label>
-            <input class="sm:max-w-40" type="number" id="length" name="length" min="{{ min_length }}" max="{{ max_length }}" value="{{ values.length }}" placeholder="{{ default_length }}" aria-describedby="length-hint">
-            <p class="hint mb-0" id="length-hint">Empty: {{ default_length }}, or {{ default_long_length }} for exam and mixed runs.</p>
-        </fieldset>
+        <section class="wizard-step{% if 1 == first_step %} is-current-step{% endif %}" id="setup-step-1" data-wizard-step aria-labelledby="setup-step-1-title">
+            <h2 class="wizard-step-title" id="setup-step-1-title" tabindex="-1" data-wizard-heading><span class="visually-hidden">Step 1 of {{ step_count }}: </span>{{ step_titles[0] }}</h2>
+            <fieldset class="card mb-0" data-wizard-required="{{ constant('App\\Quiz\\QuizSetupParser::ERROR_MODE') }}" aria-describedby="setup-mode-error">
+                <legend class="visually-hidden">{{ step_labels[0] }}</legend>
+                {% include 'quiz/_setup_errors.html.twig' with {errors: errors, fields: ['mode']} only %}
+                <p class="field-error wizard-error mb-3" id="setup-mode-error" data-wizard-group-error role="alert" hidden></p>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    {% for mode in modes %}
+                        <label class="option">
+                            <input type="radio" name="mode" value="{{ mode.value }}" data-label="{{ mode.label }}" data-long-length="{{ mode.value in long_default_modes ? 'true' : 'false' }}" data-current-only="{{ mode.isExamRun ? 'true' : 'false' }}"{% if values.mode == mode.value %} checked{% endif %}>
+                            <span class="option-text"><span class="option-title">{{ mode.label }}</span> <span class="option-hint">{{ mode_hints[mode.value] }}</span></span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+        </section>
 
-        <button type="submit" class="btn btn-primary w-full sm:w-auto sm:justify-self-start">Start</button>
+        <section class="wizard-step{% if 2 == first_step %} is-current-step{% endif %}" id="setup-step-2" data-wizard-step aria-labelledby="setup-step-2-title">
+            <h2 class="wizard-step-title" id="setup-step-2-title" tabindex="-1" data-wizard-heading><span class="visually-hidden">Step 2 of {{ step_count }}: </span>{{ step_titles[1] }}</h2>
+            <fieldset class="card mb-0" data-wizard-required="{{ constant('App\\Quiz\\QuizSetupParser::ERROR_SOURCE') }}" aria-describedby="setup-source-error">
+                <legend class="visually-hidden">{{ step_labels[1] }}</legend>
+                {% include 'quiz/_setup_errors.html.twig' with {errors: errors, fields: ['source']} only %}
+                <p class="field-error wizard-error mb-3" id="setup-source-error" data-wizard-group-error role="alert" hidden></p>
+                <div class="grid gap-2 sm:grid-cols-2">
+                    {% for source in sources %}
+                        <label class="option">
+                            <input type="radio" name="source" value="{{ source.value }}" data-label="{{ source.label }}" data-includes-simulator="{{ source.includesSimulator ? 'true' : 'false' }}" data-includes-certificationy="{{ source.includesCertificationy ? 'true' : 'false' }}" data-requires-categories="{{ source.requiresCategories ? 'true' : 'false' }}"{% if values.source == source.value %} checked{% endif %}>
+                            <span class="option-text"><span class="option-title">{{ source.label }}</span> <span class="option-hint">{{ source_hints[source.value] }}</span></span>
+                        </label>
+                    {% endfor %}
+                </div>
+                <p class="hint mb-0">A certificationy question whose text another bank holds is left out.</p>
+            </fieldset>
+
+            {#- Open in the markup (the page without the script). The script opens it for certificationy and both banks,
+                closes it for all banks (which still posts the ticked ones) and hides it for the simulator; a server error
+                keeps it open whatever the source. -#}
+            <details class="category-picker card mt-4 mb-0" data-wizard-categories open>
+                <summary class="category-picker-summary">Certificationy categories <span class="font-normal text-muted" data-wizard-category-count>({{ ticked_count }} ticked)</span> <span class="menu-caret" aria-hidden="true">▾</span></summary>
+                <fieldset class="mt-3" data-wizard-required="{{ constant('App\\Quiz\\QuizSetupParser::ERROR_CATEGORIES') }}" aria-describedby="setup-categories-error">
+                    <legend class="visually-hidden">Certificationy categories</legend>
+                    {% include 'quiz/_setup_errors.html.twig' with {errors: errors, fields: ['categories']} only %}
+                    <p class="hint mt-0">Certificationy and both banks need at least one; all banks may have none. Outdated categories start unticked.</p>
+                    <p class="field-error wizard-error mb-3" id="setup-categories-error" data-wizard-group-error role="alert" hidden></p>
+                    {% for track in tracks %}
+                        <div class="category-track">
+                            <h3 class="category-track-title">{{ track|capitalize }}</h3>
+                            <div class="wizard-only category-bulk">
+                                <button type="button" class="category-bulk-button" data-wizard-tick="all" data-track="{{ track }}">All<span class="visually-hidden"> {{ track|capitalize }} categories</span></button>
+                                <button type="button" class="category-bulk-button" data-wizard-tick="none" data-track="{{ track }}">None<span class="visually-hidden"> of the {{ track|capitalize }} categories</span></button>
+                                <button type="button" class="category-bulk-button" data-wizard-tick="current" data-track="{{ track }}">Current<span class="visually-hidden"> {{ track|capitalize }} categories only</span></button>
+                            </div>
+                        </div>
+                        {% for category in categories|filter(category => category.track.value == track) %}
+                            <label class="choice">
+                                <input type="checkbox" name="categories[]" value="{{ category.key }}" data-track="{{ track }}" data-relevance="{{ category.relevance.value }}" data-count="{{ category.questionCount }}"{% if category.key in values.categories %} checked{% endif %}>
+                                <span class="min-w-0 flex-1">{{ category.label }} <span class="text-muted tabular-nums">({{ category.questionCount }})</span></span>
+                                {% if category.relevance.value != 'current' %}<span class="relevance badge">{{ category.relevance.value }}</span>{% endif %}
+                            </label>
+                        {% endfor %}
+                    {% endfor %}
+                </fieldset>
+            </details>
+        </section>
+
+        {#- The script skips this step for a source without the simulator (certificationy): the scope does not apply. -#}
+        <section class="wizard-step{% if 3 == first_step %} is-current-step{% endif %}" id="setup-step-3" data-wizard-step data-wizard-needs-simulator aria-labelledby="setup-step-3-title">
+            <h2 class="wizard-step-title" id="setup-step-3-title" tabindex="-1" data-wizard-heading><span class="visually-hidden">Step 3 of {{ step_count }}: </span>{{ step_titles[2] }}</h2>
+            <fieldset class="card mb-0" data-wizard-required="{{ constant('App\\Quiz\\QuizSetupParser::ERROR_SCOPE') }}" aria-describedby="setup-scope-error">
+                <legend class="visually-hidden">{{ step_labels[2] }}</legend>
+                {% include 'quiz/_setup_errors.html.twig' with {errors: errors, fields: ['scope']} only %}
+                <p class="field-error wizard-error mb-3" id="setup-scope-error" data-wizard-group-error role="alert" hidden></p>
+                <div class="grid gap-2 sm:grid-cols-3">
+                    {% for scope in scopes %}
+                        <label class="option">
+                            <input type="radio" name="scope" value="{{ scope.value }}" data-label="{{ scope.label }}" data-long-length="{{ scope.value in long_default_scopes ? 'true' : 'false' }}"{% if values.scope == scope.value %} checked{% endif %}>
+                            <span class="option-text"><span class="option-title">{{ scope.label }}</span> <span class="option-hint">{{ scope_hints[scope.value] }}</span></span>
+                        </label>
+                    {% endfor %}
+                </div>
+                <p class="hint mb-0">Simulator, both banks and all banks only. Mixed takes round(n × 10 / 75) PHP questions: 10 of 75, 3 of 20.</p>
+            </fieldset>
+        </section>
+
+        <section class="wizard-step{% if 4 == first_step %} is-current-step{% endif %}" id="setup-step-4" data-wizard-step aria-labelledby="setup-step-4-title">
+            <h2 class="wizard-step-title" id="setup-step-4-title" tabindex="-1" data-wizard-heading><span class="visually-hidden">Step 4 of {{ step_count }}: </span>{{ step_titles[3] }}</h2>
+            {% include 'quiz/_setup_errors.html.twig' with {errors: errors, fields: ['setup']} only %}
+            {% if errors.setup is defined %}
+                <p class="hint" data-wizard-setup-hint>{% if values.mode == exam_mode %}An exam leaves out legacy and outdated questions. {% endif %}Change the <a href="#setup-step-1" data-wizard-goto="1" data-wizard-return>mode</a> or the <a href="#setup-step-2" data-wizard-goto="2" data-wizard-return>banks and categories</a>.</p>
+            {% endif %}
+            <fieldset class="card mb-0" data-wizard-required="{{ constant('App\\Quiz\\QuizSetupParser::ERROR_LENGTH') }}" aria-describedby="setup-length-error">
+                <legend class="visually-hidden">Length</legend>
+                {% include 'quiz/_setup_errors.html.twig' with {errors: errors, fields: ['length']} only %}
+                <p class="field-error wizard-error mb-3" id="setup-length-error" data-wizard-group-error role="alert" hidden></p>
+                <label class="mb-1.5 block font-medium" for="length">Questions ({{ min_length }}-{{ max_length }})</label>
+                <input class="sm:max-w-40" type="number" id="length" name="length" min="{{ min_length }}" max="{{ max_length }}" value="{{ values.length }}" aria-describedby="length-hint" data-wizard-length data-default-length="{{ default_length }}" data-long-default-length="{{ default_long_length }}"{% if errors.length is defined %} aria-invalid="true"{% endif %}>
+                <p class="hint mb-0" id="length-hint">Empty: the default, {{ default_long_length }} for an exam or a mixed run with the simulator, else {{ default_length }}.</p>
+            </fieldset>
+
+            <section class="wizard-only card mt-4 mb-0" aria-labelledby="setup-summary-title" data-wizard-summary>
+                <h3 class="mt-0 mb-2" id="setup-summary-title">Your quiz</h3>
+                {% if is_last_setup %}
+                    <p class="hint mt-0" data-wizard-last-setup>The setup of your last quiz. Change any part, or start it as it is.</p>
+                {% endif %}
+                <dl class="wizard-summary">
+                    {% for row in summary_rows %}
+                        <div class="wizard-summary-row" data-wizard-summary-row="{{ row.key }}">
+                            <dt class="wizard-summary-key">{{ row.label }}</dt>
+                            <dd class="wizard-summary-value" data-wizard-summary-value="{{ row.key }}"></dd>
+                            {% if row.step < step_count %}
+                                <dd class="wizard-summary-change"><a class="tap-link" href="#setup-step-{{ row.step }}" data-wizard-goto="{{ row.step }}" data-wizard-return>Change<span class="visually-hidden"> {{ row.label|lower }}</span></a></dd>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </dl>
+                <p class="wizard-pool-warning mb-0" data-wizard-pool-warning hidden></p>
+            </section>
+        </section>
+
+        {#- Phones: the buttons stay at the bottom of the screen, as on the quiz pages. Back and Next need the script;
+            after a summary Change link, Next reads data-return-label and goes back to the summary. -#}
+        <div class="wizard-actions actions sticky bottom-0 z-20 -mx-4 flex gap-3 border-t border-line bg-surface px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0">
+            <button type="button" class="btn btn-secondary flex-1 sm:flex-none" data-wizard-back hidden>Back</button>
+            <button type="button" class="btn btn-primary flex-1 sm:flex-none" data-wizard-next data-return-label="Back to summary" hidden>Next</button>
+            <button type="submit" class="btn btn-primary flex-1 sm:flex-none" data-wizard-start>Start</button>
+        </div>
     </form>
+
+    {#- The timed exam has a fixed setup and its own form, below the wizard and its buttons, so no Enter or tap meant for
+        the wizard starts it. -#}
+    <section class="timed-offer card mt-8 mb-0" aria-labelledby="timed-offer-title">
+        <h2 id="timed-offer-title">Or the timed exam</h2>
+        <p class="hint">{{ timed_exam_length }} mixed questions from all banks in {{ timed_exam_minutes }} minutes, as in the real exam. You can go back and flag questions. The verdicts show at the end.</p>
+        {% for error in timed_errors %}
+            <p class="alert alert-error" role="alert" tabindex="-1" data-timed-error>{{ error }}</p>
+        {% endfor %}
+        {% include 'quiz/_timed_start.html.twig' with {length: timed_exam_length, minutes: timed_exam_minutes, button_class: 'btn-secondary'} only %}
+    </section>
 {% endblock %}

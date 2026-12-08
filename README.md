@@ -18,6 +18,14 @@ not open it to the internet.
 - Training and exam runs over the 3,127 Symfony and PHP questions of the seven public banks (more with private
   packs), with topic and category filters. The default source, "All banks", takes every bank by scope; the category
   boxes filter only the certificationy questions (with "All banks", none ticked is fine).
+- The new-quiz page is a wizard of four steps: mode, banks (with the certificationy categories), scope and length,
+  with a summary before Start. Certificationy alone skips the scope step. Under "All banks" the categories are a
+  closed list that still counts. A "Change" link opens its step, and Next then goes back to the summary. The page
+  opens at the summary with the setup of your newest training or exam run. Its length shows only when that run had
+  more questions than the default; a shorter run may come from a small pool, so the length stays empty. The timed
+  exam button sits below the wizard, and its error shows there. It stays one form and one POST, and the server checks
+  every value. After an error, the wizard opens at the first step that has one and focuses the message. Without
+  JavaScript, the page shows all steps as one form.
 - Explanations: when a bank explains its answer, the feedback, the attempt review and the question page show it.
   When your fix overrides the answers, it shows as the bank's original explanation.
 - A timed exam: 75 questions of all banks in 90 minutes, with flags, a question grid and a server-side deadline. The page

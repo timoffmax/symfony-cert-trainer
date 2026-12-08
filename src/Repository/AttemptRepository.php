@@ -6,6 +6,7 @@ namespace App\Repository;
 
 use App\Entity\Attempt;
 use App\Entity\User;
+use App\Enum\AttemptMode;
 use App\Enum\AttemptStatus;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -65,6 +66,20 @@ final class AttemptRepository extends ServiceEntityRepository
     {
         // @phpstan-ignore argument.type (phpstan-doctrine's repository stub predates SortDirection, which the ORM's findBy/findOneBy accept)
         return $this->findOneBy(['user' => $user, 'status' => AttemptStatus::Active], ['id' => SortDirection::Descending]);
+    }
+
+    /**
+     * Returns the user's newest attempt of one of the given modes, or null when there is none.
+     *
+     * @param User $user
+     * @param list<AttemptMode> $modes
+     *
+     * @return Attempt|null
+     */
+    public function findNewestOfModes(User $user, array $modes): ?Attempt
+    {
+        // @phpstan-ignore argument.type (phpstan-doctrine's repository stub predates SortDirection, which the ORM's findBy/findOneBy accept)
+        return $this->findOneBy(['user' => $user, 'mode' => $modes], ['id' => SortDirection::Descending]);
     }
 
     /**

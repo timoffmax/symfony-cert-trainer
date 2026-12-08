@@ -2,7 +2,8 @@
 // Usage: node theme-harness.js SCRIPT STORED CLICKS
 // STORED is the stored choice, "-" for none or "blocked" for a localStorage that throws (private mode). CLICKS is a
 // comma-separated list of choices to press, "-" for none. The harness records data-theme right after the load (before
-// DOMContentLoaded), fires DOMContentLoaded and presses the switch's buttons in that order.
+// DOMContentLoaded), fires DOMContentLoaded, then the window's load event, and presses the switch's buttons in that
+// order. It records the js-loading class of <html> before DOMContentLoaded, after it and after the load event.
 'use strict';
 
 const fs = require('fs');
@@ -14,6 +15,8 @@ const isBlocked = ('blocked' === stored);
 const items = new Map();
 const listeners = {};
 const attributes = new Map();
+const classes = new Set();
+const windowListeners = {};
 
 if ((false === isBlocked) && ('-' !== stored)) {
     items.set(STORAGE_KEY, stored);
@@ -34,6 +37,10 @@ const localStorage = {
 const root = {
     setAttribute: (name, value) => { attributes.set(name, value); },
     removeAttribute: (name) => { attributes.delete(name); },
+    classList: {
+        add: (name) => { classes.add(name); },
+        remove: (name) => { classes.delete(name); },
+    },
 };
 const makeButton = (choice) => {
     const button = {
@@ -66,12 +73,21 @@ const document = {
         listeners[type] = [...(listeners[type] ?? []), listener];
     },
 };
-const context = { document, window: { localStorage } };
+const windowStub = {
+    localStorage,
+    addEventListener: (type, listener) => {
+        windowListeners[type] = [...(windowListeners[type] ?? []), listener];
+    },
+};
+const context = { document, window: windowStub };
 
 vm.runInNewContext(fs.readFileSync(scriptPath, 'utf8'), context);
 const themeBeforeReady = attributes.get('data-theme') ?? null;
 const wasHiddenBeforeReady = group.hidden;
+const loadingBeforeReady = classes.has('js-loading');
 (listeners.DOMContentLoaded ?? []).forEach((listener) => listener());
+const loadingAfterReady = classes.has('js-loading');
+(windowListeners.load ?? []).forEach((listener) => listener());
 
 const presses = ('-' === clicks) ? [] : clicks.split(',');
 presses.forEach((choice) => {
@@ -87,4 +103,7 @@ process.stdout.write(JSON.stringify({
     pressed: buttons.filter((button) => ('true' === button.pressed)).map((button) => button.dataset.themeChoice),
     unpressed: buttons.filter((button) => ('false' === button.pressed)).length,
     hidden: group.hidden,
+    loadingBeforeReady,
+    loadingAfterReady,
+    loadingAfterLoad: classes.has('js-loading'),
 }));

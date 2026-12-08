@@ -702,4 +702,151 @@
     .week-cell.is-failing {
         @apply bg-cell-fail-bg;
     }
+
+    /* Quiz setup wizard. The script adds is-wizard to the form; without it the whole form shows and the wizard-only
+       parts (progress, summary) stay hidden. */
+    .setup-form:not(.is-wizard) .wizard-only {
+        @apply hidden;
+    }
+
+    .setup-form.is-wizard .wizard-step:not(.is-current-step) {
+        @apply hidden;
+    }
+
+    /* Until the window's load event (theme.js marks <html> js-loading) only the step the server marked shows, so the
+       first paint is no full form. By then the deferred wizard script has run; if it failed, the whole form shows. */
+    html.js-loading .setup-form:not(.is-wizard) .wizard-step:not(.is-current-step) {
+        @apply hidden;
+    }
+
+    /* The script moves the focus to the step title, which is no control: no focus ring, as on the main element. */
+    .wizard-step-title {
+        @apply mt-0 focus:outline-none;
+    }
+
+    /* After a 422 answer the script focuses the first server error, which is no control: no focus ring. */
+    .setup-error {
+        @apply focus:outline-none;
+    }
+
+    /* The script's error of a step choice left empty (the server's errors are alerts in the same group). */
+    .wizard-error {
+        @apply border border-error-text bg-error-bg text-error-text;
+    }
+
+    .wizard-steps {
+        @apply m-0 grid list-none grid-cols-4 gap-2 p-0;
+    }
+
+    .wizard-steps-item {
+        @apply border-t-4 border-line pt-1.5 text-xs leading-tight font-medium text-muted sm:text-sm;
+    }
+
+    .wizard-steps-item.is-done {
+        @apply border-accent;
+    }
+
+    .wizard-steps-item[aria-current="step"] {
+        @apply border-accent font-bold text-text;
+    }
+
+    .wizard-steps-item.is-skipped {
+        @apply border-dashed;
+    }
+
+    /* A done step's label links back to it; the others are plain text (no href). */
+    .wizard-steps-link {
+        @apply inline-flex min-h-8 items-center;
+    }
+
+    .wizard-steps-link:not([href]) {
+        @apply cursor-default text-inherit no-underline;
+    }
+
+    /* "(done)" is for screen readers only; "(not needed)" shows under a skipped step. */
+    .wizard-steps-state {
+        @apply block font-normal;
+    }
+
+    .wizard-steps-item:not(.is-skipped) .wizard-steps-state {
+        @apply sr-only;
+    }
+
+    /* The certificationy categories: a closed list under all banks, open for certificationy and both banks. */
+    .category-picker-summary {
+        @apply flex min-h-11 items-center gap-2 font-semibold;
+    }
+
+    .category-picker-summary .menu-caret {
+        @apply ml-auto;
+    }
+
+    .category-track {
+        @apply mt-4 mb-1 flex flex-wrap items-center justify-between gap-x-3;
+    }
+
+    .category-track-title {
+        @apply m-0 text-sm tracking-wide text-muted uppercase;
+    }
+
+    .category-bulk {
+        @apply flex gap-1;
+    }
+
+    .category-bulk-button {
+        @apply min-h-11 rounded-lg px-2 text-sm font-medium text-accent hover:bg-subtle;
+    }
+
+    .wizard-pool-warning {
+        @apply mt-3 rounded-lg border border-warn-text px-3 py-2 text-sm text-warn-text;
+    }
+
+    /* A choice of the wizard: a large card with its radio, a title and a hint; the whole card is the label. */
+    .option {
+        @apply flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border-2 border-line bg-surface px-4 py-3 transition-colors hover:border-control-border;
+    }
+
+    .option input {
+        @apply mt-0.5;
+    }
+
+    .option:has(input:checked) {
+        @apply border-accent bg-accent-soft;
+    }
+
+    .option:has(input:focus-visible) {
+        @apply outline-2 outline-offset-2 outline-focus;
+    }
+
+    .option-text {
+        @apply min-w-0 flex-1;
+    }
+
+    .option-title {
+        @apply block font-semibold;
+    }
+
+    .option-hint {
+        @apply block text-sm text-muted;
+    }
+
+    .wizard-summary {
+        @apply m-0 grid;
+    }
+
+    .wizard-summary-row {
+        @apply flex flex-wrap items-center gap-x-3 border-b border-line py-1 last:border-b-0;
+    }
+
+    .wizard-summary-key {
+        @apply w-24 flex-none text-sm font-medium text-muted;
+    }
+
+    .wizard-summary-value {
+        @apply m-0 min-w-0 flex-1 wrap-anywhere;
+    }
+
+    .wizard-summary-change {
+        @apply m-0;
+    }
 }

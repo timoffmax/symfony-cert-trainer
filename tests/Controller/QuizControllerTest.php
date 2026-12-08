@@ -14,11 +14,13 @@ use App\Enum\Bank;
 use App\Enum\FixStatus;
 use App\Enum\Relevance;
 use App\Enum\Track;
+use App\Quiz\QuizSetupOptions;
 use App\Tests\MigratedDatabaseTrait;
 use App\Tests\QuestionFactoryTrait;
 use App\Tests\QuizBrowserTrait;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Response;
@@ -63,6 +65,273 @@ final class QuizControllerTest extends WebTestCase
         self::assertCount(1, $crawler->filter('input[name="categories[]"][value="symfony:Bundles"]'));
         self::assertCount(0, $crawler->filter('input[name="categories[]"][value="symfony:Bundles"][checked]'));
         self::assertSame('', $crawler->filter('input[name="length"]')->attr('value'));
+    }
+
+    public function testSetupPageIsOneFormOfFourWizardStepsThatWorksWithoutTheScript(): void
+    {
+        $crawler = $this->client->request('GET', '/quiz/new');
+        $form = $crawler->filter('form.setup-form');
+
+        self::assertCount(1, $form);
+        self::assertSame('post', $form->attr('method'));
+        self::assertSame('/quiz', $form->attr('action'));
+        self::assertNotNull($form->attr('data-wizard'));
+        self::assertStringNotContainsString('is-wizard', (string)$form->attr('class'));
+        self::assertCount(1, $crawler->filter('script[src*="quiz-wizard"][defer]'));
+        self::assertCount(4, $form->filter('section[data-wizard-step]'));
+        self::assertSame(['Mode', 'Banks', 'Scope', 'Start'], $form->filter('[data-wizard-indicator-item] [data-wizard-indicator-link]')->extract(['_text']));
+        self::assertCount(0, $form->filter('[data-wizard-indicator-link][href]'));
+        self::assertCount(2, $form->filter('#setup-step-1 input[type="radio"][name="mode"]'));
+        self::assertSame(['all', 'simulator', 'certificationy', 'both'], $form->filter('#setup-step-2 input[name="source"]')->extract(['value']));
+        self::assertSame('true', $form->filter('#setup-step-2 input[name="source"][value="both"]')->attr('data-requires-categories'));
+        self::assertSame('false', $form->filter('#setup-step-2 input[name="source"][value="all"]')->attr('data-requires-categories'));
+        self::assertCount(1, $form->filter('#setup-step-2 details[data-wizard-categories][open]'));
+        self::assertSame(['symfony:Bundles', 'symfony:Forms'], $form->filter('#setup-step-2 [data-wizard-categories] input[name="categories[]"]')->extract(['value']));
+        self::assertSame(['outdated', 'current'], $form->filter('input[name="categories[]"]')->extract(['data-relevance']));
+        self::assertCount(3, $form->filter('[data-wizard-tick][data-track="symfony"]'));
+        self::assertSame('(1 ticked)', $form->filter('[data-wizard-category-count]')->text());
+        self::assertCount(3, $form->filter('#setup-step-3[data-wizard-needs-simulator] input[type="radio"][name="scope"]'));
+        self::assertCount(1, $form->filter('#setup-step-4 input[name="length"][data-wizard-length]'));
+        self::assertCount(5, $form->filter('#setup-step-4 [data-wizard-summary] [data-wizard-summary-row]'));
+        self::assertSame(['1', '2', '2', '3'], $form->filter('[data-wizard-summary] [data-wizard-goto][data-wizard-return]')->extract(['data-wizard-goto']));
+        self::assertSame(['setup-mode-error', 'setup-source-error', 'setup-categories-error', 'setup-scope-error', 'setup-length-error'], $form->filter('fieldset[data-wizard-required]')->extract(['aria-describedby']));
+        self::assertSame('The length must be a whole number from 1 to 200, or empty for the default.', $form->filter('#setup-step-4 fieldset[data-wizard-required]')->attr('data-wizard-required'));
+        self::assertSame('Step 2 of 4: Which question banks?', $form->filter('#setup-step-2-title')->text());
+        self::assertSame('true', $form->filter('input[name="mode"][value="exam"]')->attr('data-current-only'));
+        self::assertSame('1', $form->attr('data-wizard-first-step'));
+        self::assertSame(['setup-step-1'], $form->filter('section.wizard-step.is-current-step')->extract(['id']));
+        self::assertSame('true', $form->filter('input[name="mode"][value="exam"]')->attr('data-long-length'));
+        self::assertSame('true', $form->filter('input[name="scope"][value="mixed"]')->attr('data-long-length'));
+        self::assertSame('false', $form->filter('input[name="scope"][value="php"]')->attr('data-long-length'));
+        self::assertCount(4, $form->filter('[data-wizard-heading][tabindex="-1"]'));
+        self::assertSame(['button', 'button'], $form->filter('[data-wizard-back], [data-wizard-next]')->extract(['type']));
+        self::assertSame('Back to summary', $form->filter('[data-wizard-next]')->attr('data-return-label'));
+        self::assertCount(2, $form->filter('[data-wizard-back][hidden], [data-wizard-next][hidden]'));
+        self::assertCount(1, $form->filter('button[type="submit"][data-wizard-start]:not([hidden])'));
+        self::assertCount(0, $form->filter('[data-wizard-server-error]'));
+    }
+
+    public function testTimedExamButtonSitsBelowTheWizardInItsOwnForm(): void
+    {
+        $crawler = $this->client->request('GET', '/quiz/new');
+        $button = $crawler->filter('form.setup-form ~ .timed-offer form.timed-start button[type="submit"]');
+
+        self::assertCount(1, $button);
+        self::assertCount(0, $crawler->filter('form.setup-form button[form]'));
+        self::assertSame(['_token', 'mode'], $crawler->filter('.timed-offer form.timed-start input')->extract(['name']));
+
+        $this->client->submit($button->form());
+
+        self::assertResponseRedirects('/quiz/q/1');
+        $attemptId = $this->fetchInt($this->connection, 'SELECT MAX(id) FROM attempt');
+        self::assertSame(AttemptMode::TimedExam->value, $this->attemptRow($attemptId)['mode']);
+    }
+
+    #[DataProvider('validSetups')]
+    public function testTheSetupFormStartsEveryValidCombination(string $mode, string $scope, string $source): void
+    {
+        $crawler = $this->client->request('GET', '/quiz/new');
+        $form = $crawler->filter('form.setup-form')->form();
+        $values = ['mode' => $mode, 'scope' => $scope, 'source' => $source] + $form->getPhpValues();
+
+        $this->client->request('POST', $form->getUri(), $values);
+
+        self::assertResponseRedirects('/quiz/q/1');
+        $row = $this->attemptRow($this->fetchInt($this->connection, 'SELECT MAX(id) FROM attempt'));
+        $expectedScope = ('certificationy' === $source) ? null : $scope;
+        self::assertSame([$mode, $source, $expectedScope], [$row['mode'], $row['source'], $row['scope']]);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function validSetups(): iterable
+    {
+        foreach (['training', 'exam'] as $mode) {
+            foreach (['symfony', 'php', 'mixed'] as $scope) {
+                foreach (['all', 'simulator', 'certificationy', 'both'] as $source) {
+                    yield "{$mode} {$scope} {$source}" => [$mode, $scope, $source];
+                }
+            }
+        }
+    }
+
+    public function testErrorsShowInsideTheStepOfTheirField(): void
+    {
+        $token = $this->tokenFromPage('/quiz/new', 'form.setup-form input[name="_token"]');
+
+        $crawler = $this->client->request('POST', '/quiz', ['_token' => $token, 'source' => 'both', 'mode' => 'drill', 'length' => 'ten']);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['Choose training or exam.'], $crawler->filter('#setup-step-1 [data-wizard-server-error]')->extract(['_text']));
+        self::assertSame(['Choose a simulator scope.'], $crawler->filter('#setup-step-3 fieldset[data-wizard-required] [data-wizard-server-error]')->extract(['_text']));
+        self::assertSame(['Tick at least one certificationy category.'], $crawler->filter('#setup-step-2 [data-wizard-categories] fieldset [data-wizard-server-error]')->extract(['_text']));
+        self::assertSame(['The length must be a whole number from 1 to 200, or empty for the default.'], $crawler->filter('#setup-step-4 [data-wizard-server-error]')->extract(['_text']));
+        self::assertCount(4, $crawler->filter('[data-wizard-server-error][tabindex="-1"]'));
+        self::assertSame('true', $crawler->filter('#length')->attr('aria-invalid'));
+        self::assertSame('both', $crawler->filter('input[name="source"][checked]')->attr('value'));
+        self::assertStringNotContainsString('is-wizard', (string)$crawler->filter('form.setup-form')->attr('class'));
+    }
+
+    public function testAnEmptyPoolShowsInTheLastStep(): void
+    {
+        $token = $this->tokenFromPage('/quiz/new', 'form.setup-form input[name="_token"]');
+
+        $crawler = $this->client->request('POST', '/quiz', ['_token' => $token, 'source' => 'certificationy', 'mode' => 'exam', 'categories' => ['symfony:Bundles']]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertCount(1, $crawler->filter('[data-wizard-server-error]'));
+        self::assertCount(1, $crawler->filter('#setup-step-4 [data-wizard-server-error]'));
+        self::assertStringStartsWith('An exam leaves out legacy and outdated questions.', $crawler->filter('[data-wizard-setup-hint]')->text());
+        self::assertSame(['1', '2'], $crawler->filter('[data-wizard-setup-hint] a[data-wizard-return]')->extract(['data-wizard-goto']));
+        self::assertSame('4', $crawler->filter('form.setup-form')->attr('data-wizard-first-step'));
+        self::assertCount(0, $crawler->filter('[data-timed-error]'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
+    }
+
+    public function testTheSetupPageOpensWithTheLastTrainingOrExamSetup(): void
+    {
+        $this->startQuiz(['source' => 'certificationy', 'mode' => 'exam', 'categories' => ['symfony:Forms'], 'length' => '3']);
+        $this->startQuiz(['mode' => 'timed_exam']);
+
+        $crawler = $this->client->request('GET', '/quiz/new');
+        $form = $crawler->filter('form.setup-form');
+
+        self::assertSame('4', $form->attr('data-wizard-first-step'));
+        self::assertSame(['setup-step-4'], $form->filter('section.wizard-step.is-current-step')->extract(['id']));
+        self::assertCount(1, $form->filter('[data-wizard-summary] [data-wizard-last-setup]'));
+        self::assertSame('exam', $form->filter('input[name="mode"][checked]')->attr('value'));
+        self::assertSame('certificationy', $form->filter('input[name="source"][checked]')->attr('value'));
+        self::assertSame(['symfony:Forms'], $form->filter('input[name="categories[]"][checked]')->extract(['value']));
+        self::assertSame('symfony', $form->filter('input[name="scope"][checked]')->attr('value'));
+        self::assertSame('', $form->filter('input[name="length"]')->attr('value'));
+    }
+
+    public function testALastSetupWhoseCategoriesAreGoneFallsBackToTheDefaults(): void
+    {
+        $this->startQuiz(['source' => 'certificationy', 'mode' => 'exam', 'categories' => ['symfony:Forms'], 'length' => '3']);
+        $this->connection->executeStatement("UPDATE question SET retired_at = '2026-01-01 00:00:00' WHERE category = 'Forms'");
+
+        $crawler = $this->client->request('GET', '/quiz/new');
+        $form = $crawler->filter('form.setup-form');
+
+        self::assertSame('1', $form->attr('data-wizard-first-step'));
+        self::assertCount(0, $form->filter('[data-wizard-last-setup]'));
+        self::assertSame('training', $form->filter('input[name="mode"][checked]')->attr('value'));
+        self::assertSame('all', $form->filter('input[name="source"][checked]')->attr('value'));
+    }
+
+    public function testTheLastSetupLeavesADefaultLengthEmpty(): void
+    {
+        $this->startQuiz(['source' => 'all', 'scope' => 'symfony', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '10']);
+
+        $crawler = $this->client->request('GET', '/quiz/new');
+
+        self::assertSame('all', $crawler->filter('input[name="source"][checked]')->attr('value'));
+        self::assertSame('', $crawler->filter('input[name="length"]')->attr('value'));
+    }
+
+    public function testATimedExamThatCannotStartShowsItsErrorAtTheTimedExamWithTheDefaultSetup(): void
+    {
+        $token = $this->tokenFromPage('/quiz/new', '.timed-offer form.timed-start input[name="_token"]');
+        $this->connection->executeStatement("UPDATE question SET retired_at = '2026-01-01 00:00:00'");
+
+        $crawler = $this->client->request('POST', '/quiz', ['_token' => $token, 'mode' => 'timed_exam']);
+        $form = $crawler->filter('form.setup-form');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['No question matches this setup.'], $crawler->filter('.timed-offer [data-timed-error]')->extract(['_text']));
+        self::assertSame(['-1'], $crawler->filter('.timed-offer [data-timed-error]')->extract(['tabindex']));
+        self::assertCount(0, $form->filter('[data-wizard-server-error]'));
+        self::assertCount(0, $form->filter('[data-wizard-setup-hint]'));
+        self::assertSame('1', $form->attr('data-wizard-first-step'));
+        self::assertSame('training', $form->filter('input[name="mode"][checked]')->attr('value'));
+        self::assertSame('all', $form->filter('input[name="source"][checked]')->attr('value'));
+        self::assertSame('symfony', $form->filter('input[name="scope"][checked]')->attr('value'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
+    }
+
+    public function testATimedExamThatCannotStartKeepsTheLastSetupInTheWizard(): void
+    {
+        $this->startQuiz(self::EXAM_SYMFONY + ['length' => '3']);
+        $token = $this->tokenFromPage('/quiz/new', '.timed-offer form.timed-start input[name="_token"]');
+        $this->connection->executeStatement("UPDATE question SET retired_at = '2026-01-01 00:00:00'");
+
+        $crawler = $this->client->request('POST', '/quiz', ['_token' => $token, 'mode' => 'timed_exam']);
+        $form = $crawler->filter('form.setup-form');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertCount(1, $crawler->filter('.timed-offer [data-timed-error]'));
+        self::assertSame('4', $form->attr('data-wizard-first-step'));
+        self::assertCount(1, $form->filter('[data-wizard-last-setup]'));
+        self::assertSame('exam', $form->filter('input[name="mode"][checked]')->attr('value'));
+        self::assertSame('simulator', $form->filter('input[name="source"][checked]')->attr('value'));
+    }
+
+    /**
+     * @param array<string, string|list<string>> $fields
+     */
+    #[DataProvider('firstStepsOfErrors')]
+    public function testTheWizardOpensAtTheFirstStepWithAnError(array $fields, string $expected): void
+    {
+        $token = $this->tokenFromPage('/quiz/new', 'form.setup-form input[name="_token"]');
+
+        $crawler = $this->client->request('POST', '/quiz', ['_token' => $token] + $fields);
+        $form = $crawler->filter('form.setup-form');
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($expected, $form->attr('data-wizard-first-step'));
+        self::assertSame(["setup-step-{$expected}"], $form->filter('section.wizard-step.is-current-step')->extract(['id']));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string|list<string>>, string}>
+     */
+    public static function firstStepsOfErrors(): iterable
+    {
+        $firstStep = (string)QuizSetupOptions::FIRST_STEP;
+        $sourceStep = (string)QuizSetupOptions::SOURCE_STEP;
+        $scopeStep = (string)QuizSetupOptions::SCOPE_STEP;
+        $summaryStep = (string)QuizSetupOptions::SUMMARY_STEP;
+
+        yield 'mode and length' => [['source' => 'simulator', 'scope' => 'symfony', 'length' => 'ten'], $firstStep];
+        yield 'categories' => [['source' => 'certificationy', 'mode' => 'training'], $sourceStep];
+        yield 'scope' => [['source' => 'simulator', 'mode' => 'training'], $scopeStep];
+        yield 'length' => [['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training', 'length' => '500'], $summaryStep];
+    }
+
+    public function testTheLastSetupLeavesAPickedCountBelowTheDefaultEmpty(): void
+    {
+        $attemptId = $this->startQuiz(['source' => 'certificationy', 'mode' => 'training', 'categories' => ['symfony:Forms']]);
+
+        $crawler = $this->client->request('GET', '/quiz/new');
+
+        self::assertLessThan(10, $this->attemptRow($attemptId)['length']);
+        self::assertSame('certificationy', $crawler->filter('input[name="source"][checked]')->attr('value'));
+        self::assertSame('', $crawler->filter('input[name="length"]')->attr('value'));
+    }
+
+    public function testTheLastSetupKeepsAPickedCountAboveTheDefault(): void
+    {
+        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '12']);
+
+        $crawler = $this->client->request('GET', '/quiz/new');
+
+        self::assertSame(12, $this->attemptRow($attemptId)['length']);
+        self::assertSame('12', $crawler->filter('input[name="length"]')->attr('value'));
+    }
+
+    public function testTheLastSetupIgnoresAnotherUsersNewerAttempt(): void
+    {
+        $this->startQuiz(['source' => 'certificationy', 'mode' => 'exam', 'categories' => ['symfony:Forms']]);
+        $this->logIn('other');
+        $this->startQuiz(self::TRAINING_SYMFONY);
+        $this->logIn();
+
+        $crawler = $this->client->request('GET', '/quiz/new');
+
+        self::assertSame('exam', $crawler->filter('input[name="mode"][checked]')->attr('value'));
+        self::assertSame('certificationy', $crawler->filter('input[name="source"][checked]')->attr('value'));
     }
 
     public function testQuestionShowsCheckboxesWithNoAnswerCountAndNoVerdict(): void
@@ -426,7 +695,7 @@ final class QuizControllerTest extends WebTestCase
         $this->client->request('POST', '/quiz', ['_token' => $token, 'source' => 'certificationy', 'mode' => 'training', 'length' => '500']);
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
-        self::assertSelectorTextContains('.alert-error', 'Tick at least one certificationy category.');
+        self::assertSelectorTextContains('#setup-step-2 .alert-error', 'Tick at least one certificationy category.');
         self::assertSame('500', $this->client->getCrawler()->filter('input[name="length"]')->attr('value'));
         self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
     }

@@ -95,6 +95,15 @@ final class ThemeScriptTest extends TestCase
         yield 'dark, then system' => ['dark,system', ['theme' => null, 'stored' => null, 'pressed' => ['system']]];
     }
 
+    public function testTheRootIsMarkedLoadingUntilTheWindowLoadEvent(): void
+    {
+        $result = $this->runScript(self::NOTHING_STORED, self::NO_PRESS);
+
+        self::assertTrue($result['loadingBeforeReady']);
+        self::assertTrue($result['loadingAfterReady']);
+        self::assertFalse($result['loadingAfterLoad']);
+    }
+
     public function testBlockedStorageStillSwitchesTheTheme(): void
     {
         $result = $this->runScript(self::BLOCKED_STORAGE, 'dark');

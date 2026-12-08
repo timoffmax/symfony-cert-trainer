@@ -1,4 +1,4 @@
-{#- Starts the timed exam: a fixed setup (75 mixed simulator questions, 90 minutes), so the form posts only its mode.
+{#- Starts the timed exam: a fixed setup (75 mixed questions from all banks, 90 minutes), so the form posts only its mode.
     button_class: btn-primary by default, btn-secondary where another button is the main one. -#}
 <form class="timed-start" method="post" action="{{ path('app_quiz_start') }}">
     <input type="hidden" name="_token" value="{{ csrf_token('quiz-start') }}">

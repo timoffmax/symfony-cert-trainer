@@ -11,6 +11,7 @@ use App\Entity\QuestionFix;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptSource;
 use App\Enum\FixStatus;
+use App\Quiz\AnswerMark;
 use App\Quiz\ItemGrader;
 use App\Quiz\ItemPresenter;
 use App\Quiz\Scorer;
@@ -51,6 +52,7 @@ final class ItemPresenterTest extends TestCase
         self::assertSame(Verdict::NotGraded, $view->verdict);
         self::assertSame([false, false, false, false], $this->correctMarks($view->answers));
         self::assertSame([false, true, false, false], $this->selectedMarks($view->answers));
+        self::assertSame([AnswerMark::NotPicked, AnswerMark::Picked, AnswerMark::NotPicked, AnswerMark::NotPicked], $this->marks($view->answers));
         self::assertNull($view->docUrl);
         self::assertNull($view->fixStatus);
         self::assertNull($view->fixNote);
@@ -66,6 +68,17 @@ final class ItemPresenterTest extends TestCase
         self::assertSame(Verdict::Wrong, $view->verdict);
         self::assertTrue($view->wasScored);
         self::assertSame([true, false, true, false], $this->correctMarks($view->answers));
+        self::assertSame([AnswerMark::PickedCorrect, AnswerMark::NotPicked, AnswerMark::Missed, AnswerMark::NotPicked], $this->marks($view->answers));
+    }
+
+    public function testRevealedPickOfAWrongAnswerIsMarkedWrong(): void
+    {
+        $question = $this->makeQuestion('q', [true, false, false, false]);
+        $item = $this->gradedItem($question, ['q-b']);
+
+        $view = $this->presenter->present($item, null, revealsAnswers: true);
+
+        self::assertSame([AnswerMark::Missed, AnswerMark::PickedWrong, AnswerMark::NotPicked, AnswerMark::NotPicked], $this->marks($view->answers));
     }
 
     public function testLettersFollowTheShownAnswerOrder(): void
@@ -139,6 +152,7 @@ final class ItemPresenterTest extends TestCase
 
         self::assertSame(Verdict::NotGraded, $view->verdict);
         self::assertSame([false, false, false, false], $this->correctMarks($view->answers));
+        self::assertSame([AnswerMark::Picked, AnswerMark::NotPicked, AnswerMark::NotPicked, AnswerMark::NotPicked], $this->marks($view->answers));
     }
 
     /**
@@ -174,7 +188,17 @@ final class ItemPresenterTest extends TestCase
      */
     private function correctMarks(array $answers): array
     {
-        return array_map(static fn (ShownAnswer $answer): bool => $answer->isCorrect, $answers);
+        return array_map(static fn (ShownAnswer $answer): bool => in_array($answer->mark, [AnswerMark::PickedCorrect, AnswerMark::Missed], strict: true), $answers);
+    }
+
+    /**
+     * @param list<ShownAnswer> $answers
+     *
+     * @return list<AnswerMark>
+     */
+    private function marks(array $answers): array
+    {
+        return array_map(static fn (ShownAnswer $answer): AnswerMark => $answer->mark, $answers);
     }
 
     /**

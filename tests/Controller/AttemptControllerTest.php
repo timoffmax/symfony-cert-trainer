@@ -72,6 +72,28 @@ final class AttemptControllerTest extends WebTestCase
         self::assertSame(self::FIX_DOC_URL, $crawler->filter('.doc-link a')->attr('href'));
     }
 
+    public function testReviewMarksTheWrongPickAndTheMissedAnswer(): void
+    {
+        $attempt = $this->storeAttempt($this->entityManager, [[$this->questions['first'], ['first-b']]]);
+        $attemptId = (int)$attempt->getId();
+
+        $crawler = $this->client->request('GET', "/attempts/{$attemptId}");
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Wrong', $crawler->filter('article.verdict-wrong .verdict-banner .verdict')->text());
+        $marks = $this->answerMarks($crawler);
+        ksort($marks);
+        self::assertSame(
+            [
+                'Answer a of first' => 'missed: Correct answer, you missed it',
+                'Answer b of first' => 'picked-wrong: Your answer, wrong',
+                'Answer c of first' => 'not-picked: ',
+                'Answer d of first' => 'not-picked: ',
+            ],
+            $marks,
+        );
+    }
+
     public function testReviewOfAnOpenAttemptIsNotFound(): void
     {
         $attempt = $this->storeAttempt($this->entityManager, [[$this->questions['first'], ['first-a']]], status: AttemptStatus::Active);

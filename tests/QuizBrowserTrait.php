@@ -162,4 +162,22 @@ trait QuizBrowserTrait
 
         return $result;
     }
+
+    /**
+     * Reads each graded answer row as "<mark>: <label>" by its answer text.
+     *
+     * @return array<string, string>
+     */
+    private function answerMarks(Crawler $crawler): array
+    {
+        $rows = $crawler->filter('.answers-graded li')->each(static function (Crawler $row): array {
+            $mark = str_replace('answer-mark mark-', '', (string)$row->attr('class'));
+            $label = $row->filter('.mark-label');
+            $labelText = (0 === $label->count()) ? '' : $label->text();
+
+            return [$row->filter('.answer-text')->text(), "{$mark}: {$labelText}"];
+        });
+
+        return array_column($rows, 1, 0);
+    }
 }

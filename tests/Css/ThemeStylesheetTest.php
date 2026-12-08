@@ -80,10 +80,14 @@ final class ThemeStylesheetTest extends TestCase
             ['--accent', '--bg'], ['--accent', '--surface'], ['--on-accent', '--accent'],
             ['--error-text', '--bg'], ['--error-text', '--error-bg'],
             ['--warn-text', '--bg'], ['--warn-text', '--surface'], ['--stale-text', '--bg'],
+            ['--correct-text', '--bg'], ['--correct-text', '--correct-bg'], ['--on-correct', '--correct-line'],
+            ['--text', '--wrong-bg'], ['--error-text', '--wrong-bg'], ['--on-wrong', '--error-text'],
+            ['--warn-text', '--correct-bg'], ['--warn-text', '--error-bg'],
         ];
         $graphics = [
             ['--focus', '--bg'], ['--focus', '--surface'], ['--correct-line', '--bg'], ['--error-text', '--bg'],
             ['--bar-fail', '--surface'], ['--bar-pass', '--surface'],
+            ['--correct-line', '--correct-bg'],
         ];
 
         foreach ([self::LIGHT, self::DARK] as $theme) {

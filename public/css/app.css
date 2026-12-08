@@ -16,6 +16,10 @@
     --stale-text: #b45309;
     --correct-line: #2e7d32;
     --correct-bg: #e8f5e9;
+    --correct-text: #1b5e20;
+    --on-correct: #fff;
+    --wrong-bg: #fbd5d5;
+    --on-wrong: #fff;
     --badge-bg: #eee;
     --overridden-bg: #dbeafe;
     --disputed-bg: #fef3c7;
@@ -45,6 +49,10 @@
     --stale-text: #f5a45c;
     --correct-line: #66bb6a;
     --correct-bg: #1e3a22;
+    --correct-text: #8fd694;
+    --on-correct: #0b1220;
+    --wrong-bg: #4a1d20;
+    --on-wrong: #0b1220;
     --badge-bg: #2c2f35;
     --overridden-bg: #1e3354;
     --disputed-bg: #3d3416;
@@ -72,6 +80,10 @@
         --stale-text: #f5a45c;
         --correct-line: #66bb6a;
         --correct-bg: #1e3a22;
+        --correct-text: #8fd694;
+        --on-correct: #0b1220;
+        --wrong-bg: #4a1d20;
+        --on-wrong: #0b1220;
         --badge-bg: #2c2f35;
         --overridden-bg: #1e3354;
         --disputed-bg: #3d3416;
@@ -364,18 +376,122 @@ button.danger {
     white-space: pre-wrap;
 }
 
+/* The bank question page (questions/show) marks its correct answers. */
 .answers-review li.is-correct {
     background: var(--correct-bg);
-}
-
-.answers-review li.is-selected:not(.is-correct) {
-    background: var(--error-bg);
 }
 
 .mark {
     margin-left: 0.5rem;
     font-size: 0.85rem;
     color: var(--muted);
+}
+
+/* Graded items: the verdict banner and every answer state show a colour, a symbol and a text. */
+.verdict-banner {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0 0 0.5rem;
+    padding: 0.4rem 0.75rem;
+    border: 2px solid var(--line);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 1.1rem;
+}
+
+.verdict-correct .verdict-banner {
+    border-color: var(--correct-line);
+    background: var(--correct-bg);
+    color: var(--correct-text);
+}
+
+.verdict-wrong .verdict-banner,
+.verdict-unanswered .verdict-banner {
+    border-color: var(--error-text);
+    background: var(--error-bg);
+    color: var(--error-text);
+}
+
+.verdict-symbol,
+.mark-symbol {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.verdict-correct .verdict-symbol,
+.mark-picked-correct .mark-symbol {
+    background: var(--correct-line);
+    color: var(--on-correct);
+}
+
+.verdict-wrong .verdict-symbol,
+.verdict-unanswered .verdict-symbol,
+.mark-picked-wrong .mark-symbol {
+    background: var(--error-text);
+    color: var(--on-wrong);
+}
+
+.answers-graded li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    border: 2px solid var(--line);
+}
+
+.answers-graded .answer-text {
+    flex: 1;
+}
+
+.mark-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.answers-graded li.mark-picked-correct {
+    border-color: var(--correct-line);
+    background: var(--correct-bg);
+}
+
+.mark-picked-correct .mark-label,
+.mark-missed .mark-label {
+    color: var(--correct-text);
+}
+
+.answers-graded li.mark-picked-wrong {
+    border-color: var(--error-text);
+    background: var(--wrong-bg);
+    box-shadow: inset 4px 0 0 var(--error-text);
+    font-weight: 700;
+}
+
+.mark-picked-wrong .mark-label {
+    color: var(--error-text);
+    font-weight: 700;
+}
+
+.answers-graded li.mark-missed {
+    border-style: dashed;
+    border-color: var(--correct-line);
+}
+
+.mark-missed .mark-symbol {
+    border: 2px dashed var(--correct-line);
+    color: var(--correct-text);
+}
+
+.answers-graded li.mark-picked {
+    border-color: var(--accent);
 }
 
 .attempts {

@@ -19,6 +19,9 @@ Use the app only on your own computer or on a trusted LAN. Do not use the same p
 - A timed exam: 75 questions in 90 minutes, with flags, a question grid and a server-side deadline. The page
   countdown also counts the time the computer slept; the server deadline always decides.
 - Per-topic statistics by ISO week, timed-exam scores against a pass mark of 70% (not official), and coverage.
+- Clear answer feedback: a Correct or Wrong banner, and each answer marked with a colour, a symbol and a text
+  (your answer correct, your answer wrong, or a correct answer you missed). A timed exam shows the marks only in
+  its review.
 - Weak questions and a drill run over them.
 - Corrections of bad bank answers (disputed, overridden or excluded). A correction rescores the past answers.
 - JSON export and import of the corrections, and daily SQLite backups in production.

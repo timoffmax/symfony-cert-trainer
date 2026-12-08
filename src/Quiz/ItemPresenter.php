@@ -84,16 +84,38 @@ final readonly class ItemPresenter
         $selectedKeys = $item->getSelectedKeys() ?? [];
         $correctKeys = $item->getCorrectKeysAtGrading() ?? [];
         $answerOrder = $item->getAnswerOrder();
+        $isGraded = $revealsAnswers && $item->isGraded();
 
         foreach ($answerOrder as $index => $key) {
             $letter = substr(self::LETTERS, $index, 1);
             $text = $answersByKey[$key]['text'] ?? '';
             $isSelected = in_array($key, $selectedKeys, strict: true);
             $isCorrect = $revealsAnswers && in_array($key, $correctKeys, strict: true);
-            $result[] = new ShownAnswer($letter, $key, $text, $isSelected, $isCorrect);
+            $mark = $this->mark($isSelected, $isCorrect, $isGraded);
+            $result[] = new ShownAnswer($letter, $key, $text, $isSelected, $mark);
         }
 
         return $result;
+    }
+
+    /**
+     * Returns the answer's mark; with no grade shown, a picked answer is only the owner's choice.
+     *
+     * @param bool $isSelected
+     * @param bool $isCorrect
+     * @param bool $isGraded
+     *
+     * @return AnswerMark
+     */
+    private function mark(bool $isSelected, bool $isCorrect, bool $isGraded): AnswerMark
+    {
+        return match (true) {
+            ($isSelected && $isCorrect) => AnswerMark::PickedCorrect,
+            ($isSelected && $isGraded) => AnswerMark::PickedWrong,
+            $isSelected => AnswerMark::Picked,
+            $isCorrect => AnswerMark::Missed,
+            default => AnswerMark::NotPicked,
+        };
     }
 
     /**

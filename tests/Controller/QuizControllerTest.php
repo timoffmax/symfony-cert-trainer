@@ -82,9 +82,39 @@ final class QuizControllerTest extends WebTestCase
         $crawler = $this->client->followRedirect();
         self::assertSelectorTextContains('.verdict', 'Correct');
         self::assertSame(self::DOC_URL, $crawler->filter('.doc-link a')->attr('href'));
-        self::assertCount(count($this->correctKeys(1)), $crawler->filter('.mark-correct'));
+        self::assertCount(count($this->correctKeys(1)), $crawler->filter('.mark-picked-correct'));
+        self::assertCount(0, $crawler->filter('.mark-picked-wrong, .mark-missed'));
+        self::assertSame('✓', $crawler->filter('.verdict-banner .verdict-symbol[aria-hidden="true"]')->text());
+        self::assertSame('Your answer, correct', $crawler->filter('.mark-picked-correct .mark-label')->first()->text());
         self::assertSame(1, $this->itemRow(1)['is_correct']);
         self::assertSame(1, $this->itemRow(1)['was_scored']);
+    }
+
+    public function testTrainingFeedbackMarksTheWrongPickTheMissedAnswerAndTheRightPick(): void
+    {
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        [$picked, $missed] = $this->correctKeys(1);
+        [$wrong, $neutral] = $this->wrongKeys(1);
+
+        $this->answer(1, [$picked, $wrong]);
+
+        $crawler = $this->client->followRedirect();
+        self::assertSame('Wrong', $crawler->filter('.verdict-banner .verdict')->text());
+        self::assertSame('✗', $crawler->filter('.verdict-banner .verdict-symbol[aria-hidden="true"]')->text());
+        self::assertCount(1, $crawler->filter('article.verdict-wrong'));
+        $expected = [
+            $this->answerText($picked) => 'picked-correct: Your answer, correct',
+            $this->answerText($missed) => 'missed: Correct answer, you missed it',
+            $this->answerText($wrong) => 'picked-wrong: Your answer, wrong',
+            $this->answerText($neutral) => 'not-picked: ',
+        ];
+        $marks = $this->answerMarks($crawler);
+        ksort($expected);
+        ksort($marks);
+        self::assertSame($expected, $marks);
+        self::assertSame('✗', $crawler->filter('.mark-picked-wrong .mark-symbol[aria-hidden="true"]')->text());
+        self::assertSame('✓', $crawler->filter('.mark-missed .mark-symbol[aria-hidden="true"]')->text());
+        self::assertSame('', $crawler->filter('.mark-not-picked .mark-symbol')->text());
     }
 
     public function testTrainingAnswerCannotBeChangedOnceGiven(): void
@@ -155,6 +185,7 @@ final class QuizControllerTest extends WebTestCase
         self::assertResponseRedirects('/quiz/q/2');
         $page = $this->client->followRedirect();
         self::assertCount(0, $page->filter('.verdict'));
+        self::assertCount(0, $page->filter('.verdict-banner, .answer-mark, .mark-label, .mark-symbol'));
         self::assertCount(1, $page->filter('.position-grid a.is-flagged'));
 
         $this->answer(2, $this->wrongKeys(2), ['go' => 'previous']);
@@ -173,6 +204,7 @@ final class QuizControllerTest extends WebTestCase
         $review = $this->client->followRedirect();
         self::assertSelectorTextContains('.pass-line', 'Pass line 70% (unofficial)');
         self::assertSame(['Correct', 'Wrong', 'Not answered'], $review->filter('.verdict')->each(static fn (Crawler $node): string => $node->text()));
+        self::assertCount(count($this->correctKeys(3)), $review->filter('article.verdict-unanswered .mark-missed'));
         self::assertCount(1, $review->filter('.flag-mark'));
     }
 
@@ -457,6 +489,15 @@ final class QuizControllerTest extends WebTestCase
         }
 
         $entityManager->flush();
+    }
+
+    private function answerText(string $key): string
+    {
+        $separator = (int)strrpos($key, '-');
+        $name = substr($key, 0, $separator);
+        $letter = substr($key, $separator + 1);
+
+        return "Answer {$letter} of {$name}";
     }
 
     private function countActive(): int

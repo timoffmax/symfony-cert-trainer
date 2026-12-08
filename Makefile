@@ -26,6 +26,8 @@ COVERAGE_INI := -d pcov.enabled=1 -d xdebug.mode=coverage
 COVERAGE_DIR := var/coverage
 # The minimum line coverage in percent: the value measured in the dev/Dockerfile image, rounded down, minus 1.
 COVERAGE_MIN ?= 97
+# PHPStan's workers need more than the default 128M of a stock php.ini (CI runners).
+PHPSTAN_MEMORY ?= 1G
 SHELLCHECK ?= shellcheck
 SHELL_SCRIPTS := bin/deploy deploy/install.sh deploy/render-site deploy/ensure-running \
 	tools/php tools/composer tools/fetch-composer tools/fetch-frankenphp tools/sha256
@@ -123,7 +125,7 @@ schema:
 # PHPStan reads the test container (phpstan.dist.neon), so the test cache is warmed up first.
 phpstan:
 	$(CONSOLE) cache:warmup --env=test --quiet
-	$(QA_RUN) vendor/bin/phpstan analyse
+	$(QA_RUN) vendor/bin/phpstan analyse --memory-limit=$(PHPSTAN_MEMORY)
 
 cs:
 	$(QA_RUN) vendor/bin/php-cs-fixer check --diff

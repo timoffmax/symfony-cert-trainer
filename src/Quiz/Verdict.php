@@ -28,4 +28,19 @@ enum Verdict: string
             self::NotGraded => 'Not graded',
         };
     }
+
+    /**
+     * Returns the symbol the verdict banner shows before the name; the name carries its meaning for screen readers.
+     *
+     * @return string
+     */
+    public function symbol(): string
+    {
+        return match ($this) {
+            self::Correct => '✓',
+            self::Wrong => '✗',
+            self::Unanswered => '–',
+            self::NotGraded => '',
+        };
+    }
 }

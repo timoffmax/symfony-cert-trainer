@@ -10,20 +10,20 @@ namespace App\Quiz;
 final readonly class ShownAnswer
 {
     /**
-     * Takes the shown values; isCorrect is false whenever the page may not reveal the answers.
+     * Takes the shown values; the mark tells no grade whenever the page may not reveal the answers.
      *
      * @param string $letter
      * @param string $key
      * @param string $text
      * @param bool $isSelected
-     * @param bool $isCorrect
+     * @param AnswerMark $mark
      */
     public function __construct(
         public string $letter,
         public string $key,
         public string $text,
         public bool $isSelected,
-        public bool $isCorrect,
+        public AnswerMark $mark,
     ) {
     }
 }

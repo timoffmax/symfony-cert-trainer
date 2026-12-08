@@ -9,6 +9,8 @@
         "php": ">=8.4",
         "ext-ctype": "*",
         "ext-iconv": "*",
+        "ext-mbstring": "*",
+        "ext-pdo_sqlite": "*",
         "doctrine/doctrine-bundle": "^3",
         "doctrine/doctrine-migrations-bundle": "^4",
         "doctrine/orm": "^3",
@@ -30,11 +32,7 @@
             "symfony/runtime": true
         },
         "bump-after-update": true,
-        "sort-packages": true,
-        "platform": {
-            "php": "8.6.0",
-            "ext-pdo_sqlite": "8.6.0"
-        }
+        "sort-packages": true
     },
     "autoload": {
         "psr-4": {

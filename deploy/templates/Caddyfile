@@ -25,11 +25,13 @@ http://:@PORT@ {
 	respond @outside 403
 	root * @APP_ROOT@/app/public
 	encode zstd gzip
+	# The app sets the same three headers itself (src/EventListener/SecurityHeadersListener.php). Here "?" sets a
+	# header only when the response has none, so the app's value wins and a static file or the 403 above still gets it.
 	header {
 		-Server
-		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
-		X-Content-Type-Options nosniff
-		Referrer-Policy no-referrer
+		?Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy no-referrer
 	}
 	php_server
 }

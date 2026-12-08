@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Deploy;
 
+use App\EventListener\SecurityHeadersListener;
 use App\Tests\TempDirectoryTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -173,6 +174,16 @@ final class DeployFilesTest extends TestCase
         self::assertStringContainsString("\tadmin off\n", $caddyfile);
         self::assertStringContainsString("\tauto_https off\n", $caddyfile);
         self::assertStringContainsString('root * ' . self::APP_ROOT . '/app/public', $caddyfile);
+    }
+
+    public function testCaddyfileSetsTheSecurityHeadersOfTheAppOnlyWhenMissing(): void
+    {
+        $caddyfile = (string)file_get_contents($this->rendered('Caddyfile'));
+
+        foreach (SecurityHeadersListener::HEADERS as $name => $value) {
+            $line = (str_contains($value, ' ')) ? "\t\t?{$name} \"{$value}\"\n" : "\t\t?{$name} {$value}\n";
+            self::assertStringContainsString($line, $caddyfile);
+        }
     }
 
     public function testRenderWritesTheProdTrustedHosts(): void

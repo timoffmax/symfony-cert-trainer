@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run Composer: the host "composer" when there is one, else the pinned tools/composer.phar (tools/fetch-composer)
 # through $PHP (default: tools/php). COMPOSER_PHAR=1 forces the pinned phar. Run it with --no-scripts: the
-# Symfony scripts call PHP_BINARY, which is the FrankenPHP binary here (make setup runs those steps itself).
+# Symfony scripts call PHP_BINARY, which is the FrankenPHP binary here.
 set -eu
 
 TOOLS="$(cd "$(dirname "$0")" && pwd)"

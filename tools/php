@@ -3,7 +3,7 @@
 FRANKENPHP="$(dirname "$0")/frankenphp"
 
 if [ ! -x "$FRANKENPHP" ]; then
-  printf 'tools/php: %s is missing: run tools/fetch-frankenphp (or make setup)\n' "$FRANKENPHP" >&2
+  printf 'tools/php: %s is missing: run tools/fetch-frankenphp\n' "$FRANKENPHP" >&2
   exit 1
 fi
 

@@ -29,7 +29,7 @@ local_asset() {
   esac
 
   if [ -z "$asset" ]; then
-    die "FrankenPHP $VERSION has no binary for $system/$machine: use a host PHP 8.4+ with pdo_sqlite and mbstring (make setup PHP=php)"
+    die "FrankenPHP $VERSION has no binary for $system/$machine: the pinned FrankenPHP (bin/deploy, PHP=tools/php) needs Linux x86_64 or aarch64, or macOS arm64; dev runs use the host PHP"
   fi
 
   printf '%s\n' "$asset"

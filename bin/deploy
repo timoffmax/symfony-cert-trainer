@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Deploy cert-trainer to a Linux server with systemd. It builds the committed HEAD (git archive, then composer
-# install --no-dev) in var/deploy-build, renders the units, the Caddyfile, the cron and .env.prod.local from the site
-# file (deploy/site.env, git-ignored; keys in deploy/site.env.example) into the build, then compares the build with
-# the server through an rsync dry run (rsync -n). It logs in to DEPLOY_HOST of the site file as uid 0.
+# install --no-dev on the pinned FrankenPHP of tools/php) in var/deploy-build, renders the units, the Caddyfile, the
+# cron and .env.prod.local from the site file (deploy/site.env, git-ignored; keys in deploy/site.env.example) into
+# the build, then compares the build with the server through an rsync dry run (rsync -n). It logs in to DEPLOY_HOST
+# of the site file as uid 0.
 #
 #   bin/deploy                            build and dry run only: shows what would change, changes nothing
 #   bin/deploy --apply                    build and dry run again; stops when rsync would delete a file; else the
@@ -32,7 +33,7 @@ LOCAL_BINARY="$PROJECT_DIR/tools/frankenphp"
 BINARY_CACHE="$PROJECT_DIR/var/frankenphp"
 SUM_FILE=deploy/frankenphp.sha256sums
 MAIN_UNIT=cert-trainer.service
-# Left out of the build: the tests, the dev server config, the dev tools and the Docker dev files.
+# Left out of the build: the tests, the dev tools and the Docker dev files.
 BUILD_EXCLUDED=(tests dev tools phpunit.dist.xml compose.yaml)
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10)
 APPLY=no
@@ -65,7 +66,7 @@ parse_args() {
     case "$arg" in
       --apply) APPLY=yes ;;
       --allow-deleting) ALLOW_DELETING=yes ;;
-      *) sed -n '2,22p' "$0"; exit 2 ;;
+      *) sed -n '2,23p' "$0"; exit 2 ;;
     esac
   done
 
@@ -114,9 +115,12 @@ build() {
   # The private packs are git-ignored: they come from the working copy, not from the tree.
   "$PROJECT_DIR/deploy/copy-private-banks" "$PROJECT_DIR" "$APP_BUILD"
 
-  # No scripts: the cache is built on the server (cert-trainer.service ExecStartPre), never in the build.
-  "$PROJECT_DIR/tools/composer" install --working-dir="$APP_BUILD" --no-dev --no-scripts --no-progress \
-    --no-interaction --optimize-autoloader --classmap-authoritative
+  # The pinned composer.phar under the pinned PHP (tools/php: PHP 8.6 with pdo_sqlite, as on the server), so the
+  # platform check is the one of production. No scripts: the cache is built on the server (cert-trainer.service
+  # ExecStartPre), never in the build.
+  "$PROJECT_DIR/tools/fetch-frankenphp"
+  PHP="" COMPOSER_PHAR=1 "$PROJECT_DIR/tools/composer" install --working-dir="$APP_BUILD" \
+    --no-dev --no-scripts --no-progress --no-interaction --optimize-autoloader --classmap-authoritative
   say "render the site files from $SITE_ENV"
   "$APP_BUILD/deploy/render-site" render "$SITE_ENV" "$APP_BUILD"
   binary="$(server_binary)"

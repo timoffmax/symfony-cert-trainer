@@ -1,8 +1,9 @@
-# Optional dev server in Docker: docker compose up, then open http://127.0.0.1:8790 and log in as admin / change-me-now.
-# The project folder is mounted at /app; vendor/ and var/ (the dev database) are the same as for "make serve".
+# Optional dev server for a computer without PHP: docker compose up, then open http://127.0.0.1:8000 and log in as
+# admin / change-me-now. The project folder is mounted at /app, so vendor/ and var/ (the dev database) are the same as
+# on the host. It runs the README "Quick start" commands with the PHP and Composer of the image (dev/Dockerfile).
 # Run it as your own user, so the files it writes stay yours: HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up
 # (not UID and GID: bash and zsh do not let a command set them). The quality checks run in the same image:
-# docker compose run --rm --user "$(id -u):$(id -g)" app make qa PHP=php QA_PHP=php
+# docker compose run --rm --user "$(id -u):$(id -g)" app make qa
 services:
   app:
     build: dev
@@ -18,7 +19,9 @@ services:
       COMPOSER_HOME: /app/var/composer
     # Published on the loopback address of the host only: the app inside listens on all container interfaces.
     ports:
-      - "127.0.0.1:${PORT:-8790}:8790"
+      - "127.0.0.1:${PORT:-8000}:8000"
     command: >-
-      sh -c 'make setup PHP=php FRANKENPHP=frankenphp
-      && exec make serve PHP=php FRANKENPHP=frankenphp HOST=0.0.0.0'
+      sh -c 'composer install --no-interaction
+      && php bin/console doctrine:migrations:migrate --no-interaction
+      && php bin/console app:bank:import --if-changed
+      && exec php -S 0.0.0.0:8000 -t public'

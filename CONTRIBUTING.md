@@ -7,11 +7,12 @@ that departs from either gives the reason in its description.
 
 ## Runtime
 
-- PHP is the pinned FrankenPHP build (PHP 8.6.0, with pdo_sqlite): always use `tools/php ...` (for example
-  `tools/php bin/console`, `tools/php vendor/bin/phpunit`) or the make targets (`make test`, `make lint`,
-  `make console ARGS=...`). A host PHP works only through `PHP=php` and only with pdo_sqlite and mbstring.
-- Composer: `tools/composer` (the host `composer` when it exists, else the pinned phar through `tools/php`).
-  Use `--no-scripts`; `config.platform` pins php 8.6.0 and ext-pdo_sqlite.
+- PHP 8.4.1 or later (with pdo_sqlite, mbstring, ctype, iconv and xml) and Composer 2: `php bin/console ...`,
+  `php bin/phpunit`, `composer ...`, or the make targets (`make test`, `make lint`, `make console ARGS=...`). The
+  setup is README "Quick start". Composer's platform check cannot see a missing mbstring (the polyfill stands in for
+  it), but PHPUnit needs the extension.
+- Production runs on a pinned FrankenPHP binary (`tools/php`). Only `bin/deploy` and the CI job
+  `production-runtime` use it: README "The production runtime".
 - Packages: the Symfony components in docs/plan.md "Packages", plus doctrine/orm, doctrine/doctrine-bundle,
   doctrine/doctrine-migrations-bundle and phpunit/phpunit. Dev tools: PHPStan (with its symfony, doctrine, phpunit,
   strict-rules and deprecation-rules extensions), PHP-CS-Fixer and Rector. Discuss a new package in an issue first.
@@ -44,5 +45,5 @@ that departs from either gives the reason in its description.
 2. Run `make coverage` (it needs a PHP with pcov or Xdebug). The line coverage must stay at `COVERAGE_MIN` or above.
 3. If you changed a shell script, run `make shellcheck`.
 
-PHPStan, PHP-CS-Fixer and Rector need a regular PHP CLI 8.4 or later (`QA_PHP`, default `php`), not the FrankenPHP
-binary. Without a host PHP, run the checks in the dev image (README "Quality checks"). CI runs the same checks.
+PHPStan, PHP-CS-Fixer and Rector run under `QA_PHP` (default `php`). Without a host PHP, run the checks in the dev
+image (README "Quality checks"). CI runs the same checks.

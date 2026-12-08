@@ -36,35 +36,46 @@ Use the app only on your own computer or on a trusted LAN. Do not use the same p
 
 ## Quick start (dev mode)
 
-Requirements: Linux (x86_64 or aarch64) or macOS (arm64), `make`, `curl`, `git` and `sha256sum` or `shasum`.
-You do not need a PHP or Composer on the computer. `make setup` needs internet access: it downloads about
-170 MB (the FrankenPHP binary, then `composer.phar` if there is no host Composer, and the packages).
+Requirements:
+
+- PHP 8.4.1 or later with the pdo_sqlite, mbstring, ctype, iconv and xml extensions.
+  `composer check-platform-reqs --lock` names each missing extension but mbstring. The app runs without mbstring
+  on `symfony/polyfill-mbstring`, and Composer counts that package as the extension. PHPUnit needs the real
+  extension: `php -m` lists it when it is there.
+- Composer 2.
+- Optional: the [Symfony CLI](https://symfony.com/download) for `symfony serve`. The PHP built-in server works
+  too.
 
 ```bash
 git clone https://github.com/timoffmax/symfony-cert-trainer.git
 cd symfony-cert-trainer
-make setup
-make serve
+composer install
+php bin/console doctrine:migrations:migrate -n
+php bin/console app:bank:import
+symfony serve
 ```
 
-Then open http://127.0.0.1:8790 and log in as `admin` with the password `change-me-now`. The app then asks for a
-new password (see "Accounts").
+Without the Symfony CLI, run `php -S 127.0.0.1:8000 -t public` as the last step. Then open the address that the
+server shows (http://127.0.0.1:8000 for `php -S`) and log in as `admin` with the password `change-me-now`. The app
+then asks for a new password (see "Accounts").
 
-`make setup` does these steps. You can run it again; it keeps what is already there.
+- `composer install` installs the packages. Then the Symfony Flex scripts clear the cache and install the assets.
+- The migrations create the dev database (`var/data_dev.sqlite`) and the `admin` account.
+- `app:bank:import` reads the question banks into the database. Run it again after a bank changes.
+- The dev `APP_SECRET` is in `.env.dev`, as the Symfony recipe writes it. To use another value, put an
+  `APP_SECRET=...` line in `.env.dev.local` (git-ignored).
 
-1. It downloads the pinned FrankenPHP 1.14.1 binary (PHP 8.6) to `tools/frankenphp` and checks its sha256
-   against `deploy/frankenphp.sha256sums`. `tools/php` runs PHP from this binary.
-2. It writes a random dev `APP_SECRET` to `.env.dev.local` (git-ignored), if there is none.
-3. It installs the Composer packages. It uses the host `composer` if there is one. Else it downloads the
-   pinned `composer.phar` (checked against `tools/composer.sha256sums`) and runs it with `tools/php`.
-4. It creates the dev database (`var/data_dev.sqlite`), runs the migrations (they create the `admin` account) and
-   imports the banks.
+Production runs on FrankenPHP, see "Deploy to a Linux server".
 
-Options:
+### Make shortcuts (optional)
 
-- `PHP=php`: use a host PHP 8.4 or later with pdo_sqlite and mbstring instead of the pinned binary. Use it
-  on macOS x86_64: FrankenPHP has no binary for it. Without FrankenPHP, `make serve` runs the PHP built-in server.
-- `HOST` and `PORT`: `make serve` listens on 127.0.0.1:8790 by default.
+The `Makefile` runs the same commands with the `php`, `composer` and `symfony` of your `PATH`:
+
+- `make setup`: `composer install`, the migrations and `app:bank:import --if-changed`. You can run it again.
+- `make serve`: `symfony serve` on 127.0.0.1:8000, or `php -S` on the same address without the Symfony CLI.
+  `symfony serve` picks its own PHP, so `PHP=` does not apply to it. When port 8000 is busy, it takes another
+  port: open the address that it prints.
+- Options: `PHP`, `COMPOSER` and `SYMFONY` (other commands), `HOST` and `PORT` (the address of `make serve`).
 
 To open the dev app from another computer, give the address that the other computer uses:
 
@@ -73,29 +84,31 @@ make serve HOST=0.0.0.0 TRUSTED_HOSTS='^192\.0\.2\.10$'
 ```
 
 **WARNING: with HOST=0.0.0.0, every computer that can reach this one can open the dev app. The dev mode has debug
-pages and plain http. Do this only on a trusted LAN.** Without `TRUSTED_HOSTS`, the app refuses every host name
-but `localhost` and `127.0.0.1` (http 400).
+pages, and `php -S` uses plain http. Do this only on a trusted LAN.** Without `TRUSTED_HOSTS`, the app refuses
+every host name but `localhost` and `127.0.0.1` (http 400).
+
+The committed dev `APP_SECRET` in `.env.dev` is public. Before you open the dev app to the LAN, put your own value in
+`.env.dev.local`: `APP_SECRET=` plus the output of `php -r 'echo bin2hex(random_bytes(16));'`.
 
 ### Docker (optional)
 
-`compose.yaml` runs the same dev setup in the official `dunglas/frankenphp:1.14.1-php8.6.0` image
-(`dev/Dockerfile` adds make, git, unzip, the zip and mbstring extensions and pcov). The project folder is mounted,
-so the container and `make serve` share `vendor/` and `var/`.
+Use Docker when the computer has no PHP. `compose.yaml` runs the quick start commands in the dev image
+(`dev/Dockerfile`: PHP 8.6 with Composer, make, git, the zip and mbstring extensions and pcov). The project folder
+is mounted, so the container and the host share `vendor/` and `var/`.
 
 ```bash
 HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up --build
 ```
 
-Then open http://127.0.0.1:8790 and log in as `admin` / `change-me-now`. The port is published on the loopback address of the host only. Use
-`HOST_UID` and `HOST_GID`, not `UID` and `GID`: bash does not let a command set `UID`.
+Then open http://127.0.0.1:8000 and log in as `admin` / `change-me-now`. The port is published on the loopback
+address of the host only. Use `HOST_UID` and `HOST_GID`, not `UID` and `GID`: bash does not let a command set `UID`.
 
 ## Development
 
-- `make test`: the phpunit tests (no network; each run uses its own SQLite file). The timer test runs
-  `public/js/timer.js` under Node.js and is skipped when `node` is not installed.
+- `php bin/phpunit` (or `make test`): the phpunit tests (no network; each run uses its own SQLite file). The timer
+  test runs `public/js/timer.js` under Node.js and is skipped when `node` is not installed.
 - `make lint`: run `make schema`, then lint the container, the Twig templates and the YAML config.
-- `make console ARGS='debug:router'`: any `bin/console` command.
-- `tools/composer ...`: Composer (add `--no-scripts`; the Symfony scripts call the FrankenPHP binary as PHP).
+- `php bin/console debug:router` (or `make console ARGS='debug:router'`): any `bin/console` command.
 
 ### Quality checks
 
@@ -112,22 +125,22 @@ Run `make qa` before you open a pull request. It runs `lint`, `composer-check`, 
 | `make coverage` | Run phpunit with coverage into `var/coverage` (clover and HTML). It fails below `COVERAGE_MIN` percent of the lines. |
 | `make shellcheck` | Run shellcheck on the shell scripts in `bin/`, `deploy/` and `tools/`. It skips when shellcheck is not installed. |
 
-PHPStan, PHP-CS-Fixer and Rector run under `QA_PHP` (default: `php`), a regular PHP CLI 8.4 or later. These tools
-start their worker processes through `PHP_BINARY`, and the FrankenPHP binary cannot do that. `make coverage` needs
-a PHP with pcov or Xdebug.
+PHPStan, PHP-CS-Fixer and Rector run under `QA_PHP` (default: `php`) with Xdebug off. `make coverage` needs a PHP
+with pcov or Xdebug.
 
 The dev image has all of these tools. To run the checks in it:
 
 ```bash
-docker compose run --rm --user "$(id -u):$(id -g)" app make qa PHP=php QA_PHP=php
-docker compose run --rm --user "$(id -u):$(id -g)" app make coverage PHP=php
+docker compose run --rm --user "$(id -u):$(id -g)" app make qa
+docker compose run --rm --user "$(id -u):$(id -g)" app make coverage
 ```
 
 CI (`.github/workflows/ci.yml`) runs on each push and pull request. It has four jobs:
 
-- `tests-runtime`: `make lint` and `make test` on the pinned FrankenPHP binary (sha256 checked).
+- `tests`: the quick start commands (`composer install`, the migrations, the bank import), then phpunit, on PHP 8.4
+  and 8.5.
 - `quality`: `make qa` and `make coverage` in the dev image. The coverage report is a build artifact.
-- `compat`: `make test PHP=php` on PHP 8.4 and 8.5.
+- `production-runtime`: `make lint` and `make test` on the production runtime (see "The production runtime").
 - `shellcheck`: `make shellcheck`.
 
 Commands of the app:
@@ -150,13 +163,13 @@ The app reads these environment variables. `.env` holds the dev defaults. Put lo
 | Variable | Default (dev) | Meaning |
 |---|---|---|
 | `APP_ENV` | `dev` | `dev`, `test` or `prod`. |
-| `APP_SECRET` / `APP_SECRET_FILE` | random, in `.env.dev.local` | The kernel secret. In prod, a file (`APP_SECRET_FILE`). |
+| `APP_SECRET` / `APP_SECRET_FILE` | in `.env.dev` | The kernel secret. `.env.dev.local` can override it. In prod, a file (`APP_SECRET_FILE`). |
 | `DATABASE_URL` | `var/data_dev.sqlite` | The SQLite database. Only SQLite is supported. |
 | `TRUSTED_HOSTS` | `^(localhost\|127\.0\.0\.1)$` | The Host header allowlist (regular expression). |
 | `REGISTRATION_ENABLED` | `1` | `1`: anyone who can open the app can create an account at `/register`. `0`: `/register` answers 404 and the login page shows no sign-up link. `deploy/site.env` has no key for it yet, so a deployment keeps `1`. |
 | `BACKUP_DIR` | `var/backups` | The folder of `app:db:backup`. |
 | `APP_TIMEZONE` | `UTC` | The time zone of the statistics weeks (an IANA name). The database uses UTC: the kernel sets the PHP default time zone to UTC at boot, whatever `date.timezone` says. In prod, the `APP_TIMEZONE` key of the site file. |
-| `DEFAULT_URI` | `http://127.0.0.1:8790` | The base URL for URLs made in console commands. |
+| `DEFAULT_URI` | `http://127.0.0.1:8000` | The base URL for URLs made in console commands. |
 
 ## Accounts
 
@@ -184,16 +197,23 @@ removed, so the app cannot reach other local services on the server either), LAN
 system and private credentials. The units target systemd 249 and later. The comments in
 `deploy/templates/cert-trainer.service` give the reason for each directive.
 
-You need ssh access as uid 0 to the server, `rsync` on both computers and `setpriv` (util-linux) on the server.
-All site values come from a site file.
+The app sends the security headers (Content-Security-Policy, X-Content-Type-Options, Referrer-Policy) on every
+response, in dev too (`src/EventListener/SecurityHeadersListener.php`). The production Caddyfile sets the same
+headers again as a second layer, so that static files and the LAN refusal (403) have them as well.
+
+You need ssh access as uid 0 to the server, `rsync` on both computers, `setpriv` (util-linux) on the server, and
+`curl` and `sha256sum` or `shasum` on this computer. All site values come from a site file.
+
+The build computer (this computer) must be one that FrankenPHP has a binary for: Linux x86_64, Linux aarch64 or
+macOS arm64 (`deploy/frankenphp.sha256sums`). `bin/deploy` installs the packages under that binary.
 
 1. Copy `deploy/site.env.example` to `deploy/site.env` (git-ignored) and set the values: the ssh host, the CPU of
    the server, the app folder, the fixed LAN address, the port, the LAN networks, the trusted hosts, the
    folders of other apps that the units must not see and the time zone.
 2. Make sure that the router always gives the server the same address. The Caddyfile binds to that address.
 3. Commit your code. `bin/deploy` deploys the committed HEAD only.
-4. Run `bin/deploy`. It builds HEAD in `var/deploy-build` (`git archive`, then `composer install --no-dev`) and
-   renders the units, the Caddyfile, the cron and `.env.prod.local` from the site file. Then it shows an rsync dry
+4. Run `bin/deploy`. It builds HEAD in `var/deploy-build` (`git archive`, then `composer install --no-dev` on the
+   production runtime) and renders the units, the Caddyfile, the cron and `.env.prod.local` from the site file. Then it shows an rsync dry
    run. It changes nothing on the server.
 5. Run `bin/deploy --apply`. If rsync would delete a file, it stops. Examine the deletions, then run
    `bin/deploy --apply --allow-deleting`.
@@ -222,6 +242,24 @@ mounts after systemd loads its units. It runs as the name of uid 0, which `insta
 `getent passwd 0`.
 
 `install.sh` creates `credentials/app_secret` one time (32 random bytes). A new `app_secret` ends all sessions.
+
+### The production runtime
+
+Production runs the app on one static FrankenPHP binary: FrankenPHP 1.14.1 with PHP 8.6.0 and pdo_sqlite. The dev
+setup does not need it.
+
+- `tools/fetch-frankenphp` downloads the pinned binary for this computer to `tools/frankenphp` (git-ignored) and
+  checks its sha256 against `deploy/frankenphp.sha256sums`. FrankenPHP has binaries for Linux x86_64 and aarch64
+  and for macOS arm64. `tools/php` runs PHP from this binary, for example `tools/php bin/console about`.
+- `tools/composer` runs the host `composer`, or the pinned `composer.phar` through `tools/php` when there is no
+  host Composer or when `COMPOSER_PHAR=1` is set. `tools/fetch-composer` downloads the phar and checks it against
+  `tools/composer.sha256sums`. Add `--no-scripts`: under `tools/php`, `PHP_BINARY` is the FrankenPHP binary, and
+  the Symfony scripts cannot run it.
+- `bin/deploy` installs the packages of the build with the pinned `composer.phar` under `tools/php`, so the Composer
+  platform check is the one of the server. It copies the binary for `SERVER_ARCH` to `<APP_ROOT>/bin/frankenphp`.
+- To run the checks of the CI job `production-runtime`: `tools/fetch-frankenphp`, then `make lint PHP=tools/php`
+  and `make test PHP=tools/php`. PHPStan, PHP-CS-Fixer and Rector never run under `tools/php`: they start their
+  worker processes through `PHP_BINARY`.
 
 ### Backups
 
@@ -262,8 +300,8 @@ that keeps no correct answer is stored as disputed.
 | `deploy/render-site`, `deploy/install.sh`, `deploy/ensure-running` | Rendering, server install and the cron check. |
 | `deploy/site.env.example` | The keys of the git-ignored site file. |
 | `bin/deploy` | Build, render and rsync to the server. |
-| `dev/` | The dev Caddyfile and the Docker dev and CI image. |
-| `tools/` | `php`, `composer`, the download scripts with their pinned checksums and `coverage-check.php`. |
+| `dev/` | The Docker dev and CI image (`dev/Dockerfile`). |
+| `tools/` | The production runtime (`php`, `composer`, the download scripts with their pinned checksums) and `coverage-check.php`. |
 | `.github/workflows/` | The CI workflow. |
 | `docs/plan.md` | The original design note. |
 

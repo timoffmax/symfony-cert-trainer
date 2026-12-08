@@ -1,19 +1,20 @@
-# Dev tasks. PHP is the pinned FrankenPHP static build (tools/php, the same binary as in production), unless
-# PHP=php names a host PHP 8.4+ with pdo_sqlite and mbstring. FRANKENPHP is the web server of "make serve".
-PHP ?= tools/php
-FRANKENPHP ?= tools/frankenphp
+# Optional dev shortcuts (README "Quick start" lists the plain commands). PHP and COMPOSER are the regular CLI tools:
+# PHP 8.4.1+ with pdo_sqlite and mbstring, and Composer 2. Production runs on FrankenPHP: README "Deploy".
+PHP ?= php
+COMPOSER ?= composer
+SYMFONY ?= symfony
 HOST ?= 127.0.0.1
-PORT ?= 8790
+PORT ?= 8000
 CONSOLE := $(PHP) bin/console
-COMPOSER := PHP="$(PHP)" tools/composer
-PINNED_PHP := tools/php
-DEV_STATE := $(CURDIR)/var/caddy
-DEV_SECRET_FILE := .env.dev.local
 LOOPBACK_HOSTS := 127.0.0.1 localhost
-PHP_CHECK := exit(((PHP_VERSION_ID >= 80400) && extension_loaded('pdo_sqlite') && extension_loaded('mbstring')) ? 0 : 1);
+# "make serve": the Symfony CLI web server when it is installed (it reads .symfony.local.yaml and picks its own PHP,
+# so PHP does not apply; PORT is only its preferred port), else php -S.
+SYMFONY_FOUND = $(shell command -v $(SYMFONY) 2>/dev/null)
+SERVE_SYMFONY = $(SYMFONY) serve --listen-ip=$(HOST) --port=$(PORT)
+SERVE_BUILTIN = $(PHP) -S $(HOST):$(PORT) -t public
 
-# QA_PHP runs PHPStan, PHP-CS-Fixer and Rector: a regular PHP CLI 8.4+. These tools start their worker processes
-# through PHP_BINARY, and the FrankenPHP binary under tools/php cannot serve as PHP_BINARY. Xdebug is off for them.
+# QA_PHP runs PHPStan, PHP-CS-Fixer and Rector with Xdebug off. It must be a regular PHP CLI (never tools/php):
+# these tools start their worker processes through PHP_BINARY.
 QA_PHP ?= php
 QA_RUN := $(QA_PHP) -d xdebug.mode=off
 # The schema check migrates this throwaway SQLite file (deleted before and after, with its -wal and -shm files).
@@ -30,12 +31,14 @@ SHELLCHECK ?= shellcheck
 SHELL_SCRIPTS := bin/deploy deploy/install.sh deploy/render-site deploy/ensure-running \
 	tools/php tools/composer tools/fetch-composer tools/fetch-frankenphp tools/sha256
 
-.PHONY: help setup runtime secret vendor database banks serve console test lint schema \
+.PHONY: help setup vendor database banks serve console test lint schema \
 	phpstan cs cs-fix rector rector-fix composer-check coverage qa shellcheck deploy-dry-run
 
 help:
-	@echo "make setup                         runtime, Composer packages, dev database (with the admin account), banks"
-	@echo "make serve [HOST=...] [PORT=...]   serve the app (default http://127.0.0.1:8790)"
+	@echo "make setup                         Composer packages, dev database (with the admin account), banks"
+	@echo "make serve [HOST=...] [PORT=...]   symfony serve, else php -S (default 127.0.0.1:8000)"
+	@echo "                                   symfony serve picks its own PHP (PHP= does not apply) and, when"
+	@echo "                                   PORT is busy, another port: open the address that it prints"
 	@echo "make test [ARGS='--filter X']      run phpunit"
 	@echo "make lint                          lint the container, the templates, the config and the schema"
 	@echo "make schema                        migrate a temp database, then validate the Doctrine mapping on it"
@@ -48,30 +51,15 @@ help:
 	@echo "make shellcheck                    shellcheck the shell scripts (skipped without shellcheck)"
 	@echo "make console ARGS='debug:router'   run bin/console"
 	@echo "make deploy-dry-run                build HEAD and show the rsync dry run to the server (bin/deploy)"
-	@echo "Options: PHP=php (a host PHP 8.4+ with pdo_sqlite and mbstring), FRANKENPHP=frankenphp, TRUSTED_HOSTS='^...$$'"
-	@echo "         QA_PHP=php (the PHP of PHPStan, PHP-CS-Fixer and Rector; never the FrankenPHP binary)"
+	@echo "Options: PHP=... COMPOSER=... SYMFONY=... (the CLI tools), TRUSTED_HOSTS='^...$$'"
+	@echo "         QA_PHP=... (the PHP of PHPStan, PHP-CS-Fixer and Rector; default: php)"
 
-setup: runtime secret vendor database banks
-	@echo "Ready. Run \"make serve\", open http://$(HOST):$(PORT) and log in as \"admin\" with \"change-me-now\" (the app asks for a new password)."
+setup: vendor database banks
+	@echo "Ready. Run \"make serve\" and log in as \"admin\" with \"change-me-now\" (the app asks for a new password)."
 
-# The pinned binary is fetched only when it is the PHP or the web server.
-runtime:
-	@if [ "$(PHP)" = "$(PINNED_PHP)" ]; then tools/fetch-frankenphp; fi
-	@if [ "$(PHP)" != "$(PINNED_PHP)" ] && [ "$(FRANKENPHP)" = "tools/frankenphp" ]; then tools/fetch-frankenphp \
-		|| echo "No FrankenPHP binary: make serve uses the PHP built-in server." >&2; fi
-	@$(PHP) -r "$(PHP_CHECK)" || { echo "$(PHP) is not PHP 8.4+ with pdo_sqlite and mbstring" >&2; exit 1; }
-
-# A random dev kernel secret in the git-ignored .env.dev.local, written once.
-secret:
-	@if ! grep -qs '^APP_SECRET=.' $(DEV_SECRET_FILE); then umask 077 \
-		&& printf 'APP_SECRET=%s\n' "$$($(PHP) -r 'echo bin2hex(random_bytes(16));')" >> $(DEV_SECRET_FILE) \
-		&& echo "Wrote a random APP_SECRET to $(DEV_SECRET_FILE)."; fi
-
-# No Composer scripts: they run PHP_BINARY, which is the FrankenPHP binary under tools/php. The steps follow here.
+# Composer runs the Symfony Flex auto-scripts (cache:clear, assets:install) after the install.
 vendor:
-	$(COMPOSER) install --no-scripts --no-interaction --no-progress
-	$(CONSOLE) cache:clear
-	$(CONSOLE) assets:install public
+	$(COMPOSER) install --no-interaction
 
 database:
 	$(CONSOLE) doctrine:migrations:migrate --no-interaction --allow-no-migration
@@ -79,14 +67,9 @@ database:
 banks:
 	$(CONSOLE) app:bank:import --if-changed
 
-# Caddy keeps its own state under var/caddy, not in the home dir. Without FrankenPHP, the PHP built-in server runs.
 serve:
 	@case " $(LOOPBACK_HOSTS) " in *" $(HOST) "*) ;; *) echo "WARNING: HOST=$(HOST) is not loopback: other computers can reach the dev app over plain http. Set TRUSTED_HOSTS to the address or name they use." >&2 ;; esac
-	@if command -v $(FRANKENPHP) >/dev/null 2>&1; then \
-		CERT_TRAINER_PUBLIC=$(CURDIR)/public CERT_TRAINER_HOST=$(HOST) CERT_TRAINER_PORT=$(PORT) \
-		XDG_DATA_HOME=$(DEV_STATE)/data XDG_CONFIG_HOME=$(DEV_STATE)/config \
-		$(FRANKENPHP) run --config dev/Caddyfile --adapter caddyfile; fi
-	@if ! command -v $(FRANKENPHP) >/dev/null 2>&1; then $(PHP) -S $(HOST):$(PORT) -t public; fi
+	$(if $(SYMFONY_FOUND),$(SERVE_SYMFONY),$(SERVE_BUILTIN))
 
 console:
 	$(CONSOLE) $(ARGS)

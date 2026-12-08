@@ -194,7 +194,7 @@ Also:
 ## Dev setup
 
 - Run Composer on the host PHP, with `config.platform.ext-pdo_sqlite` faked.
-- Run DB code through `tools/frankenphp php-cli` (git-ignored): `make console`, `make test` and `make serve` on 127.0.0.1:8790.
+- Run DB code through `tools/frankenphp php-cli` (git-ignored): `make console`, `make test` and `make serve` on 127.0.0.1:8790. (2026-12-08: dev now uses the host PHP and `symfony serve` on port 8000; README "Quick start".)
 - Run `make test-unit` on the host PHP with Xdebug (picker, scorer, readers, mappers).
 - Tests use SQLite in a temp file, MockClock and no network.
 

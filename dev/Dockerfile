@@ -1,7 +1,12 @@
-# Dev and CI image for compose.yaml and the "quality" CI job: the official FrankenPHP 1.14.1 image with PHP 8.6.0,
-# plus make, git and unzip for Composer, the zip extension that Composer needs to unpack the packages, mbstring for
-# PHPUnit and pcov for "make coverage". pcov is off by default; "make coverage" switches it on (-d pcov.enabled=1).
+# Dev and CI image for compose.yaml and the "quality" CI job: a PHP 8.6.0 CLI (the official FrankenPHP 1.14.1
+# image, the PHP of production), plus Composer, make, git and unzip, the zip extension that Composer needs to unpack
+# the packages, mbstring for PHPUnit and pcov for "make coverage". pcov is off by default; "make coverage" switches it
+# on (-d pcov.enabled=1).
 FROM dunglas/frankenphp:1.14.1-php8.6.0
+
+# Composer 2.11.3, the release of tools/composer.sha256sums, from the official Composer image. The digest pins
+# the image index of the tag (docker buildx imagetools inspect composer/composer:2.11.3-bin).
+COPY --from=composer/composer:2.11.3-bin@sha256:2990de2e55e336422625cdac47b76dcf66a19e5b624d9c8b2f2c30a016242a58 /composer /usr/local/bin/composer
 
 # pcov 1.0.12 (the newest release) does not build on PHP 8.6, so it is built from a pinned commit of its repository
 # (git checks the commit id). The build tools ($PHPIZE_DEPS) stay: make is one of them.

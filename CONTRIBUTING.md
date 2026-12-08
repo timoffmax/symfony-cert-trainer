@@ -55,6 +55,8 @@ that departs from either gives the reason in its description.
 1. Run `make qa`. It runs the lint, the Composer checks, PHPStan, PHP-CS-Fixer, Rector and the tests.
 2. Run `make coverage` (it needs a PHP with pcov or Xdebug). The line coverage must stay at `COVERAGE_MIN` or above.
 3. If you changed a shell script, run `make shellcheck`.
+4. Each push to `master` whose checks pass releases the next patch version. For a feature, add a line that is only
+   `[minor]` to the commit message; for a change that breaks something, a line `[major]`.
 
 PHPStan, PHP-CS-Fixer and Rector run under `QA_PHP` (default `php`). Without a host PHP, run the checks in the dev
 image (README "Quality checks"). CI runs the same checks.

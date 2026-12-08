@@ -30,7 +30,7 @@ PHPSTAN_MEMORY ?= 1G
 SHELLCHECK ?= shellcheck
 SHELL_SCRIPTS := bin/deploy deploy/install.sh deploy/render-site deploy/ensure-running \
 	tools/php tools/composer tools/fetch-composer tools/fetch-frankenphp tools/fetch-tailwind tools/sha256 \
-	tools/blocking-deletions
+	tools/blocking-deletions tools/next-version
 
 .PHONY: help setup vendor database banks css css-watch serve console test lint schema \
 	phpstan cs cs-fix rector rector-fix composer-check coverage qa shellcheck deploy-dry-run

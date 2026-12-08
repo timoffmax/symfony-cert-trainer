@@ -1,6 +1,7 @@
 # CI: the README "Quick start" steps and the tests on PHP 8.4 and 8.5, the quality checks and the coverage in the
-# dev/Dockerfile image, the tests on the pinned production runtime (FrankenPHP), and shellcheck. No job needs a
-# secret. Each action is pinned to a commit.
+# dev/Dockerfile image, the tests on the pinned production runtime (FrankenPHP), and shellcheck. On master, a release
+# job then tags and publishes the next version; only it gets a token that can write (contents: write). No job needs
+# a secret. Each action is pinned to a commit.
 name: CI
 
 on:
@@ -190,3 +191,37 @@ jobs:
 
       - name: make shellcheck
         run: make shellcheck
+
+  # On a push to master whose jobs all passed: tag the next version (tools/next-version: v1.0.0, then a patch per
+  # push, a [minor] or [major] line in a commit message for more) and publish a GitHub release with generated notes.
+  release:
+    name: Release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [tests, quality, production-runtime, shellcheck]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Next version
+        id: version
+        run: |
+          tag="$(tools/next-version)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      # An empty tag means a plain vX.Y.Z tag already holds HEAD (a re-run, or a newer release that includes HEAD).
+      - name: Publish the release
+        if: steps.version.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes

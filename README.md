@@ -173,13 +173,17 @@ docker compose run --rm --user "$(id -u):$(id -g)" app make qa
 docker compose run --rm --user "$(id -u):$(id -g)" app make coverage
 ```
 
-CI (`.github/workflows/ci.yml`) runs on each push and pull request. It has four jobs:
+CI (`.github/workflows/ci.yml`) runs on each push and pull request. It has four check jobs and a release job:
 
 - `tests`: the quick start commands (`composer install`, the migrations, the bank import), then phpunit, on PHP 8.4
   and 8.5.
 - `quality`: `make qa` and `make coverage` in the dev image. The coverage report is a build artifact.
 - `production-runtime`: `make lint` and `make test` on the production runtime (see "The production runtime").
 - `shellcheck`: `make shellcheck`.
+- `release`: on a push to `master` whose checks all passed, it tags the next version and publishes a GitHub release
+  with notes generated from the commits. `tools/next-version` gives the tag: `v1.0.0` first, then the next patch.
+  A commit message line that is only `[minor]` or `[major]` raises that part instead. A push whose run was cancelled
+  or failed releases nothing; the next release includes its commits.
 
 Commands of the app:
 

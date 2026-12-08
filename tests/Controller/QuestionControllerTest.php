@@ -94,6 +94,7 @@ final class QuestionControllerTest extends WebTestCase
         self::assertSame(['cache'], $this->listedKeys('/questions?fix=excluded'));
         self::assertSame([], $this->listedKeys('/questions?fix=stale'));
         self::assertSame(['form', 'percent', 'cache', 'php'], $this->listedKeys('/questions?retired=1'));
+        self::assertSame(['form', 'percent', 'cache'], $this->listedKeys('/questions?retired=maybe'));
     }
 
     public function testStaleFixIsListedUnderNeedsReview(): void

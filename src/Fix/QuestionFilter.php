@@ -73,7 +73,9 @@ final readonly class QuestionFilter
         $searchValue = $query->getString(self::FIELD_SEARCH);
         $trimmedSearch = trim($searchValue);
         $search = mb_substr($trimmedSearch, 0, self::SEARCH_MAX_LENGTH);
-        $includesRetired = $query->getBoolean(self::FIELD_RETIRED);
+        $retiredValue = $query->getString(self::FIELD_RETIRED);
+        $retired = filter_var($retiredValue, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        $includesRetired = (true === $retired);
         $pageValue = $query->getString(self::FIELD_PAGE);
         $page = self::FIRST_PAGE;
         $bank = Bank::tryFrom($bankValue);

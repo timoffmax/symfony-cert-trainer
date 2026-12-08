@@ -401,6 +401,24 @@ final readonly class BankImporter
     }
 
     /**
+     * Returns the imported values that an insert, update or revival needs.
+     *
+     * @param QuestionChange $change
+     *
+     * @return ImportedQuestion
+     */
+    private function importedOf(QuestionChange $change): ImportedQuestion
+    {
+        $result = $change->imported;
+
+        if (null === $result) {
+            throw new UnexpectedValueException('The change has no imported values.');
+        }
+
+        return $result;
+    }
+
+    /**
      * Copies the new values into the stored row.
      *
      * @param QuestionChange $change
@@ -412,6 +430,24 @@ final readonly class BankImporter
         $imported = $this->importedOf($change);
         $question = $this->questionOf($change);
         $question->applyImport($imported);
+    }
+
+    /**
+     * Returns the stored row that an update, revival or retirement needs.
+     *
+     * @param QuestionChange $change
+     *
+     * @return Question
+     */
+    private function questionOf(QuestionChange $change): Question
+    {
+        $result = $change->existing;
+
+        if (null === $result) {
+            throw new UnexpectedValueException('The change has no stored row.');
+        }
+
+        return $result;
     }
 
     /**
@@ -440,42 +476,6 @@ final readonly class BankImporter
     {
         $question = $this->questionOf($change);
         $question->retire($now);
-    }
-
-    /**
-     * Returns the imported values that an insert, update or revival needs.
-     *
-     * @param QuestionChange $change
-     *
-     * @return ImportedQuestion
-     */
-    private function importedOf(QuestionChange $change): ImportedQuestion
-    {
-        $result = $change->imported;
-
-        if (null === $result) {
-            throw new UnexpectedValueException('The change has no imported values.');
-        }
-
-        return $result;
-    }
-
-    /**
-     * Returns the stored row that an update, revival or retirement needs.
-     *
-     * @param QuestionChange $change
-     *
-     * @return Question
-     */
-    private function questionOf(QuestionChange $change): Question
-    {
-        $result = $change->existing;
-
-        if (null === $result) {
-            throw new UnexpectedValueException('The change has no stored row.');
-        }
-
-        return $result;
     }
 
     /**

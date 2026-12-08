@@ -55,6 +55,41 @@ final class TopicFolderYamlReaderTest extends TestCase
         self::assertSame(0, $result->outOfScopeCount);
     }
 
+    public function testGluedHelpLinksAreSplit(): void
+    {
+        $directory = $this->createTempDirectory('topic-folder');
+        mkdir("{$directory}/templating_with_twig");
+        $help = 'https://twig.symfony.com/doc/3.x/tags/if.htmlhttp://php.net/operators';
+        file_put_contents("{$directory}/templating_with_twig/twig_syntax.yaml", "questions:\n  - uuid: u1\n    question: 'If?'\n    answers: [{value: a, correct: true}]\n    help: '{$help}'\n");
+
+        try {
+            $result = $this->reader->read($directory);
+        } finally {
+            $this->removeTempDirectory($directory);
+        }
+
+        self::assertCount(1, $result->questions);
+        self::assertSame('https://twig.symfony.com/doc/3.x/tags/if.html', $result->questions[0]->docPath);
+        self::assertSame('https://twig.symfony.com/doc/3.x/tags/if.html http://php.net/operators', $result->questions[0]->help);
+    }
+
+    public function testSchemeAfterASlashIsNotSplitAndAnUpperCaseGluedSchemeIs(): void
+    {
+        $directory = $this->createTempDirectory('topic-folder');
+        mkdir("{$directory}/templating_with_twig");
+        $help = 'https://web.archive.org/web/2020/https://symfony.com/doc/x.htmlHTTP://php.net/operators';
+        file_put_contents("{$directory}/templating_with_twig/twig_syntax.yaml", "questions:\n  - uuid: u1\n    question: 'If?'\n    answers: [{value: a, correct: true}]\n    help: '{$help}'\n");
+
+        try {
+            $result = $this->reader->read($directory);
+        } finally {
+            $this->removeTempDirectory($directory);
+        }
+
+        self::assertSame('https://web.archive.org/web/2020/https://symfony.com/doc/x.html', $result->questions[0]->docPath);
+        self::assertSame('https://web.archive.org/web/2020/https://symfony.com/doc/x.html HTTP://php.net/operators', $result->questions[0]->help);
+    }
+
     public function testFileWithoutQuestionListFails(): void
     {
         $directory = $this->createTempDirectory('topic-folder');

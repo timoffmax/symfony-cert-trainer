@@ -83,6 +83,7 @@ final readonly class QuestionPool
         $result = [];
 
         foreach ($questions as $questionId => $question) {
+            $stableKey = $question->getStableKey();
             $text = $question->getText();
             $textKey = $this->textNormalizer->normalize($text);
             $answers = $question->getAnswers();
@@ -90,7 +91,7 @@ final readonly class QuestionPool
             $bank = $question->getBank();
             $track = $question->getTrack();
             $shuffleAnswers = $question->isShuffleAnswers();
-            $result[] = new PickCandidate($questionId, $bank, $track, $textKey, $answerKeys, $shuffleAnswers);
+            $result[] = new PickCandidate($questionId, $stableKey, $bank, $track, $textKey, $answerKeys, $shuffleAnswers);
         }
 
         return $result;

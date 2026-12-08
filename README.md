@@ -300,8 +300,10 @@ The import reads the packs in the order of the table, then the private packs. Ru
 - Duplicates: a question of sf8 or a later pack whose normalised text an earlier pack picked by track (simulator,
   sf8 and the packs after it) holds is left out and counted. Certificationy does not count: a quiz draws it by ticked
   category (or as a weak question in a drill), never in the timed exam. The picker leaves out a certificationy copy of any such text, and
-  keeps a text that several of those packs hold (for example a skipped private folder's stored rows) only in the
-  first pack in import order.
+  keeps a text that several of those packs hold only in the first pack in import order. Inside the private packs it
+  keeps only the copy of the earliest folder in name order, then the lowest id (for example a skipped private folder's
+  stored rows and a later folder's copy); repeats inside one public pack stay. A kept copy counts as seen when you
+  answered a dropped copy of the same text.
 - Left out and counted: questions that the bank marks `out_of_scope` (sf8), and questions with no correct answer.
 - Topics: the file, folder or component name gives the exam topic (`src/Bank/SourceTopicMap.php`). HTTP caching is
   legacy: exam runs leave it out. The t-merlin `<info>` tags are removed and its code snippet goes below the question.

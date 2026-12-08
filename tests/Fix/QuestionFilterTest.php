@@ -39,6 +39,11 @@ final class QuestionFilterTest extends TestCase
         self::assertFalse($filter->includesRetired);
     }
 
+    public function testUnknownRetiredValueMeansNoFilter(): void
+    {
+        self::assertFalse($this->filter(['retired' => 'maybe'])->includesRetired);
+    }
+
     public function testSearchIsTrimmedAndCutToItsMaximumLength(): void
     {
         $long = str_repeat('é', QuestionFilter::SEARCH_MAX_LENGTH + 5);

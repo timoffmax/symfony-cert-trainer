@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Quiz;
 
+use App\Bank\PackReader;
 use App\Enum\Bank;
 use App\Enum\Pack;
 use App\Enum\Track;
@@ -20,6 +21,15 @@ final readonly class QuestionPicker
 
     public const int MIXED_BASE_LENGTH = 75;
 
+    /** A private stable key splits into bank, folder and id. */
+    private const int PRIVATE_KEY_PARTS = 3;
+
+    private const int FOLDER_PART = 1;
+
+    private const int ID_PART = 2;
+
+    private const string NO_PART = '';
+
     /**
      * Returns the picked questions in the order the attempt shows them; fewer when the pool is smaller.
      *
@@ -32,8 +42,9 @@ final readonly class QuestionPicker
         $result = [];
         $engine = new Xoshiro256StarStar($request->seed);
         $randomizer = new Randomizer($engine);
-        $candidates = $this->withoutCrossBankDuplicates($request->candidates);
-        $seen = array_fill_keys($request->seenQuestionIds, value: true);
+        $candidates = $this->withoutDuplicates($request->candidates);
+        $seenIds = array_fill_keys($request->seenQuestionIds, value: true);
+        $seen = $this->withSeenCopies($request->candidates, $candidates, $seenIds);
 
         $chosen = match ($request->isMixed) {
             true => $this->pickMixed($candidates, $request, $seen, $randomizer),
@@ -64,26 +75,29 @@ final readonly class QuestionPicker
     }
 
     /**
-     * Sorts the pool by id and keeps a normalised text only in the first bank of pack order that holds it; a
-     * certificationy copy of a track-picked text goes, and repeats inside one bank stay.
+     * Sorts the pool by id and keeps a normalised text only in the first bank of pack order that holds it, and in
+     * the private bank only the copy of the earliest folder, then the lowest id; other repeats inside one public bank stay.
      *
      * @param list<PickCandidate> $candidates
      *
      * @return list<PickCandidate>
      */
-    private function withoutCrossBankDuplicates(array $candidates): array
+    private function withoutDuplicates(array $candidates): array
     {
         $result = [];
         $sorted = $candidates;
         $byId = $this->compareIds(...);
         usort($sorted, $byId);
         $firstBanks = $this->firstTrackPickedBanks($sorted);
+        $firstPrivateKeys = $this->firstPrivateKeys($sorted);
 
         foreach ($sorted as $candidate) {
             $firstBank = $firstBanks[$candidate->textKey] ?? null;
-            $isKept = ((null === $firstBank) || ($firstBank === $candidate->bank));
+            $firstPrivateKey = $firstPrivateKeys[$candidate->textKey] ?? $candidate->stableKey;
+            $isInFirstBank = ((null === $firstBank) || ($firstBank === $candidate->bank));
+            $isFirstCopy = ((Bank::Private !== $candidate->bank) || ($firstPrivateKey === $candidate->stableKey));
 
-            if ($isKept) {
+            if ($isInFirstBank && $isFirstCopy) {
                 $result[] = $candidate;
             }
         }
@@ -144,6 +158,92 @@ final readonly class QuestionPicker
     private function compareIds(PickCandidate $left, PickCandidate $right): int
     {
         return ($left->questionId <=> $right->questionId);
+    }
+
+    /**
+     * Returns, per normalised text, the private copy of the earliest folder (then the lowest id), so that one copy stays.
+     *
+     * @param list<PickCandidate> $candidates
+     *
+     * @return array<string, string>
+     */
+    private function firstPrivateKeys(array $candidates): array
+    {
+        $result = [];
+
+        foreach ($candidates as $candidate) {
+            $known = $result[$candidate->textKey] ?? null;
+            $isEarlier = ((null === $known) || (0 > $this->comparePrivateKeys($candidate->stableKey, $known)));
+
+            if ((Bank::Private === $candidate->bank) && $isEarlier) {
+                $result[$candidate->textKey] = $candidate->stableKey;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Orders two private stable keys (private:<folder>:<id>) by folder name (byte order, like the import), then by id in natural order (byte order on a tie).
+     *
+     * @param string $left
+     * @param string $right
+     *
+     * @return int
+     */
+    private function comparePrivateKeys(string $left, string $right): int
+    {
+        $leftParts = explode(PackReader::ID_SEPARATOR, $left, self::PRIVATE_KEY_PARTS);
+        $rightParts = explode(PackReader::ID_SEPARATOR, $right, self::PRIVATE_KEY_PARTS);
+        $leftFolder = $leftParts[self::FOLDER_PART] ?? self::NO_PART;
+        $rightFolder = $rightParts[self::FOLDER_PART] ?? self::NO_PART;
+        $leftId = $leftParts[self::ID_PART] ?? self::NO_PART;
+        $rightId = $rightParts[self::ID_PART] ?? self::NO_PART;
+        $byFolder = strcmp($leftFolder, $rightFolder);
+        $byId = strnatcmp($leftId, $rightId);
+        $byIdBytes = strcmp($leftId, $rightId);
+
+        return match (true) {
+            (0 !== $byFolder) => $byFolder,
+            (0 !== $byId) => $byId,
+            default => $byIdBytes,
+        };
+    }
+
+    /**
+     * Counts a kept question as seen when the owner answered a dropped copy of its text, so unseen-first stays true.
+     *
+     * @param list<PickCandidate> $pool
+     * @param list<PickCandidate> $kept
+     * @param array<int, true> $seen
+     *
+     * @return array<int, true>
+     */
+    private function withSeenCopies(array $pool, array $kept, array $seen): array
+    {
+        $result = $seen;
+        $seenTexts = [];
+        $keptIds = [];
+
+        foreach ($kept as $candidate) {
+            $keptIds[$candidate->questionId] = true;
+        }
+
+        foreach ($pool as $candidate) {
+            $isDroppedAndSeen = (isset($seen[$candidate->questionId]) && (false === isset($keptIds[$candidate->questionId])));
+
+            if ($isDroppedAndSeen) {
+                $seenTexts[$candidate->textKey] = true;
+            }
+        }
+
+        foreach ($kept as $candidate) {
+            if (isset($seenTexts[$candidate->textKey])) {
+                $result[$candidate->questionId] = true;
+            }
+        }
+
+        return $result;
     }
 
     /**

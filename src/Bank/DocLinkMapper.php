@@ -112,6 +112,30 @@ final readonly class DocLinkMapper
     }
 
     /**
+     * Returns the path between prefix and suffix when it is a plain lowercase path, else null.
+     *
+     * @param string $path
+     * @param string $prefix
+     * @param string $suffix
+     *
+     * @return string|null
+     */
+    private function innerPath(string $path, string $prefix, string $suffix): ?string
+    {
+        $result = null;
+        $hasSuffix = str_ends_with($path, $suffix);
+        $innerLength = strlen($path) - strlen($prefix) - strlen($suffix);
+        $inner = substr($path, strlen($prefix), $innerLength);
+        $isSafe = (1 === preg_match(self::SAFE_PATH_PATTERN, $inner));
+
+        if ($hasSuffix && $isSafe) {
+            $result = $inner;
+        }
+
+        return $result;
+    }
+
+    /**
      * Maps a php-doc source path to its php.net page, or to the manual lookup when no rule fits.
      *
      * @param string $path
@@ -159,30 +183,6 @@ final readonly class DocLinkMapper
                 $pageSuffix = self::PHP_PAGE_SUFFIX;
                 $result = "{$manualBase}{$dottedId}{$pageSuffix}";
             }
-        }
-
-        return $result;
-    }
-
-    /**
-     * Returns the path between prefix and suffix when it is a plain lowercase path, else null.
-     *
-     * @param string $path
-     * @param string $prefix
-     * @param string $suffix
-     *
-     * @return string|null
-     */
-    private function innerPath(string $path, string $prefix, string $suffix): ?string
-    {
-        $result = null;
-        $hasSuffix = str_ends_with($path, $suffix);
-        $innerLength = strlen($path) - strlen($prefix) - strlen($suffix);
-        $inner = substr($path, strlen($prefix), $innerLength);
-        $isSafe = (1 === preg_match(self::SAFE_PATH_PATTERN, $inner));
-
-        if ($hasSuffix && $isSafe) {
-            $result = $inner;
         }
 
         return $result;

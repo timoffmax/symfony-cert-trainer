@@ -30,7 +30,8 @@ final readonly class TopicFolderYamlReader
 
     private const string KEY_HELP = 'help';
 
-    private const string LINK_SPLIT_PATTERN = '/\s+/';
+    /** Splits at blanks and before an "http(s)://" glued to a link (any case); a scheme after "=", "/", "?" or "&" stays. */
+    private const string LINK_SPLIT_PATTERN = '#\s+|(?<=[^\s=/?&])(?=https?://)#i';
 
     private const string LINK_SEPARATOR = ' ';
 
@@ -179,7 +180,7 @@ final readonly class TopicFolderYamlReader
     }
 
     /**
-     * Returns the links of the help field; some entries list several, separated by spaces or tabs.
+     * Returns the links of the help field; some entries list several, separated by blanks or glued together.
      *
      * @param string|null $help
      *

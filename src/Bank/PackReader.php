@@ -166,6 +166,7 @@ final readonly class PackReader
         $isListable = (is_dir($directory) && is_readable($directory));
         $names = $isListable ? scandir($directory) : false;
         $entryNames = (false === $names) ? [] : $names;
+        sort($entryNames, SORT_STRING);
 
         foreach ($entryNames as $name) {
             $entry = "{$directory}/{$name}";

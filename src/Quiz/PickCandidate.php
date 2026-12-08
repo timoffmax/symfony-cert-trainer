@@ -13,9 +13,10 @@ use App\Enum\Track;
 final readonly class PickCandidate
 {
     /**
-     * Takes the question's id, origin, normalised text and answer keys in source order.
+     * Takes the question's id and stable key, origin, normalised text and answer keys in source order.
      *
      * @param int $questionId
+     * @param string $stableKey
      * @param Bank $bank
      * @param Track $track
      * @param string $textKey
@@ -24,6 +25,7 @@ final readonly class PickCandidate
      */
     public function __construct(
         public int $questionId,
+        public string $stableKey,
         public Bank $bank,
         public Track $track,
         public string $textKey,

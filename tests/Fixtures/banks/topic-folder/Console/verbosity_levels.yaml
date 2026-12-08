@@ -1,0 +1,9 @@
+questions:
+  -
+    uuid: 00000000-0000-0000-0000-000000000003
+    question: 'Which option makes a command quiet?'
+    answers:
+      - { value: '--quiet', correct: true }
+      - { value: '--silent', correct: true }
+      - { value: '--mute', correct: false }
+    help: "https://symfony.com/doc/current/console/verbosity.html  \thttps://symfony.com/doc/current/console.html"

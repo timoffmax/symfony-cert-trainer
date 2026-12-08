@@ -79,6 +79,9 @@ class Question
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $help;
 
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $explanation;
+
     #[ORM\Column(length: self::HASH_LENGTH)]
     private string $contentHash;
 
@@ -94,7 +97,6 @@ class Question
     {
         $this->stableKey = $imported->stableKey;
         $this->bank = $imported->bank;
-        $this->track = $imported->track;
         $this->applyImport($imported);
     }
 
@@ -116,13 +118,13 @@ class Question
         $result = $result && ($this->answers === $imported->answers);
         $result = $result && ($this->shuffleAnswers === $imported->shuffleAnswers);
         $result = $result && ($this->docPath === $imported->docPath) && ($this->docUrl === $imported->docUrl);
-        $result = $result && ($this->help === $imported->help);
+        $result = $result && ($this->help === $imported->help) && ($this->explanation === $imported->explanation);
 
         return $result && ($this->contentHash === $imported->contentHash);
     }
 
     /**
-     * Copies the imported values that may change under the same stable key.
+     * Copies the imported values that may change under the same stable key; an id key holds no track, so it may move.
      *
      * @param ImportedQuestion $imported
      *
@@ -130,6 +132,7 @@ class Question
      */
     public function applyImport(ImportedQuestion $imported): void
     {
+        $this->track = $imported->track;
         $this->category = $imported->category;
         $this->examTopic = $imported->examTopic;
         $this->relevance = $imported->relevance;
@@ -139,6 +142,7 @@ class Question
         $this->docPath = $imported->docPath;
         $this->docUrl = $imported->docUrl;
         $this->help = $imported->help;
+        $this->explanation = $imported->explanation;
         $this->contentHash = $imported->contentHash;
     }
 
@@ -287,6 +291,14 @@ class Question
     public function getHelp(): ?string
     {
         return $this->help;
+    }
+
+    /**
+     * @return string|null
+     */
+    public function getExplanation(): ?string
+    {
+        return $this->explanation;
     }
 
     /**

@@ -25,3 +25,5 @@
 /.php-cs-fixer.php
 /.php-cs-fixer.cache
 ###< friendsofphp/php-cs-fixer ###
+# Private question packs (no public licence): never commit them. bin/deploy copies them into the build.
+/banks-private/

@@ -29,7 +29,8 @@ final readonly class DocLinkMapper
 
     private const string PHP_PAGE_SUFFIX = '.php';
 
-    private const string ABSOLUTE_URL_PATTERN = '#^https?://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/%-]*)?$#';
+    /** A plain http(s) link: host, path and an optional fragment, nothing that could leave the attribute. */
+    private const string ABSOLUTE_URL_PATTERN = '#^https?://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/%-]*)?(\\#[A-Za-z0-9._~%-]*)?$#';
 
     private const string SAFE_PATH_PATTERN = '#^[a-z0-9_-]+(/[a-z0-9_-]+)*$#';
 
@@ -81,6 +82,7 @@ final readonly class DocLinkMapper
     public function fingerprint(): string
     {
         $parts = [self::SYMFONY_DOC_VERSION, self::SYMFONY_DOC_BASE, self::PHP_MANUAL_BASE, self::PHP_LOOKUP_BASE];
+        $parts[] = self::ABSOLUTE_URL_PATTERN;
         $parts[] = self::PHP_RULES;
         $json = json_encode($parts, JSON_THROW_ON_ERROR);
 

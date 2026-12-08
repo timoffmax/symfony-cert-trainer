@@ -29,6 +29,9 @@ final class DocLinkMapperTest extends TestCase
         yield 'php appendix' => ['php-doc/appendices/tokens.xml', 'https://www.php.net/manual/en/tokens.php'];
         yield 'php fallback' => ['php-doc/install/unix.xml', 'https://www.php.net/manual-lookup.php?scope=quickref&pattern=unix'];
         yield 'absolute link' => ['https://wiki.php.net/rfc/dnf_types', 'https://wiki.php.net/rfc/dnf_types'];
+        yield 'absolute link with fragment' => ['https://symfony.com/doc/8.0/routing.html#debugging-routes', 'https://symfony.com/doc/8.0/routing.html#debugging-routes'];
+        yield 'fragment with a quote' => ['https://symfony.com/doc/8.0/routing.html#a"b', null];
+        yield 'absolute link with query' => ['https://example.com/?tenant=acme', null];
         yield 'no path' => [null, null];
         yield 'unknown prefix' => ['other/x.rst', null];
         yield 'javascript link' => ['javascript:alert(1)', null];

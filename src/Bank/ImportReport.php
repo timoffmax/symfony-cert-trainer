@@ -7,7 +7,8 @@ namespace App\Bank;
 use App\Enum\Pack;
 
 /**
- * Holds the outcome of one pack import: its counts, and whether it was skipped or only a dry run.
+ * Holds the outcome of one pack import: its counts, the entries and private folders it left out, and whether it was
+ * skipped or only a dry run.
  */
 final readonly class ImportReport
 {
@@ -25,6 +26,10 @@ final readonly class ImportReport
      * @param int $unchangedCount
      * @param bool $isSkipped
      * @param bool $isDryRun
+     * @param int $duplicateCount
+     * @param int $outOfScopeCount
+     * @param int $invalidCount
+     * @param list<SkippedFolder> $skippedFolders
      */
     public function __construct(
         public Pack $pack,
@@ -38,6 +43,10 @@ final readonly class ImportReport
         public int $unchangedCount,
         public bool $isSkipped,
         public bool $isDryRun,
+        public int $duplicateCount = 0,
+        public int $outOfScopeCount = 0,
+        public int $invalidCount = 0,
+        public array $skippedFolders = [],
     ) {
     }
 

@@ -1,0 +1,485 @@
+categories:
+  - name: "Twig — AssetMapper and importmap"
+    questions:
+      - id: "CT-TWIG-01"
+        type: "single"
+        question: "What does the asset-map:compile command do before a production deploy?"
+        answers:
+          - { value: "It writes the versioned files of all mapped paths into public/assets/, so the web server serves them directly", correct: true }
+          - { value: "It combines and minifies all JavaScript files into one bundle in public/build/", correct: false }
+          - { value: "It downloads the packages of importmap.php into assets/vendor/", correct: false }
+          - { value: "It clears the AssetMapper cache so that Symfony serves each asset on demand", correct: false }
+        explanation: >-
+          The command copies every mapped asset with its version hash into `public/assets/`, plus JSON files such as
+          `manifest.json` and `importmap.json`. AssetMapper does not combine files, and it minifies nothing without an
+          extra bundle.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#serving-assets-in-dev-vs-prod"
+
+      - id: "CT-TWIG-02"
+        type: "scenario"
+        question: "You ran asset-map:compile on your development machine. Now your edits in assets/ do not show after a page reload. What fixes it?"
+        answers:
+          - { value: "Delete the contents of the public/assets/ directory", correct: true }
+          - { value: "Run importmap:install", correct: false }
+          - { value: "Set framework.asset_mapper.exclude_dotfiles to false", correct: false }
+          - { value: "Run asset-map:compile with the --dev option", correct: false }
+        explanation: >-
+          The compiled files in `public/assets/` are served directly by the web server, so Symfony never builds the
+          new version. Without those files, the app serves the assets dynamically again.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#serving-assets-in-dev-vs-prod"
+
+      - id: "CT-TWIG-03"
+        type: "multiple"
+        question: "What does php bin/console importmap:require bootstrap do? (choose 2)"
+        answers:
+          - { value: "It adds a bootstrap entry to importmap.php", correct: true }
+          - { value: "It also adds the dependencies of the package, such as @popperjs/core", correct: true }
+          - { value: "It adds bootstrap to package.json and runs npm install", correct: false }
+          - { value: "It adds an import statement for bootstrap to assets/app.js", correct: false }
+        explanation: >-
+          The command records the package, and the packages it depends on, in `importmap.php`. You still write the
+          `import` statement yourself, and no Node.js tool is involved.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#importing-3rd-party-javascript-packages"
+
+      - id: "CT-TWIG-04"
+        type: "scenario"
+        question: "A teammate clones the project. The package files that importmap.php lists are missing on their machine. Which command downloads them?"
+        answers:
+          - { value: "php bin/console importmap:install", correct: true }
+          - { value: "php bin/console importmap:update", correct: false }
+          - { value: "php bin/console asset-map:compile", correct: false }
+          - { value: "php bin/console assets:install", correct: false }
+        explanation: >-
+          The packages live in `assets/vendor/`, which git ignores. `importmap:install` downloads the files that are
+          missing; `importmap:update` moves packages to newer versions instead.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#importing-3rd-party-javascript-packages"
+
+      - id: "CT-TWIG-05"
+        type: "multiple"
+        question: "Which items does {{ importmap('app') }} output in the page? (choose 3)"
+        answers:
+          - { value: "A <script type=\"importmap\"> tag with the import map", correct: true }
+          - { value: "A <script type=\"module\"> tag that imports the app entry", correct: true }
+          - { value: "<link rel=\"modulepreload\"> tags for app.js and the files that it imports", correct: true }
+          - { value: "One <script> tag with all JavaScript files combined into a bundle", correct: false }
+        explanation: >-
+          The function prints the import map, a module script that loads the entrypoint, and preload links for the
+          entry file and its imports. It also adds an ES module shim for older browsers, but it never bundles files.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#the-app-entrypoint-preloading"
+
+      - id: "CT-TWIG-06"
+        type: "trap"
+        question: "A checkout page overrides {% block importmap %} to load the app and checkout entrypoints. Why must the block not call parent()?"
+        answers:
+          - { value: "A page can hold only one import map, so importmap() must run exactly once", correct: true }
+          - { value: "parent() is not allowed in a block that holds a function call", correct: false }
+          - { value: "parent() would load app.js twice, but the import map stays correct", correct: false }
+          - { value: "importmap() returns nothing when the block was rendered before", correct: false }
+        explanation: >-
+          The parent block already calls `importmap()`, so a second call would print a second import map. Pass both
+          entrypoints in one call: `importmap(['app', 'checkout'])`.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#page-specific-css-javascript"
+
+      - id: "CT-TWIG-07"
+        type: "single"
+        question: "A page calls {{ importmap('checkout') }} only, and checkout is an entrypoint in importmap.php. What happens?"
+        answers:
+          - { value: "The full import map is in the page, but only checkout.js is loaded", correct: true }
+          - { value: "The import map holds only the checkout entry and its imports", correct: false }
+          - { value: "Both app.js and checkout.js run, because app is the default entrypoint", correct: false }
+          - { value: "An exception occurs, because the app entrypoint is required on every page", correct: false }
+        explanation: >-
+          `importmap()` always prints the complete import map. The argument only selects which entry files the module
+          script loads.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#page-specific-css-javascript"
+
+      - id: "CT-TWIG-08"
+        type: "scenario"
+        question: "A bundle ships bundles/babdevpagerfanta/css/pagerfanta.css through AssetMapper. How do you replace that file with your own version?"
+        answers:
+          - { value: "Create assets/bundles/babdevpagerfanta/css/pagerfanta.css in your app", correct: true }
+          - { value: "Create public/bundles/babdevpagerfanta/css/pagerfanta.css and run assets:install", correct: false }
+          - { value: "Add the file to excluded_patterns and create a new logical path", correct: false }
+          - { value: "Run importmap:require with the --path option on your file", correct: false }
+        explanation: >-
+          A file in your `assets/` directory with the same logical path wins over the bundle's file. AssetMapper then
+          versions and serves your copy.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#overriding-3rd-party-assets"
+
+      - id: "CT-TWIG-09"
+        type: "config"
+        question: "The asset_mapper paths contain vendor/some/package/assets/: 'some-package'. What is the logical path of vendor/some/package/assets/foo.js?"
+        answers:
+          - { value: "some-package/foo.js", correct: true }
+          - { value: "foo.js", correct: false }
+          - { value: "vendor/some/package/assets/foo.js", correct: false }
+          - { value: "bundles/some-package/foo.js", correct: false }
+        explanation: >-
+          When a path has a namespace, the logical path of each file in it starts with that namespace. You use this
+          logical path in `asset()` and in imports.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#framework-asset-mapper-paths"
+
+      - id: "CT-TWIG-10"
+        type: "single"
+        question: "What does the framework.asset_mapper.exclude_dotfiles option do?"
+        answers:
+          - { value: "It keeps files whose name starts with a dot, like .env, out of the asset map; it is on by default", correct: true }
+          - { value: "It keeps files whose name starts with a dot out of the asset map; it is off by default", correct: false }
+          - { value: "It removes dotfiles from public/assets/ when asset-map:compile runs", correct: false }
+          - { value: "It stops importmap:require from writing hidden files into assets/vendor/", correct: false }
+        explanation: >-
+          The option prevents the publication of sensitive files like `.env` or `.gitignore`. It is enabled by
+          default.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#framework-asset-mapper-exclude-dotfiles"
+
+      - id: "CT-TWIG-11"
+        type: "debug"
+        question: "The browser console shows: The specifier \"bootstrap\" was a bare specifier, but was not remapped to anything. What is the usual fix?"
+        answers:
+          - { value: "Run php bin/console importmap:require bootstrap", correct: true }
+          - { value: "Change the import to import 'bootstrap.js'", correct: false }
+          - { value: "Run php bin/console asset-map:compile", correct: false }
+          - { value: "Add {{ asset('bootstrap') }} to the base template", correct: false }
+        explanation: >-
+          The JavaScript imports a package that the import map does not contain. Adding the package with
+          `importmap:require` creates the missing entry.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#missing-importmap-entry"
+
+      - id: "CT-TWIG-12"
+        type: "single"
+        question: "Which command lists every mapped path and the logical path of each mapped asset?"
+        answers:
+          - { value: "php bin/console debug:asset-map", correct: true }
+          - { value: "php bin/console debug:twig", correct: false }
+          - { value: "php bin/console importmap:outdated", correct: false }
+          - { value: "php bin/console config:dump framework asset_mapper", correct: false }
+        explanation: >-
+          `debug:asset-map` shows the mapped directories and, for each asset, its logical path and file path. It
+          also accepts filters such as `--ext=css` or `--no-vendor`.
+        documentation: "https://symfony.com/doc/8.0/frontend/asset_mapper.html#debugging-seeing-all-mapped-assets"
+
+  - name: "Twig — Extensions and debugging"
+    questions:
+      - id: "CT-TWIG-13"
+        type: "config"
+        question: "A plain class has methods with #[AsTwigFilter] and #[AsTwigFunction]. Autoconfiguration is off. Which tag must its service get?"
+        answers:
+          - { value: "twig.attribute_extension", correct: true }
+          - { value: "twig.extension", correct: false }
+          - { value: "twig.runtime", correct: false }
+          - { value: "twig.filter", correct: false }
+        explanation: >-
+          A class that uses the Twig attributes does not extend `AbstractExtension`. Without autoconfiguration, you
+          tag its service with `twig.attribute_extension`.
+        documentation: "https://symfony.com/doc/8.0/templates.html#templates-twig-filter-attribute"
+
+      - id: "CT-TWIG-14"
+        type: "multiple"
+        question: "Which statements about lazy loading of Twig extensions are true? (choose 2)"
+        answers:
+          - { value: "Extensions defined with the Twig attributes are lazy-loaded with no extra work", correct: true }
+          - { value: "Twig creates every AbstractExtension subclass before it renders any template", correct: true }
+          - { value: "An AbstractExtension subclass is created only when a template uses one of its filters", correct: false }
+          - { value: "Attribute-based extensions must implement RuntimeExtensionInterface to be lazy", correct: false }
+        explanation: >-
+          Attribute extensions are already lazy. The legacy `AbstractExtension` classes are all created up front, which
+          is costly when they inject heavy services.
+        documentation: "https://symfony.com/doc/8.0/templates.html#creating-lazy-loaded-twig-extensions"
+
+      - id: "CT-TWIG-15"
+        type: "code"
+        question: "In the lazy-loaded pattern, AppExtension::getFilters() defines the price filter. Which callable does it pass?"
+        answers:
+          - { value: "new TwigFilter('price', [AppRuntime::class, 'formatPrice'])", correct: true }
+          - { value: "new TwigFilter('price', [new AppRuntime(), 'formatPrice'])", correct: false }
+          - { value: "new TwigFilter('price', [$this, 'formatPrice'])", correct: false }
+          - { value: "new TwigFilter('price', 'formatPrice', ['runtime' => AppRuntime::class])", correct: false }
+        explanation: >-
+          The extension gives the runtime class name, not an object. Twig creates the runtime service only when a
+          template calls the filter.
+        documentation: "https://symfony.com/doc/8.0/templates.html#creating-lazy-loaded-twig-extensions"
+
+      - id: "CT-TWIG-16"
+        type: "config"
+        question: "Autoconfiguration is off. Which tag must the service of a class that implements RuntimeExtensionInterface get?"
+        answers:
+          - { value: "twig.runtime", correct: true }
+          - { value: "twig.extension", correct: false }
+          - { value: "twig.attribute_extension", correct: false }
+          - { value: "twig.lazy_extension", correct: false }
+        explanation: >-
+          Twig loads runtime classes through services tagged `twig.runtime`. With the default `services.yaml`, the
+          interface adds the tag for you.
+        documentation: "https://symfony.com/doc/8.0/templates.html#creating-lazy-loaded-twig-extensions"
+
+      - id: "CT-TWIG-17"
+        type: "multiple"
+        question: "Which of these lint:twig commands are valid? (choose 3)"
+        answers:
+          - { value: "php bin/console lint:twig --show-deprecations templates/email/", correct: true }
+          - { value: "php bin/console lint:twig templates/ --excludes=dev_tool", correct: true }
+          - { value: "php bin/console lint:twig --format=github", correct: true }
+          - { value: "php bin/console lint:twig --fix templates/", correct: false }
+        explanation: >-
+          `lint:twig` checks the syntax only. It can show deprecated features, skip directories and print the GitHub
+          format, but it never rewrites a template.
+        documentation: "https://symfony.com/doc/8.0/templates.html#linting-twig-templates"
+
+      - id: "CT-TWIG-18"
+        type: "single"
+        question: "What does php bin/console debug:twig @Twig/Exception/error.html.twig show?"
+        answers:
+          - { value: "The physical file that Twig loads for that template name", correct: true }
+          - { value: "The syntax errors in that template", correct: false }
+          - { value: "The variables that the template expects", correct: false }
+          - { value: "The compiled PHP class of that template", correct: false }
+        explanation: >-
+          With a template name as argument, `debug:twig` resolves the name and prints the file that will be loaded.
+          Without an argument, it lists functions, filters, globals and more.
+        documentation: "https://symfony.com/doc/8.0/templates.html#inspecting-twig-information"
+
+      - id: "CT-TWIG-19"
+        type: "single"
+        question: "You created a price filter. Which command confirms that Twig registered it?"
+        answers:
+          - { value: "php bin/console debug:twig --filter=price", correct: true }
+          - { value: "php bin/console lint:twig --filter=price", correct: false }
+          - { value: "php bin/console debug:container --tag=twig.filter", correct: false }
+          - { value: "php bin/console debug:twig --show-filters price", correct: false }
+        explanation: >-
+          `debug:twig` lists what Twig knows, and `--filter` limits the output to a keyword. `lint:twig` only checks
+          template syntax.
+        documentation: "https://symfony.com/doc/8.0/templates.html#register-an-extension-as-a-service"
+
+  - name: "Twig — Translations"
+    questions:
+      - id: "CT-TWIG-20"
+        type: "trap"
+        question: "What is the main difference between {% trans %}...{% endtrans %} and the trans filter in Symfony?"
+        answers:
+          - { value: "The tag does not apply automatic output escaping; the filter output is escaped", correct: true }
+          - { value: "The tag escapes its output; the filter output is never escaped", correct: false }
+          - { value: "The tag cannot select a translation domain", correct: false }
+          - { value: "The tag cannot force a locale", correct: false }
+        explanation: >-
+          A translation from the filter is escaped like any other output, so you add `raw` after `trans` to avoid it.
+          A translation from the tag is not escaped automatically.
+        documentation: "https://symfony.com/doc/8.0/translation.html#using-twig-tags"
+
+      - id: "CT-TWIG-21"
+        type: "code"
+        question: "Which {% trans %} tag outputs the text \"Percent: 50%\" when percent is 50?"
+        answers:
+          - { value: "{% trans with {'%percent%': 50} %}Percent: %percent%%%{% endtrans %}", correct: true }
+          - { value: "{% trans with {'%percent%': 50} %}Percent: %percent%%{% endtrans %}", correct: false }
+          - { value: "{% trans with {'%percent%': 50} %}Percent: %percent%{% endtrans %}", correct: false }
+          - { value: "{% trans with {'%percent%': 50} %}Percent: %percent%\\%{% endtrans %}", correct: false }
+        explanation: >-
+          The tag needs the `%var%` placeholder notation. A literal percent sign is escaped by doubling it (`%%`).
+        documentation: "https://symfony.com/doc/8.0/translation.html#using-twig-tags"
+
+      - id: "CT-TWIG-22"
+        type: "trap"
+        question: "layout.html.twig starts with {% trans_default_domain 'app' %} and includes _menu.html.twig. _menu.html.twig sets no default domain. Which domain does {{ 'menu.home'|trans }} use inside it?"
+        answers:
+          - { value: "The default domain messages, because the tag affects only the template that holds it", correct: true }
+          - { value: "app, because included templates inherit the default domain", correct: false }
+          - { value: "app, but only when the include uses with_context", correct: false }
+          - { value: "None: an exception occurs because the domain is ambiguous", correct: false }
+        explanation: >-
+          `trans_default_domain` changes the domain only for the current template. Included templates keep their own
+          default, which prevents side effects.
+        documentation: "https://symfony.com/doc/8.0/translation.html#using-twig-filters"
+
+      - id: "CT-TWIG-23"
+        type: "code"
+        question: "translator.globals defines '{app_version}': '1.2.3'. What does {{ 'Version: {app_version}'|trans({'{app_version}': '2.0'}) }} print?"
+        answers:
+          - { value: "Version: 2.0", correct: true }
+          - { value: "Version: 1.2.3", correct: false }
+          - { value: "Version: {app_version}", correct: false }
+          - { value: "Version: 1.2.3 2.0", correct: false }
+        explanation: >-
+          Global translation parameters fill placeholders in every message. A parameter passed in the call
+          overrides the global value.
+        documentation: "https://symfony.com/doc/8.0/translation.html#global-translation-parameters"
+
+      - id: "CT-TWIG-24"
+        type: "single"
+        question: "What does the t() Twig function return?"
+        answers:
+          - { value: "A translatable object that you can pass to the trans filter", correct: true }
+          - { value: "The translated string in the current locale", correct: false }
+          - { value: "The message id with the domain as prefix", correct: false }
+          - { value: "A Translator instance bound to the given domain", correct: false }
+        explanation: >-
+          `t(message, parameters, domain)` only stores what is needed for a later translation. The `trans` filter
+          translates that object.
+        documentation: "https://symfony.com/doc/8.0/reference/twig_reference.html#t"
+
+      - id: "CT-TWIG-25"
+        type: "single"
+        question: "Which class makes sure that a message is never translated, for example user-defined content?"
+        answers:
+          - { value: "Symfony\\Component\\Translation\\StaticMessage", correct: true }
+          - { value: "Symfony\\Component\\Translation\\TranslatableMessage", correct: false }
+          - { value: "Symfony\\Component\\Translation\\RawMessage", correct: false }
+          - { value: "Symfony\\Component\\Translation\\MessageCatalogue", correct: false }
+        explanation: >-
+          A `StaticMessage` keeps its text exactly as given. A `TranslatableMessage` is the opposite: it is translated
+          when it is rendered.
+        documentation: "https://symfony.com/doc/8.0/translation.html#non-translatable-messages"
+
+      - id: "CT-TWIG-26"
+        type: "trap"
+        question: "An ICU select message has the cases female, male and multiple, and no case named other. What is wrong?"
+        answers:
+          - { value: "The other case is required; it is used when no other case matches", correct: true }
+          - { value: "Nothing: other is optional, and an unknown value prints an empty string", correct: false }
+          - { value: "select accepts at most two cases", correct: false }
+          - { value: "Nothing: an unknown value falls back to the first case", correct: false }
+        explanation: >-
+          In an ICU `select`, the `other` key is mandatory. It catches every value that no named case matches.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html#selecting-different-messages-based-on-a-condition"
+
+      - id: "CT-TWIG-27"
+        type: "single"
+        question: "In the ICU plural function, what does the case =0 mean?"
+        answers:
+          - { value: "It matches the exact value 0", correct: true }
+          - { value: "It matches the plural category zero of the locale", correct: false }
+          - { value: "It sets the offset to 0", correct: false }
+          - { value: "It matches every value lower than or equal to 0", correct: false }
+        explanation: >-
+          The `=` prefix matches an exact number. Cases without it, such as `one`, `few` or `other`, are plural
+          categories that differ per language.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html#pluralization"
+
+      - id: "CT-TWIG-28"
+        type: "single"
+        question: "Which ICU message prints \"You finished 23rd!\" when place is 23, without listing the cases yourself?"
+        answers:
+          - { value: "You finished {place, ordinal}!", correct: true }
+          - { value: "You finished {place, number}!", correct: false }
+          - { value: "You finished {place, plural}!", correct: false }
+          - { value: "You finished {place, select}!", correct: false }
+        explanation: >-
+          The `ordinal` function formats a number as an ordinal. Use `selectordinal` when you need your own text for
+          each ordinal case.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html#ordinal"
+
+      - id: "CT-TWIG-29"
+        type: "single"
+        question: "Which values can the statement of the ICU date and time functions take, as in {publication_date, time, short}?"
+        answers:
+          - { value: "short, medium, long or full", correct: true }
+          - { value: "short, long or iso", correct: false }
+          - { value: "Any PHP date() format string, such as Y-m-d", correct: false }
+          - { value: "date, time or datetime", correct: false }
+        explanation: >-
+          The four styles match the constants of `IntlDateFormatter`. The formatter then uses the conventions of the
+          target locale.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html#date-and-time"
+
+      - id: "CT-TWIG-30"
+        type: "code"
+        question: "The message is '{progress, number, percent} of the work is done'. What does it print in English when progress is 0.82?"
+        answers:
+          - { value: "82% of the work is done", correct: true }
+          - { value: "0.82% of the work is done", correct: false }
+          - { value: "0.82 of the work is done", correct: false }
+          - { value: "8,200% of the work is done", correct: false }
+        explanation: >-
+          The `percent` style of `NumberFormatter` multiplies the value by 100 and adds the percent sign.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html#numbers"
+
+  - name: "Twig — Symfony functions and globals"
+    questions:
+      - id: "CT-TWIG-31"
+        type: "code"
+        question: "The route app_blog has the path /blog/{page}. On the home page (/), what does {{ path('app_blog', {page: 3}, true) }} print?"
+        answers:
+          - { value: "blog/3", correct: true }
+          - { value: "/blog/3", correct: false }
+          - { value: "http://example.org/blog/3", correct: false }
+          - { value: "//example.org/blog/3", correct: false }
+        explanation: >-
+          The third argument of `path()` is `relative`. When it is true, the path is relative to the current path, so
+          it has no leading slash.
+        documentation: "https://symfony.com/doc/8.0/reference/twig_reference.html#path"
+
+      - id: "CT-TWIG-32"
+        type: "code"
+        question: "The route app_blog has the path /blog/{page}. What does {{ url('app_blog', {page: 3}, true) }} print on example.org?"
+        answers:
+          - { value: "//example.org/blog/3", correct: true }
+          - { value: "http://example.org/blog/3", correct: false }
+          - { value: "blog/3", correct: false }
+          - { value: "/blog/3", correct: false }
+        explanation: >-
+          The third argument of `url()` is `schemeRelative`. When it is true, the URL keeps the host but has no
+          scheme.
+        documentation: "https://symfony.com/doc/8.0/reference/twig_reference.html#url"
+
+      - id: "CT-TWIG-33"
+        type: "single"
+        question: "What does {{ logout_path() }} generate when you pass no firewall key?"
+        answers:
+          - { value: "The relative logout URL of the firewall that the user is logged into", correct: true }
+          - { value: "The absolute logout URL of the main firewall", correct: false }
+          - { value: "The logout URL of the first firewall in security.yaml", correct: false }
+          - { value: "An empty string", correct: false }
+        explanation: >-
+          Without a key, `logout_path()` uses the current firewall and returns a relative URL. `logout_url()` does
+          the same, but returns an absolute URL.
+        documentation: "https://symfony.com/doc/8.0/reference/twig_reference.html#logout-path"
+
+      - id: "CT-TWIG-34"
+        type: "single"
+        question: "What does the file_relative filter return for a file path outside the project directory?"
+        answers:
+          - { value: "null", correct: true }
+          - { value: "The unchanged absolute path", correct: false }
+          - { value: "A path that starts with ../", correct: false }
+          - { value: "An empty string", correct: false }
+        explanation: >-
+          `file_relative` turns an absolute path into a path relative to the project root. When the file is not in
+          the project, it returns null.
+        documentation: "https://symfony.com/doc/8.0/reference/twig_reference.html#file-relative"
+
+      - id: "CT-TWIG-35"
+        type: "multiple"
+        question: "Which statements about app.current_route and app.current_route_parameters are true? (choose 2)"
+        answers:
+          - { value: "app.current_route is null when no request is available", correct: true }
+          - { value: "app.current_route_parameters is an empty array when no request is available", correct: true }
+          - { value: "app.current_route_parameters also contains the query string parameters", correct: false }
+          - { value: "app.current_route throws an exception in a sub-request", correct: false }
+        explanation: >-
+          The two members read the `_route` and `_route_params` attributes of the request. Without a request, they
+          return null and an empty array.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-app-global-variable"
+
+      - id: "CT-TWIG-36"
+        type: "trap"
+        question: "twig.globals sets uuid: '@App\\Generator\\UuidGenerator'. When is the UuidGenerator service created?"
+        answers:
+          - { value: "As soon as Twig is loaded, even if no template uses uuid", correct: true }
+          - { value: "Only when a template first reads uuid", correct: false }
+          - { value: "Once per rendered template", correct: false }
+          - { value: "Never: a global can hold only scalar values", correct: false }
+        explanation: >-
+          A service in a Twig global is not lazy. This is the main drawback of globals that reference services.
+        documentation: "https://symfony.com/doc/8.0/templates.html#global-variables"
+
+      - id: "CT-TWIG-37"
+        type: "single"
+        question: "What does {% stopwatch 'event_name' %}...{% endstopwatch %} do?"
+        answers:
+          - { value: "It measures the time and memory of that template code and shows them in the Symfony profiler", correct: true }
+          - { value: "It caches the output of the enclosed code for a set duration", correct: false }
+          - { value: "It stops the rendering when the enclosed code takes too long", correct: false }
+          - { value: "It logs the duration of the enclosed code to the app log in production", correct: false }
+        explanation: >-
+          The tag times a part of the template. The result goes to the profiler, next to the other Stopwatch events.
+        documentation: "https://symfony.com/doc/8.0/reference/twig_reference.html#stopwatch"

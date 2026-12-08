@@ -1,0 +1,18 @@
+-
+    question: "What is the main interface of the <info>Clock</info> component?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/doc/current/components/clock.html
+        - https://github.com/symfony/clock
+    answers:
+        - {value: "<info>ClockInterface</info>", correct: true}
+        - {value: "TimeInterface", correct: false}
+-
+    question: "What does this code print?"
+    code_snippet: |
+        $clock = new MockClock('2024-01-01');
+        echo $clock->now()->format('Y');
+    correction_help: []
+    answers:
+        - {value: 2024, correct: true}
+        - {value: "An error", correct: false}

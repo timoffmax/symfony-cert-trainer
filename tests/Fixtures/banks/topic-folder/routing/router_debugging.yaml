@@ -1,0 +1,15 @@
+questions:
+  -
+    uuid: 00000000-0000-0000-0000-000000000001
+    question: 'Which command lists the routes?'
+    answers:
+      - { value: 'debug:router', correct: true }
+      - { value: 'router:list', correct: false }
+    help: 'https://symfony.com/doc/current/routing.html#debugging-routes'
+  -
+    uuid: 00000000-0000-0000-0000-000000000002
+    question: 'A question with no correct answer?'
+    answers:
+      - { value: 'Yes', correct: false }
+      - { value: 'No', correct: false }
+    help: 'https://symfony.com/doc/current/routing.html'

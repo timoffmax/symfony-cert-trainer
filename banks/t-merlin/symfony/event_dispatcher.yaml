@@ -1,0 +1,61 @@
+-
+    question: "Is the following code valid ?"
+    code_snippet: |
+        php bin/console debug:event-dispatcher --dispatcher=security.event_dispatcher.main
+    correction_help:
+        - https://symfony.com/doc/5.3/event_dispatcher.html#debugging-event-listeners
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Could the event listeners related to an event be retrieved from the <info>ImmutableEventDispatcher</info> ?"
+    code_snippet: ~
+    correction_help:
+        - https://github.com/symfony/symfony/blob/2.1/src/Symfony/Component/EventDispatcher/ImmutableEventDispatcher.php
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Is the following code valid ?"
+    code_snippet: |
+        php bin/console debug:event-dispatcher Security
+    correction_help:
+        - https://symfony.com/doc/5.3/event_dispatcher.html#debugging-event-listeners
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "What happens if two listeners have the same priority ?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/doc/2.3/components/event_dispatcher/introduction.html#connecting-listeners
+    answers:
+        - {value: "They are executed in the alphanumeric order", correct: false}
+        - {value: "A <info>InvalidPriorityException</info> is thrown", correct: false}
+        - {value: "They are executed in the order they have been added to the dispatcher", correct: true}
+-
+    question: "Is the following code valid ?"
+    code_snippet: |
+        <?php
+
+        namespace App;
+
+        use App\Event\MyCustomEvent;
+        use Symfony\Component\DependencyInjection\ContainerBuilder;
+        use Symfony\Component\EventDispatcher\DependencyInjection\AddEventAliasesPass;
+        use Symfony\Component\HttpKernel\Kernel as BaseKernel;
+
+        class Kernel extends BaseKernel
+        {
+          protected function build(ContainerBuilder $container)
+          {
+            $container->addCompilerPass(new AddEventAliasesPass([
+              MyCustomEvent::class => 'my_custom_event',
+            ]));
+          }
+        }
+    correction_help:
+        - https://symfony.com/doc/4.4/event_dispatcher.html#event-aliases
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}

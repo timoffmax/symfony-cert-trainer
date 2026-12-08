@@ -39,7 +39,7 @@ final class QuestionRepository extends ServiceEntityRepository
 
     private const string PARAM_EXCLUDED = 'excluded';
 
-    private const string PARAM_SIMULATOR = 'simulator';
+    private const string PARAM_TRACK_BANKS = 'trackBanks';
 
     private const string PARAM_SIMULATOR_TRACKS = 'simulatorTracks';
 
@@ -55,7 +55,7 @@ final class QuestionRepository extends ServiceEntityRepository
 
     private const string NOT_EXCLUDED = 'f.id IS NULL OR f.status <> :' . self::PARAM_EXCLUDED;
 
-    private const string SIMULATOR_PART = '(q.bank = :' . self::PARAM_SIMULATOR . ' AND q.track IN (:' . self::PARAM_SIMULATOR_TRACKS . ') AND q.relevance IN (:' . self::PARAM_SIMULATOR_RELEVANCES . '))';
+    private const string SIMULATOR_PART = '(q.bank IN (:' . self::PARAM_TRACK_BANKS . ') AND q.track IN (:' . self::PARAM_SIMULATOR_TRACKS . ') AND q.relevance IN (:' . self::PARAM_SIMULATOR_RELEVANCES . '))';
 
     private const string CERTIFICATIONY_PART = '(q.bank = :' . self::PARAM_CERTIFICATIONY . ' AND CONCAT(q.track, :' . self::PARAM_SEPARATOR . ', q.category) IN (:' . self::PARAM_CATEGORY_KEYS . ') AND q.relevance IN (:' . self::PARAM_CERTIFICATIONY_RELEVANCES . '))';
 
@@ -198,7 +198,8 @@ final class QuestionRepository extends ServiceEntityRepository
     /**
      * Returns the live questions a quiz may draw from, by id; an excluded question never comes back.
      *
-     * @param list<Track> $simulatorTracks no simulator questions when empty
+     * @param list<Bank> $trackBanks the banks picked by track; none when empty
+     * @param list<Track> $simulatorTracks the tracks of those banks; none when empty
      * @param list<Relevance> $simulatorRelevances
      * @param list<string> $categoryKeys certificationy "<track>:<category>" keys; none when empty
      * @param list<Relevance> $certificationyRelevances
@@ -206,6 +207,7 @@ final class QuestionRepository extends ServiceEntityRepository
      * @return list<Question>
      */
     public function findPool(
+        array $trackBanks,
         array $simulatorTracks,
         array $simulatorRelevances,
         array $categoryKeys,
@@ -220,11 +222,12 @@ final class QuestionRepository extends ServiceEntityRepository
         $builder->setParameter(self::PARAM_EXCLUDED, FixStatus::Excluded->value);
         $builder->orderBy(self::ORDER_FIELD, SortDirection::Ascending);
 
-        if ([] !== $simulatorTracks) {
+        if (([] !== $trackBanks) && ([] !== $simulatorTracks)) {
             $parts[] = self::SIMULATOR_PART;
+            $bankValues = array_map(static fn (Bank $bank): string => $bank->value, $trackBanks);
             $trackValues = array_map(static fn (Track $track): string => $track->value, $simulatorTracks);
             $relevanceValues = array_map(static fn (Relevance $relevance): string => $relevance->value, $simulatorRelevances);
-            $builder->setParameter(self::PARAM_SIMULATOR, Bank::Simulator->value);
+            $builder->setParameter(self::PARAM_TRACK_BANKS, $bankValues);
             $builder->setParameter(self::PARAM_SIMULATOR_TRACKS, $trackValues);
             $builder->setParameter(self::PARAM_SIMULATOR_RELEVANCES, $relevanceValues);
         }

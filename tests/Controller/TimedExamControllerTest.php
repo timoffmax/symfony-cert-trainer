@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Controller;
 
+use App\Enum\Bank;
 use App\Enum\Track;
 use App\Tests\MigratedDatabaseTrait;
 use App\Tests\QuestionFactoryTrait;
@@ -50,11 +51,23 @@ final class TimedExamControllerTest extends WebTestCase
 
         $attempt = $this->attemptRow($attemptId);
         self::assertSame('timed_exam', $attempt['mode']);
-        self::assertSame('simulator', $attempt['source']);
+        self::assertSame('all', $attempt['source']);
         self::assertSame('mixed', $attempt['scope']);
         self::assertSame(self::DEADLINE, $attempt['deadline_at']);
         self::assertSame(6, $attempt['length']);
         self::assertSame(['php', 'symfony'], $this->connection->fetchFirstColumn('SELECT DISTINCT q.track FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ? ORDER BY q.track', [$attemptId]));
+    }
+
+    public function testTimedExamDrawsFromEveryBankPickedByTrack(): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $entityManager->persist($this->makeQuestion('sf8-1', [true, false, false, false], Bank::Sf8));
+        $entityManager->persist($this->makeQuestion('ct-1', [true, false, false, false], Bank::CertTrainer));
+        $entityManager->flush();
+
+        $attemptId = $this->startQuiz(self::TIMED_EXAM);
+
+        self::assertSame(['cert-trainer', 'sf8', 'simulator'], $this->connection->fetchFirstColumn('SELECT DISTINCT q.bank FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ? ORDER BY q.bank', [$attemptId]));
     }
 
     public function testQuestionPageShowsTheTimeLeftTheGridAndTheFinishButtonTheTimerPosts(): void

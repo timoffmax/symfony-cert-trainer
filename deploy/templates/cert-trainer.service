@@ -61,7 +61,9 @@ ExecStartPre=@APP_ROOT@/bin/frankenphp php-cli @APP_ROOT@/app/bin/console cache:
 # the entities, whose mapping may already need a column that the migrations add next.
 ExecStartPre=@APP_ROOT@/bin/frankenphp php-cli @APP_ROOT@/app/bin/console app:db:backup --pre-start
 ExecStartPre=@APP_ROOT@/bin/frankenphp php-cli @APP_ROOT@/app/bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
-ExecStartPre=@APP_ROOT@/bin/frankenphp php-cli @APP_ROOT@/app/bin/console app:bank:import --if-changed
+# "-": a failed bank import is logged in the journal and the app still starts on the stored questions. Only this
+# line has it; a failed migration still stops the start.
+ExecStartPre=-@APP_ROOT@/bin/frankenphp php-cli @APP_ROOT@/app/bin/console app:bank:import --if-changed
 ExecStart=@APP_ROOT@/bin/frankenphp run --config @APP_ROOT@/etc/Caddyfile --adapter caddyfile
 Restart=on-failure
 RestartSec=30

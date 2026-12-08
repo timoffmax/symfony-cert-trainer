@@ -1,0 +1,675 @@
+categories:
+  - name: "Data Validation — String and Format Constraints"
+    questions:
+      - id: "CT-VAL-01"
+        question: "How does the PasswordStrength constraint decide how strong a password is?"
+        answers:
+          - value: "It estimates the entropy from the password length and the number of unique characters"
+            correct: true
+          - value: "It checks fixed rules: at least one digit, one uppercase and one lowercase letter"
+            correct: false
+          - value: "It looks the password up in a list of leaked passwords"
+            correct: false
+          - value: "It compares the password with dictionary words of the current locale"
+            correct: false
+        explanation: >-
+          PasswordStrength uses no rule list. It measures entropy, based on the length and on how many different
+          characters the password uses. The leaked-password check is a different constraint, NotCompromisedPassword.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/PasswordStrength.html"
+
+      - id: "CT-VAL-02"
+        question: "What is the default minScore of #[Assert\\PasswordStrength]?"
+        answers:
+          - value: "PasswordStrength::STRENGTH_MEDIUM (2)"
+            correct: true
+          - value: "PasswordStrength::STRENGTH_WEAK (1)"
+            correct: false
+          - value: "PasswordStrength::STRENGTH_STRONG (3)"
+            correct: false
+          - value: "PasswordStrength::STRENGTH_VERY_STRONG (4)"
+            correct: false
+        explanation: >-
+          Without options the password must reach score 2, `STRENGTH_MEDIUM`. Set `minScore` to another
+          `STRENGTH_*` constant to ask for more or less.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/PasswordStrength.html#minscore"
+
+      - id: "CT-VAL-03"
+        question: "You want to show the computed strength of a password in the user interface. What do you call?"
+        answers:
+          - value: "PasswordStrengthValidator::estimateStrength($password)"
+            correct: true
+          - value: "PasswordStrength::getScore($password)"
+            correct: false
+          - value: "$validator->estimate($password, new Assert\\PasswordStrength())"
+            correct: false
+          - value: "$violation->getParameters()['{{ score }}']"
+            correct: false
+        explanation: >-
+          The validator class has a static method, `estimateStrength()`, that returns the estimated score. You can
+          call it outside validation, for example to draw a strength meter.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/PasswordStrength.html#customizing-the-password-strength-estimation"
+
+      - id: "CT-VAL-04"
+        question: "How do you replace the default password strength estimation algorithm?"
+        answers:
+          - value: "Pass a Closure (for example a service closure of an invokable class) to the PasswordStrengthValidator constructor"
+            correct: true
+          - value: "Set the estimator option on the #[Assert\\PasswordStrength] attribute"
+            correct: false
+          - value: "Override validatedBy() in a subclass of PasswordStrength"
+            correct: false
+          - value: "Tag a service with validator.password_estimator"
+            correct: false
+        explanation: >-
+          The PasswordStrengthValidator service takes an optional Closure as its constructor argument. The docs wire
+          an invokable estimator class to it with `!closure`; the callable returns a `STRENGTH_*` score.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/PasswordStrength.html#customizing-the-password-strength-estimation"
+
+      - id: "CT-VAL-05"
+        question: "Which PHP feature does the NoSuspiciousCharacters constraint rely on?"
+        answers:
+          - value: "The Spoofchecker class of the intl extension"
+            correct: true
+          - value: "mb_check_encoding() of the mbstring extension"
+            correct: false
+          - value: "The IntlBreakIterator class"
+            correct: false
+          - value: "iconv() with the //TRANSLIT flag"
+            correct: false
+        explanation: >-
+          NoSuspiciousCharacters uses PHP's Spoofchecker, so the intl extension must be enabled. It detects
+          look-alike and invisible characters that spoofing attacks use.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/NoSuspiciousCharacters.html"
+
+      - id: "CT-VAL-06"
+        question: "Which flags can you combine in the checks option of NoSuspiciousCharacters? (choose three)"
+        answers:
+          - value: "NoSuspiciousCharacters::CHECK_INVISIBLE"
+            correct: true
+          - value: "NoSuspiciousCharacters::CHECK_MIXED_NUMBERS"
+            correct: true
+          - value: "NoSuspiciousCharacters::CHECK_HIDDEN_OVERLAY"
+            correct: true
+          - value: "NoSuspiciousCharacters::CHECK_HOMOGRAPH"
+            correct: false
+          - value: "NoSuspiciousCharacters::CHECK_RTL_OVERRIDE"
+            correct: false
+        explanation: >-
+          The checks option is a bitmask of three flags: invisible characters, numbers from different numbering
+          systems, and combining characters hidden in the character before them. Script rules are set with
+          locales and restrictionLevel instead.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/NoSuspiciousCharacters.html#checks"
+
+      - id: "CT-VAL-07"
+        question: "Which restrictionLevel of NoSuspiciousCharacters also requires every character to be in the ASCII range?"
+        answers:
+          - value: "NoSuspiciousCharacters::RESTRICTION_LEVEL_ASCII"
+            correct: true
+          - value: "NoSuspiciousCharacters::RESTRICTION_LEVEL_SINGLE_SCRIPT"
+            correct: false
+          - value: "NoSuspiciousCharacters::RESTRICTION_LEVEL_HIGH"
+            correct: false
+          - value: "NoSuspiciousCharacters::RESTRICTION_LEVEL_MINIMAL"
+            correct: false
+        explanation: >-
+          The levels add rules step by step; the ASCII level is the strictest and needs ICU 58 or higher.
+          SINGLE_SCRIPT only asks for one script, and MINIMAL only checks the configured locales.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/NoSuspiciousCharacters.html#restrictionlevel"
+
+      - id: "CT-VAL-08"
+        question: "How can you switch off the locale-based character restriction of NoSuspiciousCharacters? (choose two)"
+        answers:
+          - value: "Set locales to an empty array"
+            correct: true
+          - value: "Set restrictionLevel to NoSuspiciousCharacters::RESTRICTION_LEVEL_NONE"
+            correct: true
+          - value: "Set checks to 0"
+            correct: false
+          - value: "Set restrictionLevel to NoSuspiciousCharacters::RESTRICTION_LEVEL_MINIMAL"
+            correct: false
+        explanation: >-
+          The locales option defaults to framework.enabled_locales. An empty array, or the NONE restriction level,
+          disables that requirement. The checks bitmask controls other tests, and MINIMAL still applies the locales.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/NoSuspiciousCharacters.html#locales"
+
+      - id: "CT-VAL-09"
+        question: "How does #[Assert\\WordCount(min: 100, max: 200)] count the words of a string?"
+        answers:
+          - value: "With IntlBreakIterator, using the locale option or the current locale when it is null"
+            correct: true
+          - value: "With str_word_count() on the raw string"
+            correct: false
+          - value: "By splitting the string on whitespace with preg_split()"
+            correct: false
+          - value: "By counting the spaces and adding one"
+            correct: false
+        explanation: >-
+          WordCount uses IntlBreakIterator, so word boundaries follow the language rules. The locale option picks the
+          language; null, the default, means the current user locale.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/WordCount.html#locale"
+
+      - id: "CT-VAL-10"
+        question: "A property has #[Assert\\Week]. Which values pass? (choose two)"
+        answers:
+          - value: "'2020-W53'"
+            correct: true
+          - value: "'2025-W01'"
+            correct: true
+          - value: "'2022-W53'"
+            correct: false
+          - value: "'2025-01'"
+            correct: false
+        explanation: >-
+          Week accepts the ISO-8601 week format and also checks that the week exists. 2020 had 53 weeks but 2022 had
+          only 52, so `2022-W53` fails; `2025-01` is not a week string.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Week.html"
+
+      - id: "CT-VAL-11"
+        question: "When does #[Assert\\Charset(['UTF-8', 'ASCII'])] report no violation?"
+        answers:
+          - value: "When the value is encoded in any one of the listed encodings"
+            correct: true
+          - value: "Only when the value is valid in all listed encodings"
+            correct: false
+          - value: "After it converts the value to the first listed encoding"
+            correct: false
+          - value: "When the charset of the HTTP request matches one of the encodings"
+            correct: false
+        explanation: >-
+          With an array of encodings, the value must match at least one of them. The option accepts what
+          mb_detect_encoding() accepts, and the constraint never changes the value.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Charset.html#encodings"
+
+      - id: "CT-VAL-12"
+        question: "Which type value of the MacAddress constraint rejects only the broadcast address and accepts every other valid MAC address?"
+        answers:
+          - value: "all_no_broadcast"
+            correct: true
+          - value: "unicast_all"
+            correct: false
+          - value: "local_no_broadcast"
+            correct: false
+          - value: "all"
+            correct: false
+        explanation: >-
+          `all_no_broadcast` keeps every kind of address except broadcast. `unicast_all` also drops other multicast
+          addresses, `local_no_broadcast` keeps only local ones, and `all` (the default) accepts broadcast too.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/MacAddress.html#type"
+
+      - id: "CT-VAL-13"
+        question: "What must be available on the system to use the Video constraint?"
+        answers:
+          - value: "The ffprobe binary (part of FFmpeg)"
+            correct: true
+          - value: "The PHP ffmpeg extension"
+            correct: false
+          - value: "The GD extension"
+            correct: false
+          - value: "The Imagick extension"
+            correct: false
+        explanation: >-
+          Video extends the File constraint and reads the video metadata (size, codec, container) with ffprobe. The
+          binary must be installed and reachable.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Video.html#basic-usage"
+
+      - id: "CT-VAL-14"
+        question: "What does the flags option of the Yaml constraint configure?"
+        answers:
+          - value: "Optional YAML parser features, as a combination of Yaml component flags such as Yaml::PARSE_CONSTANT"
+            correct: true
+          - value: "The YAML specification version to validate against"
+            correct: false
+          - value: "The flags passed to Yaml::dump() to normalize the value"
+            correct: false
+          - value: "Whether an empty string counts as valid YAML"
+            correct: false
+        explanation: >-
+          Yaml checks that the value parses as YAML. The flags option, 0 by default, turns on parser features like
+          constants, custom tags or dates during that check.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Yaml.html#flags"
+
+      - id: "CT-VAL-15"
+        question: "Which statements about #[Assert\\Cidr] without options are true? (choose three)"
+        answers:
+          - value: "The version option is all, so both IPv4 and IPv6 notations pass"
+            correct: true
+          - value: "The netmaskMin option is 0"
+            correct: true
+          - value: "The netmaskMax option is 32 for IPv4 and 128 for IPv6"
+            correct: true
+          - value: "A null value causes a violation"
+            correct: false
+          - value: "Range checks such as *_private validate the whole netmask"
+            correct: false
+        explanation: >-
+          By default Cidr accepts both IP versions and any netmask from 0 to the version maximum. Like most
+          constraints it treats null as valid, and the range versions only check the IP address, not the netmask.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Cidr.html#options"
+
+      - id: "CT-VAL-16"
+        question: "A property has #[Assert\\CssColor(formats: Assert\\CssColor::HEX_SHORT)]. Which values pass? (choose two)"
+        answers:
+          - value: "'#ccc'"
+            correct: true
+          - value: "'#CCC'"
+            correct: true
+          - value: "'#cccccc'"
+            correct: false
+          - value: "'#ccc8'"
+            correct: false
+          - value: "'gray'"
+            correct: false
+        explanation: >-
+          hex_short means exactly 3 hex digits after the `#`, in any letter case. Six digits are hex_long, four
+          digits are hex_short_with_alpha, and names are other formats.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/CssColor.html#formats"
+
+  - name: "Data Validation — Composite Constraints"
+    questions:
+      - id: "CT-VAL-17"
+        question: "Which variables can a string expression of #[Assert\\When] use? (choose four)"
+        answers:
+          - value: "this, the object being validated"
+            correct: true
+          - value: "value, the validated value (the object, the property value or the raw value)"
+            correct: true
+          - value: "context, the ExecutionContextInterface"
+            correct: true
+          - value: "Any custom variable passed in the values option"
+            correct: true
+          - value: "validator, the ValidatorInterface service"
+            correct: false
+        explanation: >-
+          A When expression sees `this`, `value` and `context`. The `values` option adds your own variables of any
+          type; there is no validator variable.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/When.html#expression"
+
+      - id: "CT-VAL-18"
+        question: "The expression of an #[Assert\\When] with constraints and otherwise returns an empty array. What happens?"
+        answers:
+          - value: "The constraints are skipped and the otherwise constraints are applied"
+            correct: true
+          - value: "The constraints are applied, because the result is not strictly false"
+            correct: false
+          - value: "An exception is thrown, because the expression must return a bool"
+            correct: false
+          - value: "Neither the constraints nor the otherwise constraints are applied"
+            correct: false
+        explanation: >-
+          Any falsey result (false, null, 0, an empty string or an empty array) counts as false. Then the
+          constraints option is skipped and the otherwise option, if it is set, applies.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/When.html#expression"
+
+      - id: "CT-VAL-19"
+        question: "Your class PasswordRequirements extends Compound. Which method must it implement?"
+        answers:
+          - value: "protected function getConstraints(array $options): array"
+            correct: true
+          - value: "public function getConstraints(): array"
+            correct: false
+          - value: "public function validatedBy(): string"
+            correct: false
+          - value: "public function getTargets(): string|array"
+            correct: false
+        explanation: >-
+          A Compound subclass returns its list of nested constraints from `getConstraints(array $options)`. The
+          built-in CompoundValidator then runs them, so no own validator is needed.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Compound.html#basic-usage"
+
+      - id: "CT-VAL-20"
+        question: "Which statements about the Compound constraint are true? (choose three)"
+        answers:
+          - value: "You cannot use Compound on its own; you extend it to make a reusable set of constraints"
+            correct: true
+          - value: "The subclass needs #[\\Attribute] to be used as an attribute on other classes"
+            correct: true
+          - value: "groups and payload can be passed to the subclass constructor, e.g. groups: ['registration']"
+            correct: true
+          - value: "Each subclass needs its own validator class named <Subclass>Validator"
+            correct: false
+          - value: "The subclass cannot have options of its own besides groups and payload"
+            correct: false
+        explanation: >-
+          Compound is a base class for named rule sets. Add `#[\Attribute]` to use it as an attribute, define its
+          options as public properties, and pass groups and payload like on any constraint.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Compound.html"
+
+      - id: "CT-VAL-21"
+        question: "Which test base class lets you assert exactly which nested constraints of a compound constraint failed?"
+        answers:
+          - value: "CompoundConstraintTestCase, with assertViolationsRaisedByCompound()"
+            correct: true
+          - value: "ConstraintValidatorTestCase, with buildViolation()->assertRaised()"
+            correct: false
+          - value: "KernelTestCase, with assertCount() on the violation list"
+            correct: false
+          - value: "ValidatorTestCase, with assertCompoundFailed()"
+            correct: false
+        explanation: >-
+          CompoundConstraintTestCase builds the compound in createCompound(); you call validateValue() and then
+          assertViolationsRaisedByCompound() with the constraints you expect to fail.
+        documentation: "https://symfony.com/doc/8.0/validation/custom_constraint.html#compound-constraints"
+
+      - id: "CT-VAL-22"
+        question: >-
+          A property has #[Assert\Sequentially([new Assert\NotNull, new Assert\Type('string'),
+          new Assert\Length(min: 10), new Assert\Regex('/^\d+ .+$/')])]. Its value is the integer 42.
+          How many violations do you get?
+        answers:
+          - value: "One, from Type"
+            correct: true
+          - value: "Two, from Type and Length"
+            correct: false
+          - value: "Three, from Type, Length and Regex"
+            correct: false
+          - value: "None, because Length throws an UnexpectedValueException first"
+            correct: false
+        explanation: >-
+          Sequentially runs the constraints in order and stops at the first violation. Length and Regex never see
+          the integer, so they cannot fail hard on it.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Sequentially.html"
+
+      - id: "CT-VAL-23"
+        question: "Which problems does Sequentially solve compared with listing the same constraints one by one? (choose three)"
+        answers:
+          - value: "Length or Regex failing hard when the value is not a string"
+            correct: true
+          - value: "Several error messages for the same property"
+            correct: true
+          - value: "A slow external check that runs although the format is already invalid"
+            correct: true
+          - value: "Constraints of different groups running in the wrong order"
+            correct: false
+          - value: "Violations that should be warnings instead of errors"
+            correct: false
+        explanation: >-
+          Because Sequentially stops at the first violation, later constraints only see values that passed the
+          earlier ones. Ordering whole groups is a job for GroupSequence; severity is set with payload.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Sequentially.html#basic-usage"
+
+      - id: "CT-VAL-24"
+        question: "Sequentially cannot solve your case. Which feature do the docs suggest as an alternative with more control?"
+        answers:
+          - value: "GroupSequence"
+            correct: true
+          - value: "AtLeastOneOf"
+            correct: false
+          - value: "Compound"
+            correct: false
+          - value: "When"
+            correct: false
+        explanation: >-
+          Sequentially orders constraints on one property. GroupSequence orders whole validation groups and gives
+          more control.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Sequentially.html"
+
+      - id: "CT-VAL-25"
+        question: "Which statements about the AtLeastOneOf constraint are true? (choose three)"
+        answers:
+          - value: "Validation stops as soon as one inner constraint is satisfied"
+            correct: true
+          - value: "By default the error message lists the messages of the inner constraints"
+            correct: true
+          - value: "messageCollection is used when the failing inner constraint is All or Collection"
+            correct: true
+          - value: "Every inner constraint always runs, also after one passes"
+            correct: false
+          - value: "includeInternalMessages is false by default"
+            correct: false
+        explanation: >-
+          AtLeastOneOf passes on the first inner constraint that holds. When all fail, its message is followed by
+          the inner messages, because includeInternalMessages defaults to true.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/AtLeastOneOf.html#options"
+
+      - id: "CT-VAL-26"
+        question: >-
+          #[Assert\Collection(fields: ['personal_email' => new Assert\Required(constraints: [new Assert\NotBlank]),
+          'alternate_email' => new Assert\Optional(constraints: [new Assert\Email])])] validates an empty array.
+          allowMissingFields keeps its default. What is reported?
+        answers:
+          - value: "A violation for personal_email only"
+            correct: true
+          - value: "A violation for personal_email and one for alternate_email"
+            correct: false
+          - value: "No violation, because the array is empty"
+            correct: false
+          - value: "A violation for alternate_email only"
+            correct: false
+        explanation: >-
+          A field wrapped in Optional may be absent even when allowMissingFields is false. A field wrapped in
+          Required must be present, so the missing personal_email gives a violation.
+        documentation: "https://symfony.com/doc/8.0/reference/constraints/Collection.html#required-and-optional-field-constraints"
+
+  - name: "Data Validation — Constraint Configuration and Custom Constraints"
+    questions:
+      - id: "CT-VAL-27"
+        question: "In Symfony 8.0, which ways to configure a Length constraint work? (choose two)"
+        answers:
+          - value: "#[Assert\\Length(min: 3, max: 50)]"
+            correct: true
+          - value: "new Assert\\Length(min: 3, max: 50)"
+            correct: true
+          - value: "#[Assert\\Length(['min' => 3, 'max' => 50])]"
+            correct: false
+          - value: "new Assert\\Length(options: ['min' => 3, 'max' => 50])"
+            correct: false
+        explanation: >-
+          Constraints take their options as named arguments, in attributes and in PHP code alike. The array of
+          options was deprecated in Symfony 7.3 and removed in 8.0.
+        documentation: "https://symfony.com/doc/8.0/validation.html#constraint-configuration"
+
+      - id: "CT-VAL-28"
+        question: "Your custom constraint ContainsAlphanumeric has a mode option. Which statements are true? (choose three)"
+        answers:
+          - value: "mode is a public property of the constraint class"
+            correct: true
+          - value: "The validator reads it as $constraint->mode"
+            correct: true
+          - value: "You set it with a named argument: #[AcmeAssert\\ContainsAlphanumeric(mode: 'loose')]"
+            correct: true
+          - value: "The validator reads it with $this->context->getOption('mode')"
+            correct: false
+          - value: "You set it with an array: #[AcmeAssert\\ContainsAlphanumeric(['mode' => 'loose'])]"
+            correct: false
+        explanation: >-
+          Options of a custom constraint are public properties, filled by the constructor from named arguments.
+          The validator gets the constraint object in validate() and reads them from it.
+        documentation: "https://symfony.com/doc/8.0/validation/custom_constraint.html#constraint-validators-with-custom-options"
+
+      - id: "CT-VAL-29"
+        question: "Your custom validator only handles strings and receives an integer. What do the docs tell you to do?"
+        answers:
+          - value: "throw new UnexpectedValueException($value, 'string')"
+            correct: true
+          - value: "throw new UnexpectedTypeException($value, 'string')"
+            correct: false
+          - value: "return false from validate()"
+            correct: false
+          - value: "Cast the value to a string and validate it"
+            correct: false
+        explanation: >-
+          UnexpectedValueException tells the validator that this type cannot be handled, so the value is marked as
+          invalid. UnexpectedTypeException is for a wrong constraint class, and validate() returns void.
+        documentation: "https://symfony.com/doc/8.0/validation/custom_constraint.html#creating-the-validator-itself"
+
+      - id: "CT-VAL-30"
+        question: "Why does a custom constraint validator return early when the value is null or an empty string?"
+        answers:
+          - value: "So that NotBlank or NotNull decide whether an empty value is allowed"
+            correct: true
+          - value: "Because validate() is never called with null"
+            correct: false
+          - value: "Because buildViolation() throws on an empty value"
+            correct: false
+          - value: "Because empty values cannot be translated"
+            correct: false
+        explanation: >-
+          Custom constraints should ignore empty values, like most built-in ones. A required value then gets
+          NotBlank or NotNull as well, so each constraint checks one thing.
+        documentation: "https://symfony.com/doc/8.0/validation/custom_constraint.html#creating-the-validator-itself"
+
+      - id: "CT-VAL-31"
+        question: "A class constraint validator calls ->atPath(...) on the violation builder. What can you pass to it?"
+        answers:
+          - value: "Any valid PropertyAccess path, such as 'user.email'"
+            correct: true
+          - value: "Only the name of a direct property of the validated class"
+            correct: false
+          - value: "Only the name of a form field"
+            correct: false
+          - value: "A JSON pointer such as '/user/email'"
+            correct: false
+        explanation: >-
+          atPath() links the violation to a property path, and the path uses PropertyAccess syntax. So a nested
+          path like `user.email` works.
+        documentation: "https://symfony.com/doc/8.0/validation/custom_constraint.html#class-constraint-validator"
+
+      - id: "CT-VAL-32"
+        question: "Your custom constraint stores an option in a private property. What must you do so the constraint can be cached?"
+        answers:
+          - value: "Nothing: the base Constraint class implements __serialize() and handles private properties too"
+            correct: true
+          - value: "Make the property public, because private properties are lost in the cache"
+            correct: false
+          - value: "Implement __sleep() and list the property in it"
+            correct: false
+          - value: "Turn off the validator metadata cache"
+            correct: false
+        explanation: >-
+          Constraints are cached for performance. The base class serializes all properties, private ones of child
+          classes included, so no extra code is needed.
+        documentation: "https://symfony.com/doc/8.0/validation/custom_constraint.html#creating-the-constraint-class"
+
+      - id: "CT-VAL-33"
+        question: "Your application does not use translations. How can you stop validation messages from being translated? (choose two)"
+        answers:
+          - value: "Call disableTranslation() on the violation builder"
+            correct: true
+          - value: "Set the framework.validation.disable_translation option"
+            correct: true
+          - value: "Call setParameter('translate', false) on the violation builder"
+            correct: false
+          - value: "Delete the validators domain from translations/"
+            correct: false
+        explanation: >-
+          Violation messages are translated to the current locale by default. disableTranslation() turns this off
+          for one violation, and the framework option turns it off for the application.
+        documentation: "https://symfony.com/doc/8.0/validation/custom_constraint.html#creating-the-validator-itself"
+
+  - name: "Data Validation — Groups, Payload and Messages"
+    questions:
+      - id: "CT-VAL-34"
+        question: "You validate a raw array with $validator->validate($input, $constraint, $groups). Which values can $groups have? (choose three)"
+        answers:
+          - value: "A GroupSequence object, e.g. new Assert\\GroupSequence(groups: ['Default', 'custom'])"
+            correct: true
+          - value: "An array of group names"
+            correct: true
+          - value: "A single group name as a string"
+            correct: true
+          - value: "A ClassMetadata object"
+            correct: false
+          - value: "A closure that returns group names"
+            correct: false
+        explanation: >-
+          The third argument of validate() accepts a string, an array of strings or a GroupSequence. The raw value
+          example uses a GroupSequence to validate the custom group only after Default passes.
+        documentation: "https://symfony.com/doc/8.0/validation/raw_values.html"
+
+      - id: "CT-VAL-35"
+        question: "getGroupSequence() returns [['User', 'Premium'], 'Api'] and a constraint in User fails. Which groups are validated?"
+        answers:
+          - value: "User and Premium, but not Api"
+            correct: true
+          - value: "Only User"
+            correct: false
+          - value: "User, Premium and Api"
+            correct: false
+          - value: "Only Api"
+            correct: false
+        explanation: >-
+          A nested array is one step of the sequence: all its groups are validated together. The sequence stops
+          after that step, so Api does not run.
+        documentation: "https://symfony.com/doc/8.0/validation/sequence_provider.html#group-sequence-providers"
+
+      - id: "CT-VAL-36"
+        question: "You move the group sequence logic out of the entity into a separate service. Which statements are true? (choose three)"
+        answers:
+          - value: "The provider class implements GroupProviderInterface"
+            correct: true
+          - value: "The entity uses #[Assert\\GroupSequenceProvider(provider: UserGroupProvider::class)]"
+            correct: true
+          - value: "Without autowiring, you tag the provider with validator.group_provider"
+            correct: true
+          - value: "The entity must still implement GroupSequenceProviderInterface"
+            correct: false
+          - value: "The provider must be a static method of the entity"
+            correct: false
+        explanation: >-
+          The provider option of GroupSequenceProvider points to a GroupProviderInterface class, which can be a
+          service with its own dependencies. The entity then needs no getGroupSequence() method.
+        documentation: "https://symfony.com/doc/8.0/validation/sequence_provider.html#advanced-validation-group-provider"
+
+      - id: "CT-VAL-37"
+        question: "A constraint has payload: ['severity' => 'warning']. How do you read the severity from a ConstraintViolation?"
+        answers:
+          - value: "$violation->getConstraint()->payload['severity']"
+            correct: true
+          - value: "$violation->getSeverity()"
+            correct: false
+          - value: "$violation->getParameters()['severity']"
+            correct: false
+          - value: "$violation->getCode()"
+            correct: false
+        explanation: >-
+          getConstraint() returns the constraint that failed, and each constraint has a public payload property.
+          A form theme can use this to show warnings and errors differently.
+        documentation: "https://symfony.com/doc/8.0/validation/severity.html#2-customize-the-error-message-template"
+
+      - id: "CT-VAL-38"
+        question: "What does the Validator component itself do with the payload of a constraint?"
+        answers:
+          - value: "Nothing; the payload is domain data for your own code"
+            correct: true
+          - value: "It skips constraints whose payload severity is 'warning'"
+            correct: false
+          - value: "It adds the payload to the violation message parameters"
+            correct: false
+          - value: "It logs the violation at the level given in the payload"
+            correct: false
+        explanation: >-
+          The payload option attaches any data to a constraint, but the Validator never uses it. Your code decides
+          what it means, for example an error level.
+        documentation: "https://symfony.com/doc/8.0/validation/severity.html#1-assigning-the-error-level"
+
+      - id: "CT-VAL-39"
+        question: "In an #[Assert\\Callback] method, which code adds a translatable violation on the firstName property?"
+        answers:
+          - value: "$context->buildViolation(new TranslatableMessage('author.name.fake', [], 'validators'))->atPath('firstName')->addViolation();"
+            correct: true
+          - value: "$context->addViolation('firstName', new TranslatableMessage('author.name.fake'));"
+            correct: false
+          - value: "$context->buildViolation('author.name.fake')->atPath('firstName');"
+            correct: false
+          - value: "throw new ValidationFailedException(new TranslatableMessage('author.name.fake'), 'firstName');"
+            correct: false
+        explanation: >-
+          buildViolation() also accepts a TranslatableMessage. The violation is recorded only when addViolation()
+          is called; addViolation() on the context takes the message first, not a path.
+        documentation: "https://symfony.com/doc/8.0/validation/translations.html"
+
+      - id: "CT-VAL-40"
+        question: "How can you use a translation domain other than validators for violation messages? (choose two)"
+        answers:
+          - value: "Set framework.validation.translation_domain for the whole application"
+            correct: true
+          - value: "Call setTranslationDomain() on the violation builder for one violation"
+            correct: true
+          - value: "Add a domain option to every built-in constraint"
+            correct: false
+          - value: "Rename translations/validators.en.yaml; Symfony detects the new domain"
+            correct: false
+        explanation: >-
+          The validators domain is the default. You change it globally in the framework configuration, or per
+          violation inside a constraint validator.
+        documentation: "https://symfony.com/doc/8.0/validation/translations.html#custom-translation-domain"

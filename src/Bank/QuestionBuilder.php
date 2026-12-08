@@ -15,13 +15,14 @@ final readonly class QuestionBuilder
      * Bump it when a rule that shapes a row value changes and no fingerprint covers it (keys, hashes, text
      * normalising), so that "--if-changed" imports again.
      */
-    public const string FORMAT_VERSION = '2';
+    public const string FORMAT_VERSION = '3';
 
     public const int ANSWER_KEY_LENGTH = 12;
 
     private const int QUESTION_HASH_LENGTH = 40;
 
-    private const string REPEAT_MARK = '#';
+    /** Marks the n-th question with the same base key: "<key>#2". */
+    public const string REPEAT_MARK = '#';
 
     private const int FIRST_OCCURRENCE = 1;
 
@@ -42,7 +43,8 @@ final readonly class QuestionBuilder
     }
 
     /**
-     * Returns one row per source question; a repeated text inside one bank track gets "#2", "#3"...
+     * Returns one row per source question; the key is "<bank>:<bank id>", else "<bank>:<track>:<text hash>", and a
+     * repeated key gets "#2", "#3"...
      *
      * @param PackContents $contents
      *
@@ -50,16 +52,66 @@ final readonly class QuestionBuilder
      */
     public function build(PackContents $contents): array
     {
-        $result = [];
-        $occurrences = [];
         $bank = $contents->pack->bank();
 
-        foreach ($contents->questions as $source) {
-            $textHash = $this->normalizer->hash($source->text, self::QUESTION_HASH_LENGTH);
-            $baseKey = "{$bank->value}:{$source->track->value}:{$textHash}";
+        return $this->buildQuestions($bank, $contents->questions);
+    }
+
+    /**
+     * Returns the rows of the bank's source questions, keyed as build() says; the pack reader checks private folders
+     * with it.
+     *
+     * @param Bank $bank
+     * @param list<SourceQuestion> $questions
+     *
+     * @return list<ImportedQuestion>
+     */
+    public function buildQuestions(Bank $bank, array $questions): array
+    {
+        $result = [];
+        $occurrences = [];
+
+        foreach ($questions as $source) {
+            $baseKey = $this->baseKey($bank, $source);
             $occurrences[$baseKey] = ($occurrences[$baseKey] ?? 0) + 1;
             $stableKey = $this->withOccurrence($baseKey, $occurrences[$baseKey]);
             $result[] = $this->imported($bank, $stableKey, $source);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the start of every stable key of the bank's questions whose ids carry that prefix.
+     *
+     * @param Bank $bank
+     * @param string $idPrefix
+     *
+     * @return string
+     */
+    public function keyPrefix(Bank $bank, string $idPrefix): string
+    {
+        $separator = PackReader::ID_SEPARATOR;
+
+        return "{$bank->value}{$separator}{$idPrefix}";
+    }
+
+    /**
+     * Returns the key before the repeat mark: from the bank's own id when it has one, else from the text.
+     *
+     * @param Bank $bank
+     * @param SourceQuestion $source
+     *
+     * @return string
+     */
+    private function baseKey(Bank $bank, SourceQuestion $source): string
+    {
+        $separator = PackReader::ID_SEPARATOR;
+        $result = "{$bank->value}{$separator}{$source->sourceId}";
+
+        if (null === $source->sourceId) {
+            $textHash = $this->normalizer->hash($source->text, self::QUESTION_HASH_LENGTH);
+            $result = "{$bank->value}{$separator}{$source->track->value}{$separator}{$textHash}";
         }
 
         return $result;
@@ -94,7 +146,7 @@ final readonly class QuestionBuilder
      */
     private function imported(Bank $bank, string $stableKey, SourceQuestion $source): ImportedQuestion
     {
-        $assignment = $this->categoryTopicMap->assign($source->track, $source->category);
+        $assignment = $source->assignment ?? $this->categoryTopicMap->assign($source->track, $source->category);
         $answers = $this->answers($source->answers);
         $docUrl = $this->docLinkMapper->map($source->docPath);
         $contentHash = $this->contentHash($source->text, $answers);
@@ -113,6 +165,7 @@ final readonly class QuestionBuilder
             $docUrl,
             $source->help,
             $contentHash,
+            $source->explanation,
         );
     }
 

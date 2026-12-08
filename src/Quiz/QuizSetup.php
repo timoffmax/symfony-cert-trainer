@@ -59,14 +59,14 @@ final readonly class QuizSetup
     }
 
     /**
-     * Returns the fixed setup of the timed exam: 75 mixed simulator questions.
+     * Returns the fixed setup of the timed exam: 75 mixed questions of every bank picked by track.
      *
      * @return self
      */
     public static function timedExam(): self
     {
         return new self(
-            AttemptSource::Simulator,
+            AttemptSource::All,
             AttemptScope::Mixed,
             AttemptMode::TimedExam,
             [],
@@ -75,7 +75,7 @@ final readonly class QuizSetup
     }
 
     /**
-     * Returns the setup of a weak-spot drill: training-style feedback over weak questions of either bank.
+     * Returns the setup of a weak-spot drill: training-style feedback over weak questions of any bank.
      *
      * @param int $length
      *
@@ -83,7 +83,7 @@ final readonly class QuizSetup
      */
     public static function drill(int $length): self
     {
-        return new self(AttemptSource::Both, null, AttemptMode::Drill, [], $length);
+        return new self(AttemptSource::All, null, AttemptMode::Drill, [], $length);
     }
 
     /**

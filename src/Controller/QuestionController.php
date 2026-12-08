@@ -13,6 +13,7 @@ use App\Enum\Relevance;
 use App\Fix\FixFormParser;
 use App\Fix\FixSaver;
 use App\Fix\QuestionFilter;
+use App\Quiz\ExplanationFormatter;
 use App\Repository\AttemptItemRepository;
 use App\Repository\QuestionFixRepository;
 use App\Repository\QuestionRepository;
@@ -52,13 +53,14 @@ final class QuestionController extends AbstractController
     private const string MESSAGE_REMOVED = 'The fix was removed and every past answer of this question was graded again.';
 
     /**
-     * Takes the repositories, the form parser and the fix saver.
+     * Takes the repositories, the form parser, the fix saver and the explanation formatter.
      *
      * @param QuestionRepository $questionRepository
      * @param QuestionFixRepository $questionFixRepository
      * @param AttemptItemRepository $attemptItemRepository
      * @param FixFormParser $fixFormParser
      * @param FixSaver $fixSaver
+     * @param ExplanationFormatter $explanationFormatter
      */
     public function __construct(
         private readonly QuestionRepository $questionRepository,
@@ -66,6 +68,7 @@ final class QuestionController extends AbstractController
         private readonly AttemptItemRepository $attemptItemRepository,
         private readonly FixFormParser $fixFormParser,
         private readonly FixSaver $fixSaver,
+        private readonly ExplanationFormatter $explanationFormatter,
     ) {
     }
 
@@ -226,12 +229,15 @@ final class QuestionController extends AbstractController
         $answeredCount = $this->attemptItemRepository->countAnsweredByQuestion($question);
         $response = new Response(status: $status);
         $statuses = FixStatus::cases();
+        $explanationText = $question->getExplanation();
+        $explanation = $this->explanationFormatter->format($explanationText);
 
         return $this->render(
             self::TEMPLATE_SHOW,
             [
                 'question' => $question,
                 'fix' => $fix,
+                'explanation' => $explanation,
                 'values' => $values,
                 'errors' => $errors,
                 'answered_count' => $answeredCount,

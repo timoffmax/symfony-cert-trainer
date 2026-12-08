@@ -26,3 +26,9 @@ when@prod:
             doctrine.result_cache_pool: null
             doctrine.system_cache_pool:
                 adapter: cache.system
+
+when@test:
+    doctrine:
+        dbal:
+            # The bank import tests write a few thousand rows: the query log would not fit in memory.
+            profiling: false

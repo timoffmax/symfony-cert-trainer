@@ -1,0 +1,467 @@
+categories:
+  - name: "Messenger — Retries and failures"
+    questions:
+      - id: "CT-MSG-01"
+        question: "Which values are the defaults of a transport's retry_strategy in Symfony 8.0?"
+        answers:
+          - { value: 'max_retries: 3', correct: true }
+          - { value: 'delay: 1000 (milliseconds)', correct: true }
+          - { value: 'multiplier: 2', correct: true }
+          - { value: 'jitter: 0.5', correct: false }
+          - { value: 'max_delay: 60000 (milliseconds)', correct: false }
+        explanation: >-
+          Without any retry_strategy keys, a transport retries 3 times, waits 1000 ms before the first retry and
+          doubles the wait each time. The jitter default is 0.1 and the max_delay default is 0 (no limit).
+        documentation: "https://symfony.com/doc/8.0/reference/configuration/framework.html#retry-strategy-1"
+      - id: "CT-MSG-02"
+        question: "In a transport's retry_strategy, what does max_delay: 0 mean?"
+        answers:
+          - { value: 'There is no upper limit on the retry delay', correct: true }
+          - { value: 'The message is retried at once, with no delay', correct: false }
+          - { value: 'Retries are disabled for this transport', correct: false }
+          - { value: 'The delay can never grow above the value of delay', correct: false }
+        explanation: >-
+          max_delay caps the delay that the multiplier makes. The value 0 is a special case: it sets no cap, so the
+          delay can grow without limit.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#retries-failures"
+      - id: "CT-MSG-03"
+        question: "What does the jitter option of a Messenger retry_strategy do?"
+        answers:
+          - { value: 'It adds a random part (a factor between 0 and 1.0) to each retry delay', correct: true }
+          - { value: 'It shuffles the order in which the worker reads queued messages', correct: false }
+          - { value: 'It sets the share of failed messages that skip the retry', correct: false }
+          - { value: 'It adds a random delay to the first delivery of every message', correct: false }
+        explanation: >-
+          Jitter makes each retry delay a bit random. Many messages that failed at the same moment then do not
+          all come back at the same moment.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#retries-failures"
+      - id: "CT-MSG-04"
+        question: "You want your own code to decide if and when a message of one transport is retried. What do you configure?"
+        answers:
+          - { value: 'retry_strategy.service: the id of a service that implements RetryStrategyInterface', correct: true }
+          - { value: 'retry_strategy.max_retries: -1 plus a WorkerMessageFailedEvent listener', correct: false }
+          - { value: 'A retry_class option in the transport DSN', correct: false }
+          - { value: 'The RetryableMessageInterface on the message class', correct: false }
+        explanation: >-
+          The service key replaces the whole retry strategy with your service. That service must implement
+          `Symfony\Component\Messenger\Retry\RetryStrategyInterface`, and the other retry_strategy keys are then
+          not allowed.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#retries-failures"
+      - id: "CT-MSG-05"
+        question: "A handler throws RecoverableMessageHandlingException. Which statements are true?"
+        answers:
+          - { value: 'The message is always retried and max_retries is ignored', correct: true }
+          - { value: 'The constructor accepts a retryDelay in milliseconds, for example from a Retry-After header', correct: true }
+          - { value: 'The message goes straight to the failure transport', correct: false }
+          - { value: 'The message is retried at most max_retries times, like for any other exception', correct: false }
+        explanation: >-
+          This exception says that the failure is temporary. Messenger then retries the message with no limit,
+          and the retryDelay argument can set the wait before the next try.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#forcing-retrying"
+      - id: "CT-MSG-06"
+        question: "A handler throws UnrecoverableMessageHandlingException and a failure transport is configured. What happens to the message?"
+        answers:
+          - { value: 'It is not retried, but it still goes to the failure transport', correct: true }
+          - { value: 'It is not retried and it never reaches the failure transport', correct: false }
+          - { value: 'It is retried max_retries times, then it goes to the failure transport', correct: false }
+          - { value: 'It is handled again at once, in the same process', correct: false }
+        explanation: >-
+          The exception only skips the retries. The message still shows up in the failure transport. To keep it
+          out, catch the error in the handler and let the handler end successfully.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#avoiding-retrying"
+      - id: "CT-MSG-07"
+        question: "No failure_transport is set, neither globally nor on the transport. What happens to a message when its last retry fails?"
+        answers:
+          - { value: 'It is discarded', correct: true }
+          - { value: 'It stays in its queue and is tried again forever', correct: false }
+          - { value: 'Symfony moves it to an automatic "failed" transport', correct: false }
+          - { value: 'The worker stops with an error', correct: false }
+        explanation: >-
+          A failure transport is optional. Without one at any level, Messenger drops the message once all retries
+          are used.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#multiple-failed-transports"
+      - id: "CT-MSG-08"
+        question: "The global failure_transport is failed_default. The transport async_high sets failure_transport: failed_high, and async_low sets none. Where do messages of async_low go after their last retry fails?"
+        answers:
+          - { value: 'failed_default', correct: true }
+          - { value: 'failed_high', correct: false }
+          - { value: 'Nowhere: they are discarded, because async_low has no own failure transport', correct: false }
+          - { value: 'Back to async_low', correct: false }
+        explanation: >-
+          A failure_transport on a transport overrides the global one only for that transport. A transport
+          without its own setting uses the global failure_transport.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#multiple-failed-transports"
+      - id: "CT-MSG-09"
+        question: "A failure transport named failed_high is set on one transport only. How do you list its messages?"
+        answers:
+          - { value: 'php bin/console messenger:failed:show --transport=failed_high', correct: true }
+          - { value: 'php bin/console messenger:failed:show failed_high', correct: false }
+          - { value: 'php bin/console messenger:failed:show --receiver=failed_high', correct: false }
+          - { value: 'php bin/console messenger:stats failed_high --show', correct: false }
+        explanation: >-
+          The messenger:failed:* commands have a --transport option for a failure transport set on transport level.
+          A plain argument to failed:show is a message id, not a transport name.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#multiple-failed-transports"
+      - id: "CT-MSG-10"
+        question: "You run php bin/console messenger:failed:retry -vv without any message id. What does the command do?"
+        answers:
+          - { value: 'It goes through the failed messages and asks for each one whether to retry, skip or delete it', correct: true }
+          - { value: 'It retries all failed messages without asking', correct: false }
+          - { value: 'It fails, because at least one id is required', correct: false }
+          - { value: 'It retries only the newest failed message', correct: false }
+        explanation: >-
+          Without ids, failed:retry works interactively, message by message. To retry chosen messages without
+          questions, pass their ids and --force.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#saving-retrying-failed-messages"
+      - id: "CT-MSG-11"
+        question: "Which commands delete messages from the failure transport without retrying them?"
+        answers:
+          - { value: 'messenger:failed:remove 20', correct: true }
+          - { value: 'messenger:failed:remove --all', correct: true }
+          - { value: 'messenger:failed:remove --class-filter=''App\Message\MyMessage''', correct: true }
+          - { value: 'messenger:failed:purge', correct: false }
+          - { value: 'messenger:failed:retry 20 --skip', correct: false }
+        explanation: >-
+          failed:remove deletes messages by id, all of them with --all, or the messages of one class with
+          --class-filter. There is no failed:purge command.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#saving-retrying-failed-messages"
+      - id: "CT-MSG-12"
+        question: "You retry a message from the failure transport and it fails again. What happens?"
+        answers:
+          - { value: 'The normal retry rules apply: it goes back to the failure transport, and it is discarded for good once the max retries is reached', correct: true }
+          - { value: 'It is discarded at once', correct: false }
+          - { value: 'It goes back to the queue of its original transport and is never moved again', correct: false }
+          - { value: 'It is retried forever, because messages from the failure transport ignore max_retries', correct: false }
+        explanation: >-
+          A retried failed message follows the usual retry rules. When those retries are used up, Messenger
+          drops it permanently.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#saving-retrying-failed-messages"
+
+  - name: "Messenger — Routing"
+    questions:
+      - id: "CT-MSG-13"
+        question: "SmsNotification has #[AsMessage('async')], and config/packages/messenger.yaml routes the same class to the transport named sync. Where is the message sent?"
+        answers:
+          - { value: 'To sync: the routing configuration wins over the attribute', correct: true }
+          - { value: 'To async: the attribute wins over the configuration', correct: false }
+          - { value: 'To both async and sync', correct: false }
+          - { value: 'Nowhere: the container compilation fails', correct: false }
+        explanation: >-
+          The configuration always takes precedence over #[AsMessage]. That lets you change the routing per
+          environment.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#routing-messages-to-a-transport"
+      - id: "CT-MSG-14"
+        question: "Which options send SmsNotification to both the async and the audit transports?"
+        answers:
+          - { value: '#[AsMessage([''async'', ''audit''])] on the class', correct: true }
+          - { value: 'Two attributes on the class: #[AsMessage(''async'')] and #[AsMessage(''audit'')]', correct: true }
+          - { value: 'In messenger.yaml routing: ''App\Message\SmsNotification'': [async, audit]', correct: true }
+          - { value: '#[AsMessage(''async,audit'')] on the class', correct: false }
+          - { value: '#[AsMessage(''async'', also: ''audit'')] on the class', correct: false }
+        explanation: >-
+          Routing accepts a list of transport names, both in the attribute and in the configuration. The attribute
+          can also be repeated on the class.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#routing-messages-to-a-transport"
+      - id: "CT-MSG-15"
+        question: "You route '*' to the async transport. Which side effect does the documentation warn about?"
+        answers:
+          - { value: 'Mailer e-mails (SendEmailMessage) also go async, which fails when an e-mail is not serializable', correct: true }
+          - { value: 'Messages without a handler are lost', correct: false }
+          - { value: 'Classes that extend a routed parent class ignore the rule', correct: false }
+          - { value: 'The sync:// transport stops working', correct: false }
+        explanation: >-
+          The '*' rule is the default for every message that no other rule matches, so it also catches the Mailer's
+          messages. An e-mail with a stream or resource attachment then cannot be serialized.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#routing-messages-to-a-transport"
+      - id: "CT-MSG-16"
+        question: "Notification is routed to async. SmsNotification extends Notification and is routed to audit. Where is an SmsNotification sent?"
+        answers:
+          - { value: 'To async and to audit', correct: true }
+          - { value: 'Only to audit: the most specific rule wins', correct: false }
+          - { value: 'Only to async: the parent rule wins', correct: false }
+          - { value: 'It is handled synchronously, because the rules conflict', correct: false }
+        explanation: >-
+          When both a child class and its parent class have a routing rule, Messenger uses both rules.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#routing-messages-to-a-transport"
+      - id: "CT-MSG-17"
+        question: "What does TransportNamesStamp do?"
+        answers:
+          - { value: 'It sets the transports of one dispatched message at runtime, overriding the routing; it takes an array of transport names', correct: true }
+          - { value: 'It records which transports have already received the message', correct: false }
+          - { value: 'It limits the handlers that run to those bound to the named transports', correct: false }
+          - { value: 'It names the failure transport for this message only', correct: false }
+        explanation: >-
+          Add TransportNamesStamp to the envelope to choose the transports for this one dispatch. Its only
+          argument is the list of transport names.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#routing-messages-to-a-transport"
+
+  - name: "Messenger — Transports"
+    questions:
+      - id: "CT-MSG-18"
+        question: "Which statements about the DSN doctrine://default are true?"
+        answers:
+          - { value: 'default is the name of the Doctrine connection', correct: true }
+          - { value: 'By default, the messages are stored in a table named messenger_messages', correct: true }
+          - { value: 'The queue_name option is a column, so several transports can share one table', correct: true }
+          - { value: 'default is the name of the queue', correct: false }
+          - { value: 'The transport never creates its table: you always create it by hand', correct: false }
+        explanation: >-
+          The format is doctrine://<connection_name>. The table is messenger_messages unless table_name changes it,
+          and auto_setup creates it when the first message arrives.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#doctrine-transport"
+      - id: "CT-MSG-19"
+        question: "Several workers consume one Redis transport. Why should each worker get its own consumer name (for example from MESSENGER_CONSUMER_NAME)?"
+        answers:
+          - { value: 'Otherwise the same message can be handled by more than one worker', correct: true }
+          - { value: 'Redis refuses a second connection with the same consumer name', correct: false }
+          - { value: 'messenger:stats needs it to count messages per worker', correct: false }
+          - { value: 'Each consumer name gets its own Redis stream, which raises throughput', correct: false }
+        explanation: >-
+          Two messenger:consume processes with the same stream, group and consumer can both handle one message.
+          A unique consumer per worker prevents this.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#redis-transport"
+      - id: "CT-MSG-20"
+        question: "What does the AMQP transport do with exchanges and queues by default?"
+        answers:
+          - { value: 'It creates the exchanges, queues and binding keys it needs automatically', correct: true }
+          - { value: 'Nothing: they must exist in RabbitMQ before the first dispatch', correct: false }
+          - { value: 'It creates them only when you run messenger:consume with --setup', correct: false }
+          - { value: 'It creates one queue per message class', correct: false }
+        explanation: >-
+          Automatic setup is on by default. You can switch it off, but then some features, such as delayed queues,
+          may not work.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#amqp-transport"
+      - id: "CT-MSG-21"
+        question: "Which transports support the --keepalive option of messenger:consume?"
+        answers:
+          - { value: 'Doctrine', correct: true }
+          - { value: 'Redis', correct: true }
+          - { value: 'Beanstalkd', correct: true }
+          - { value: 'AMQP', correct: false }
+          - { value: 'sync', correct: false }
+        explanation: >-
+          --keepalive marks a long-running message as "in progress" (every 5 seconds by default) so the transport
+          does not deliver it again. It works with Beanstalkd, Amazon SQS, Doctrine and Redis.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#consuming-messages-running-the-worker"
+      - id: "CT-MSG-22"
+        question: "Which statements about the in-memory:// transport are true?"
+        answers:
+          - { value: 'Its serialize option is false by default', correct: true }
+          - { value: 'It is reset automatically after each test in classes that extend KernelTestCase or WebTestCase', correct: true }
+          - { value: 'It delivers messages to the handlers at the end of the request', correct: false }
+          - { value: 'It keeps messages between two test methods so you can assert them later', correct: false }
+        explanation: >-
+          The in-memory transport only holds messages during the request and never delivers them. Turn on
+          serialize to also test your serializer.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#in-memory-transport"
+      - id: "CT-MSG-23"
+        question: "A custom transport factory supports my-transport:// and messenger.yaml defines yours: 'my-transport://...'. Which services do you get?"
+        answers:
+          - { value: 'messenger.sender.yours', correct: true }
+          - { value: 'messenger.receiver.yours', correct: true }
+          - { value: 'messenger.transport_factory.yours', correct: false }
+          - { value: 'messenger.bus.yours', correct: false }
+        explanation: >-
+          A named transport gives a sender and a receiver service for that name. The factory itself is
+          registered with the messenger.transport_factory tag (autoconfiguration does it for you).
+        documentation: "https://symfony.com/doc/8.0/messenger/custom-transport.html#use-your-transport"
+
+  - name: "Messenger — Workers"
+    questions:
+      - id: "CT-MSG-24"
+        question: "You run php bin/console messenger:consume async_priority_high async_priority_low. How does the worker choose the next message?"
+        answers:
+          - { value: 'It always looks at async_priority_high first and reads async_priority_low only when the first is empty', correct: true }
+          - { value: 'It reads one message from each transport in turn', correct: false }
+          - { value: 'It starts one process per transport', correct: false }
+          - { value: 'It reads only async_priority_high; the second argument is the failure transport', correct: false }
+        explanation: >-
+          The order of the receiver names is a priority order. The worker takes a message from a lower transport
+          only when the transports before it have none.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#prioritized-transports"
+      - id: "CT-MSG-25"
+        question: "Which statements about the --queues option of messenger:consume are true?"
+        answers:
+          - { value: 'The receiver must implement QueueReceiverInterface', correct: true }
+          - { value: 'You can pass the option more than once to consume several queues', correct: true }
+          - { value: 'It works with every transport, including sync://', correct: false }
+          - { value: 'It limits the worker to the message classes that you name', correct: false }
+        explanation: >-
+          --queues limits a worker to some queues of the transport's exchange, which is mainly useful with AMQP.
+          Only receivers that implement QueueReceiverInterface support it.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#limit-consuming-to-specific-queues"
+      - id: "CT-MSG-26"
+        question: "Which statements about messenger:stop-workers are true?"
+        answers:
+          - { value: 'It sets a flag in the app cache; each worker finishes its current message and exits', correct: true }
+          - { value: 'With workers on several hosts, the app cache must use a shared adapter, for example Redis', correct: true }
+          - { value: 'It sends SIGKILL to every messenger:consume process on the host', correct: false }
+          - { value: 'It starts the workers again with the new code', correct: false }
+        explanation: >-
+          The command only asks workers to stop through the app cache. A process manager such as Supervisor or
+          systemd then starts new workers.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#deploying-to-production"
+      - id: "CT-MSG-27"
+        question: "Which statements about messenger:stats are true?"
+        answers:
+          - { value: 'It shows the number of queued messages of all transports, or of the transports you name', correct: true }
+          - { value: 'The --format=json option prints the result as JSON', correct: true }
+          - { value: 'The transport''s receiver must implement MessageCountAwareInterface', correct: true }
+          - { value: 'It counts only the messages in the failure transport', correct: false }
+          - { value: 'It works for every transport, because it reads the worker logs', correct: false }
+        explanation: >-
+          messenger:stats asks each receiver for its message count. A receiver can answer only when it implements
+          MessageCountAwareInterface.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#checking-the-number-of-queued-messages-per-transport"
+      - id: "CT-MSG-28"
+        question: "Which statements about service state in a long-running worker are true?"
+        answers:
+          - { value: 'Between two messages, Symfony calls reset() on services that implement ResetInterface', correct: true }
+          - { value: 'The --no-reset option of messenger:consume turns this reset off', correct: true }
+          - { value: 'The worker builds a new container for each message', correct: false }
+          - { value: 'Only services tagged kernel.reset_on_message are reset', correct: false }
+        explanation: >-
+          The worker keeps the same service instances for all messages. The service reset between messages
+          clears the internal state of every service that implements ResetInterface.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#stateless-worker"
+      - id: "CT-MSG-29"
+        question: "A transport has rate_limiter: my_limiter. What happens when the worker hits the limit?"
+        answers:
+          - { value: 'The whole worker blocks, so the transport should get its own worker', correct: true }
+          - { value: 'Only that transport pauses; the worker goes on with its other transports', correct: false }
+          - { value: 'The extra messages go to the failure transport', correct: false }
+          - { value: 'The worker exits with an error code', correct: false }
+        explanation: >-
+          The rate limiter blocks the complete worker process, also for other transports. A dedicated worker keeps
+          the rate-limited transport from slowing the rest.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#rate-limited-transport"
+      - id: "CT-MSG-30"
+        question: "Which of these are events that Messenger dispatches?"
+        answers:
+          - { value: 'WorkerMessageRetriedEvent', correct: true }
+          - { value: 'WorkerRateLimitedEvent', correct: true }
+          - { value: 'WorkerStartedEvent', correct: true }
+          - { value: 'WorkerMessageDiscardedEvent', correct: false }
+          - { value: 'MessageQueuedEvent', correct: false }
+        explanation: >-
+          Messenger events include WorkerMessageRetriedEvent (a retry), WorkerRateLimitedEvent (a rate limit hit)
+          and WorkerStartedEvent. The event class name is also the event name.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#messenger-events"
+      - id: "CT-MSG-31"
+        question: "A message is routed to two transports. How many times is MessageSentToTransportsEvent dispatched?"
+        answers:
+          - { value: 'Once, after the message was sent to at least one transport', correct: true }
+          - { value: 'Twice, once per transport', correct: false }
+          - { value: 'Once, before the message is sent', correct: false }
+          - { value: 'Never: it is dispatched only for synchronous messages', correct: false }
+        explanation: >-
+          MessageSentToTransportsEvent comes after the sending and only when at least one transport got the
+          message. With several transports, it is still dispatched one time.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#messenger-events"
+
+  - name: "Messenger — Buses and stamps"
+    questions:
+      - id: "CT-MSG-32"
+        question: "Which statements about HandleTrait are true?"
+        answers:
+          - { value: 'The class that uses it needs a property named $messageBus', correct: true }
+          - { value: 'It makes sure that exactly one handler is registered for the message', correct: true }
+          - { value: 'It returns the handler result also for messages routed to an async transport', correct: false }
+          - { value: 'Its handle() method returns the Envelope', correct: false }
+        explanation: >-
+          HandleTrait dispatches on $this->messageBus and returns the result of the only handler. It is meant for
+          synchronous handling, for example on a query bus.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#getting-results-when-working-with-command-query-buses"
+      - id: "CT-MSG-33"
+        question: "The buses are command.bus, query.bus and event.bus, with default_bus: command.bus. Which statements are true?"
+        answers:
+          - { value: 'An argument MessageBusInterface $bus gets command.bus', correct: true }
+          - { value: 'An argument MessageBusInterface $queryBus gets query.bus', correct: true }
+          - { value: 'An argument MessageBusInterface $bus gets messenger.bus.default', correct: false }
+          - { value: 'Without default_bus, Symfony uses the first bus in the list', correct: false }
+        explanation: >-
+          default_bus names the bus that a plain MessageBusInterface type-hint gets. Each other bus is autowired by
+          the argument name, such as $queryBus or $eventBus; with several buses, default_bus must be set.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#multiple-buses-command-event-buses"
+      - id: "CT-MSG-34"
+        question: "Which statements about the dispatch_after_current_bus middleware are true?"
+        answers:
+          - { value: 'It is enabled by default', correct: true }
+          - { value: 'In a manual middleware list, it must come before doctrine_transaction', correct: true }
+          - { value: 'An exception of a delayed handler is wrapped in DelayedMessageHandlingException', correct: true }
+          - { value: 'It is needed only on the bus where the handler dispatches the stamped message', correct: false }
+          - { value: 'In a manual middleware list, it must come after doctrine_transaction', correct: false }
+        explanation: >-
+          The middleware holds messages with DispatchAfterCurrentBusStamp until the current handler is done. It
+          must run before doctrine_transaction and be loaded on all buses in use.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#dispatchaftercurrentbusmiddleware-middleware"
+      - id: "CT-MSG-35"
+        question: "What does ErrorDetailsStamp hold?"
+        answers:
+          - { value: 'A FlattenException of the exception that made the message fail, available through getFlattenException()', correct: true }
+          - { value: 'The original exception object, available through getException()', correct: false }
+          - { value: 'The number of retries done so far', correct: false }
+          - { value: 'The name of the failure transport that received the message', correct: false }
+        explanation: >-
+          Messenger adds this internal stamp when a handler exception makes the message fail. It keeps a
+          FlattenException, a serializable form of the exception.
+        documentation: "https://symfony.com/doc/8.0/components/messenger.html#adding-metadata-to-messages-envelopes"
+      - id: "CT-MSG-36"
+        question: "Which statements about DeduplicateStamp are true?"
+        answers:
+          - { value: 'The lock TTL is 300 seconds by default', correct: true }
+          - { value: 'With true as the third argument, the lock is released when the worker receives the message', correct: true }
+          - { value: 'The middleware is enabled automatically when the Lock component is installed', correct: true }
+          - { value: 'The key must be a UUID generated at dispatch time', correct: false }
+        explanation: >-
+          The stamp key says which messages count as the same, and a lock skips the duplicates. By default the
+          lock covers both the time in the queue and the handling.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#message-deduplication"
+
+  - name: "Messenger — Handlers and serialization"
+    questions:
+      - id: "CT-MSG-37"
+        question: "UploadedImage is routed to image_transport and async. One handler has #[AsMessageHandler(fromTransport: 'image_transport')], the other handler has no fromTransport. A worker consumes async. Which handlers run?"
+        answers:
+          - { value: 'Only the handler without fromTransport', correct: true }
+          - { value: 'Both handlers', correct: false }
+          - { value: 'Only the handler with fromTransport', correct: false }
+          - { value: 'None: every handler of a multi-transport message needs fromTransport', correct: false }
+        explanation: >-
+          A handler bound to a transport runs only for messages received from that transport. A handler without
+          fromTransport runs for every transport the message comes from.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#binding-handlers-to-different-transports"
+      - id: "CT-MSG-38"
+        question: "Which statements about the messenger.message_handler tag options (and the matching #[AsMessageHandler] arguments) are true?"
+        answers:
+          - { value: 'handles is needed only when the message class cannot be guessed from the type-hint', correct: true }
+          - { value: 'A handler with a higher priority runs first, and the next one starts only when it is done', correct: true }
+          - { value: 'Without bus, the handler is available on all buses', correct: true }
+          - { value: 'method must always be __invoke', correct: false }
+          - { value: 'queue_name binds the handler to one queue of a transport', correct: false }
+        explanation: >-
+          The options are bus, from_transport, handles, method, priority and sign. The method option names any
+          method that handles the message, and there is no queue_name option.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#manually-configuring-handlers"
+      - id: "CT-MSG-39"
+        question: "Which statements about a batch handler that implements BatchHandlerInterface with BatchHandlerTrait are true?"
+        answers:
+          - { value: 'By default it processes messages in batches of 10; override getBatchSize() to change this', correct: true }
+          - { value: 'When the Acknowledger argument is null, the message is handled synchronously', correct: true }
+          - { value: 'Pending batches are flushed when the worker is idle and when it stops', correct: true }
+          - { value: 'process() receives only the messages, without their Acknowledger', correct: false }
+        explanation: >-
+          The handler collects messages and an Acknowledger for each one. process() gets the pairs and calls
+          ack() or nack() per message.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#process-messages-by-batches"
+      - id: "CT-MSG-40"
+        question: "You want every transport to send messages as JSON with the Serializer component. What do you configure under framework.messenger?"
+        answers:
+          - { value: 'serializer.default_serializer: messenger.transport.symfony_serializer, with serializer.symfony_serializer.format: json', correct: true }
+          - { value: 'serializer.format: json, because the default serializer already uses the Serializer component', correct: false }
+          - { value: 'A SerializerStamp with format json on each message', correct: false }
+          - { value: 'transports.*.dsn with ?format=json', correct: false }
+        explanation: >-
+          By default the transports use native PHP serialize(). The default_serializer key switches all transports
+          to the built-in symfony_serializer service, and a transport's serializer key can still override it.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#serializing-messages"

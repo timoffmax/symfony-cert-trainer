@@ -1,0 +1,6 @@
+repo https://github.com/jasseryah-mazars/Sf-8.0
+version 2026-08-29
+commit 3415a8840420b1a9e5f7f407d9884f09064e3887
+license MIT
+authors Thomas Berends (2017) and the Symfony 8 Expert Certification Prep contributors (2026)
+files quiz/*.yml (quiz/README.md has the schema)

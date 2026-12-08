@@ -1,0 +1,39 @@
+-
+    question: "Is the following code valid ?"
+    code_snippet: |
+        #[Serializer\Context(
+            normalizationContext: [DateTimeNormalizer::FORMAT_KEY => \DateTime::RFC3339],
+            groups: ['extended']
+        )]
+        public \DateTime $date;
+    correction_help:
+        - https://...
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Could interface and/or abstract classes be serialized ?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/doc/4.1/components/serializer.html#serializing-interfaces-and-abstract-classes
+        - https://github.com/symfony/symfony/blob/4.1/src/Symfony/Component/Serializer/Mapping/ClassDiscriminatorResolverInterface.php
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Could normalizers/denormalizers be cached to improve performances ?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/doc/4.1/components/serializer.html#performance
+        - https://github.com/symfony/symfony/blob/4.1/src/Symfony/Component/Serializer/Normalizer/CacheableSupportsMethodInterface.php
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Is it possible to specify the serialization context in an attribute/annotation ?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/blog/new-in-symfony-5-3-inlined-serialization-context
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}

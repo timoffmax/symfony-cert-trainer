@@ -1,0 +1,503 @@
+categories:
+  - name: "Automated Tests — Kernel and container"
+    questions:
+      - id: "CT-TESTS-01"
+        type: "single"
+        question: "How does KernelTestCase find the kernel class to boot when the test does not override any method?"
+        answers:
+          - { value: "It reads the KERNEL_CLASS environment variable, set in .env.test by default", correct: true }
+          - { value: "It reads the kernel.class parameter from config/services.yaml", correct: false }
+          - { value: "It scans the src/ folder for a class that extends BaseKernel", correct: false }
+          - { value: "It always uses App\\Kernel and this cannot be changed", correct: false }
+        explanation: >-
+          KernelTestCase takes the class name from the KERNEL_CLASS env var, which the Flex recipe puts in
+          .env.test. For a special case, override getKernelClass() or createKernel(); they win over the env var.
+        documentation: "https://symfony.com/doc/8.0/testing.html#integration-tests"
+      - id: "CT-TESTS-02"
+        type: "single"
+        question: "Which call boots the kernel in a different environment and with debug mode off?"
+        answers:
+          - { value: "self::bootKernel(['environment' => 'my_test_env', 'debug' => false]);", correct: true }
+          - { value: "self::bootKernel('my_test_env', false);", correct: false }
+          - { value: "self::bootKernel(['env' => 'my_test_env', 'kernel.debug' => false]);", correct: false }
+          - { value: "self::createKernel()->setEnvironment('my_test_env');", correct: false }
+        explanation: >-
+          bootKernel() takes one options array with the keys `environment` and `debug`. The docs advise debug
+          set to false on CI because it makes the tests much faster.
+        documentation: "https://symfony.com/doc/8.0/testing.html#set-up-your-test-environment"
+      - id: "CT-TESTS-03"
+        question: "After self::bootKernel(), which services can a test get from static::getContainer() with no extra configuration? (choose 2)"
+        answers:
+          - { value: "Public services", correct: true }
+          - { value: "Private services that other services still use, so the container kept them", correct: true }
+          - { value: "Private services that the container removed because nothing uses them", correct: false }
+          - { value: "Services that exist only in the prod environment", correct: false }
+        explanation: >-
+          The test container gives access to public services and to private services that were not removed.
+          A removed private service must be made public in config/services_test.yaml first.
+        documentation: "https://symfony.com/doc/8.0/testing.html#retrieving-services-in-the-test"
+
+  - name: "Automated Tests — Clock"
+    questions:
+      - id: "CT-TESTS-04"
+        question: "Which argument types does ClockSensitiveTrait::mockTime() accept? (choose 3)"
+        answers:
+          - { value: "A string with a date, such as 1996-07-01, or an interval, such as +2 days", correct: true }
+          - { value: "A DateTimeImmutable to set the clock at", correct: true }
+          - { value: "A boolean, to freeze or to restore the global clock", correct: true }
+          - { value: "An integer number of seconds since the Unix epoch", correct: false }
+          - { value: "A ClockInterface service id", correct: false }
+        explanation: >-
+          mockTime() takes one argument: a date or interval string, a DateTimeImmutable, or a boolean. The
+          boolean freezes or restores the global clock.
+        documentation: "https://symfony.com/doc/8.0/components/clock.html#writing-time-sensitive-tests"
+      - id: "CT-TESTS-05"
+        type: "single"
+        question: "What does ClockSensitiveTrait do for a test class that uses it?"
+        answers:
+          - { value: "It gives methods to freeze time and restores the global clock after each test", correct: true }
+          - { value: "It replaces the PHP time() and date() functions in the tested namespace", correct: false }
+          - { value: "It makes every test run with the system time in UTC", correct: false }
+          - { value: "It injects a NativeClock into every service of the container", correct: false }
+        explanation: >-
+          ClockSensitiveTrait is a test helper of the Clock component. It freezes the global clock on demand and
+          puts the original clock back after each test, so one test cannot change the time of the next one.
+        documentation: "https://symfony.com/doc/8.0/components/clock.html#writing-time-sensitive-tests"
+      - id: "CT-TESTS-06"
+        type: "single"
+        question: "A test creates new MockClock('2022-11-16 15:20:00') and runs for two real seconds. What does $clock->now() return then?"
+        answers:
+          - { value: "2022-11-16 15:20:00, because a MockClock does not move forward on its own", correct: true }
+          - { value: "2022-11-16 15:20:02, because a MockClock starts at the given time and then runs", correct: false }
+          - { value: "The current system time, because the constructor value is only a default", correct: false }
+          - { value: "It throws a LogicException until sleep() is called once", correct: false }
+        explanation: >-
+          A MockClock keeps its time fixed. Only sleep() or modify() changes it, so the test has full control
+          over the time that the code sees.
+        documentation: "https://symfony.com/doc/8.0/components/clock.html#mockclock"
+      - id: "CT-TESTS-07"
+        type: "single"
+        question: "A test calls $clock->modify('not a date') on a MockClock. What happens?"
+        answers:
+          - { value: "A DateMalformedStringException is thrown", correct: true }
+          - { value: "The clock silently keeps its current time", correct: false }
+          - { value: "The clock goes back to the current system time", correct: false }
+          - { value: "A DateInvalidTimeZoneException is thrown", correct: false }
+        explanation: >-
+          An invalid date string given to a clock causes a DateMalformedStringException. The timezone exception
+          is for an invalid timezone, such as in withTimeZone().
+        documentation: "https://symfony.com/doc/8.0/components/clock.html#exceptions-management"
+
+  - name: "Automated Tests — Mailer and Notifier assertions"
+    questions:
+      - id: "CT-TESTS-08"
+        type: "single"
+        question: "A controller sends one email through Messenger to an async transport. Which assertion counts it?"
+        answers:
+          - { value: "assertQueuedEmailCount(1)", correct: true }
+          - { value: "assertEmailCount(1)", correct: false }
+          - { value: "assertEmailIsQueued(1)", correct: false }
+          - { value: "assertMessengerEmailCount(1)", correct: false }
+        explanation: >-
+          assertEmailCount() counts the emails that were sent. assertQueuedEmailCount() counts the emails that
+          were queued, for example with the Messenger component.
+        documentation: "https://symfony.com/doc/8.0/testing.html#mailer-assertions"
+      - id: "CT-TESTS-09"
+        type: "single"
+        question: "What argument does assertEmailIsQueued() expect?"
+        answers:
+          - { value: "A MessageEvent, which getMailerEvent() returns", correct: true }
+          - { value: "A RawMessage, which getMailerMessage() returns", correct: false }
+          - { value: "The index of the email as an integer", correct: false }
+          - { value: "The name of the mailer transport", correct: false }
+        explanation: >-
+          assertEmailIsQueued() and assertEmailIsNotQueued() work on a mailer event. Get one by index with
+          getMailerEvent(int $index = 0, ?string $transport = null).
+        documentation: "https://symfony.com/doc/8.0/testing.html#mailer-assertions"
+      - id: "CT-TESTS-10"
+        type: "single"
+        question: "A test sent three emails. Which call gets the second email, to pass it to assertEmailSubjectContains()?"
+        answers:
+          - { value: "$this->getMailerMessage(1)", correct: true }
+          - { value: "$this->getMailerMessage(2)", correct: false }
+          - { value: "$this->getMailerEvent(1)", correct: false }
+          - { value: "$this->getMailerMessages()[2]", correct: false }
+        explanation: >-
+          getMailerMessage(int $index = 0, ?string $transport = null) uses a zero-based index, so index 1 is the
+          second email. getMailerEvent() returns a MessageEvent, not the email.
+        documentation: "https://symfony.com/doc/8.0/testing.html#mailer-assertions"
+      - id: "CT-TESTS-11"
+        type: "single"
+        question: "The To header of an email is Jane Smith <jane@example.com>. Does assertEmailAddressContains($email, 'To', 'jane@example.com') pass?"
+        answers:
+          - { value: "Yes, the assertion normalizes the address to jane@example.com", correct: true }
+          - { value: "No, it compares the full header text, display name included", correct: false }
+          - { value: "No, the To header is not supported, only From and Reply-To", correct: false }
+          - { value: "Only when the email has no other recipients", correct: false }
+        explanation: >-
+          assertEmailAddressContains() turns an address with a display name into the plain address before it
+          compares. So the plain address matches.
+        documentation: "https://symfony.com/doc/8.0/testing.html#mailer-assertions"
+      - id: "CT-TESTS-12"
+        question: "Which test classes can call the Mailer assertions such as assertEmailCount()? (choose 2)"
+        answers:
+          - { value: "A class that extends KernelTestCase", correct: true }
+          - { value: "A class that uses MailerAssertionsTrait", correct: true }
+          - { value: "Only a class that extends WebTestCase", correct: false }
+          - { value: "Any PHPUnit TestCase, with no trait", correct: false }
+        explanation: >-
+          The Mailer assertions need KernelTestCase or MailerAssertionsTrait. WebTestCase extends KernelTestCase,
+          so it has them too, but it is not the only option.
+        documentation: "https://symfony.com/doc/8.0/testing.html#mailer-assertions"
+      - id: "CT-TESTS-13"
+        type: "single"
+        question: "What does assertNotificationCount(2, 'slack') assert?"
+        answers:
+          - { value: "That two notifications were created for the slack transport", correct: true }
+          - { value: "That two notifications are queued on any transport", correct: false }
+          - { value: "That the slack transport sent at least two notifications", correct: false }
+          - { value: "That the notification with index 2 used the slack transport", correct: false }
+        explanation: >-
+          assertNotificationCount() counts the created notifications, in total or for the transport name you
+          give. Queued notifications have their own assertion, assertQueuedNotificationCount().
+        documentation: "https://symfony.com/doc/8.0/testing.html#notifier-assertions"
+      - id: "CT-TESTS-14"
+        type: "single"
+        question: "Which assertion checks the name of the transport that a given notification used?"
+        answers:
+          - { value: "assertNotificationTransportIsEqual($notification, 'sms')", correct: true }
+          - { value: "assertNotificationSubjectContains($notification, 'sms')", correct: false }
+          - { value: "assertNotificationIsQueued($notification, 'sms')", correct: false }
+          - { value: "assertNotificationChannelSame($notification, 'sms')", correct: false }
+        explanation: >-
+          assertNotificationTransportIsEqual() compares the transport name of the notification with the given
+          text. Its opposite is assertNotificationTransportIsNotEqual().
+        documentation: "https://symfony.com/doc/8.0/testing.html#notifier-assertions"
+
+  - name: "Automated Tests — HttpClient"
+    questions:
+      - id: "CT-TESTS-15"
+        type: "single"
+        question: "What must an application test call so that assertHttpClientRequest() can see the HTTP requests of the code under test?"
+        answers:
+          - { value: "Call $client->enableProfiler() before the code that makes the HTTP request", correct: true }
+          - { value: "Replace the http_client service with a MockHttpClient", correct: false }
+          - { value: "Call $client->catchExceptions(false)", correct: false }
+          - { value: "Set framework.http_client.enabled to true in when@test", correct: false }
+        explanation: >-
+          The HttpClient assertions read data that the profiler collects. So enableProfiler() must run before
+          the code that sends the request.
+        documentation: "https://symfony.com/doc/8.0/testing.html#httpclient-assertions"
+      - id: "CT-TESTS-16"
+        type: "single"
+        question: "The same URL was requested three times. What does assertHttpClientRequest() with that URL do?"
+        answers:
+          - { value: "It passes, because it succeeds if the request was made multiple times", correct: true }
+          - { value: "It fails, because it expects exactly one request", correct: false }
+          - { value: "It fails unless the third argument gives the expected count", correct: false }
+          - { value: "It passes only for the first of the three requests", correct: false }
+        explanation: >-
+          assertHttpClientRequest() succeeds when the URL was called one or more times. To check an exact number,
+          use assertHttpClientRequestCount().
+        documentation: "https://symfony.com/doc/8.0/testing.html#httpclient-assertions"
+      - id: "CT-TESTS-17"
+        type: "single"
+        question: "A MockHttpClient gets a list of two MockResponse objects. Which response does the second request() call return?"
+        answers:
+          - { value: "The second response in the list", correct: true }
+          - { value: "The first response again, because the list repeats from the start", correct: false }
+          - { value: "A random response from the list", correct: false }
+          - { value: "The response whose URL matches the request URL", correct: false }
+        explanation: >-
+          The responses come back in the same order as they were given to MockHttpClient. Each request takes
+          the next response from the list.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#http-client-and-responses"
+      - id: "CT-TESTS-18"
+        type: "single"
+        question: "How do you make a MockResponse return the HTTP status 404?"
+        answers:
+          - { value: "new MockResponse('...', ['http_code' => 404])", correct: true }
+          - { value: "new MockResponse('...', ['status' => 404])", correct: false }
+          - { value: "new MockResponse('...', 404)", correct: false }
+          - { value: "(new MockResponse('...'))->setStatusCode(404)", correct: false }
+        explanation: >-
+          The second argument of MockResponse is an info array. Its `http_code` key sets a status other than
+          the default 200.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#http-client-and-responses"
+      - id: "CT-TESTS-19"
+        type: "single"
+        question: "What does new JsonMockResponse(['foo' => 'bar']) give you compared with a plain MockResponse?"
+        answers:
+          - { value: "It encodes the array as JSON and sets the application/json content type", correct: true }
+          - { value: "It validates the request body against a JSON schema", correct: false }
+          - { value: "It makes the mock client decode every request body as JSON", correct: false }
+          - { value: "Nothing; it is an alias kept for backward compatibility", correct: false }
+        explanation: >-
+          Without it you call json_encode() and add the content-type header yourself. JsonMockResponse does
+          both, and it also has a fromFile() constructor.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#http-client-and-responses"
+      - id: "CT-TESTS-20"
+        type: "single"
+        question: "new MockHttpClient($mockResponse, 'https://example.com') handles request('DELETE', 'api/article/1337'). What does $mockResponse->getRequestUrl() return?"
+        answers:
+          - { value: "https://example.com/api/article/1337", correct: true }
+          - { value: "api/article/1337", correct: false }
+          - { value: "/api/article/1337", correct: false }
+          - { value: "null, because a MockResponse does not store the request", correct: false }
+        explanation: >-
+          The second constructor argument is the base URI, and the relative URL is resolved against it.
+          getRequestUrl() returns the URL the request would be sent to.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#testing-request-data"
+      - id: "CT-TESTS-21"
+        question: "Which helper methods does MockResponse provide to inspect the request it answered? (choose 3)"
+        answers:
+          - { value: "getRequestMethod()", correct: true }
+          - { value: "getRequestUrl()", correct: true }
+          - { value: "getRequestOptions()", correct: true }
+          - { value: "getRequestBody()", correct: false }
+          - { value: "getRequestHeaders()", correct: false }
+        explanation: >-
+          MockResponse records the method, the URL and the options. Headers and the body are inside the array
+          that getRequestOptions() returns.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#testing-request-data"
+      - id: "CT-TESTS-22"
+        type: "single"
+        question: "A MockResponse body is a generator that yields 'hello', then '', then 'world'. What does the empty string simulate?"
+        answers:
+          - { value: "A network timeout", correct: true }
+          - { value: "The end of the response", correct: false }
+          - { value: "An empty chunk that the client skips with no effect", correct: false }
+          - { value: "A transport error with an empty message", correct: false }
+        explanation: >-
+          MockResponse turns an empty string in a chunked body into a timeout. This makes timeout handling easy
+          to test.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#http-client-and-responses"
+      - id: "CT-TESTS-23"
+        type: "single"
+        question: "A test uses new MockResponse(info: ['error' => 'host unreachable']). When is the TransportException thrown?"
+        answers:
+          - { value: "As soon as a method such as getStatusCode() or getHeaders() is called", correct: true }
+          - { value: "Only when getContent() is called, after a 200 status", correct: false }
+          - { value: "In the MockResponse constructor", correct: false }
+          - { value: "Never; the error option only sets a log message", correct: false }
+        explanation: >-
+          The error option simulates a failure before the headers arrive, for example an unknown host. So the
+          first call that needs the headers throws.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#testing-network-transport-exceptions"
+      - id: "CT-TESTS-24"
+        type: "single"
+        question: "Which configuration makes the http_client service answer from an invokable test class in functional tests?"
+        answers:
+          - { value: "framework.http_client.mock_response_factory under when@test", correct: true }
+          - { value: "framework.http_client.mock_client under when@test", correct: false }
+          - { value: "framework.test.http_client_callback", correct: false }
+          - { value: "A service named test.http_client that extends MockHttpClient", correct: false }
+        explanation: >-
+          Set `mock_response_factory` to an invokable or iterable class that returns the responses. The client
+          then calls it instead of the network.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#http-client-and-responses"
+
+  - name: "Automated Tests — Messenger"
+    questions:
+      - id: "CT-TESTS-25"
+        question: "The transport async_priority_normal is in-memory:// in the test environment. Which statements are true? (choose 2)"
+        answers:
+          - { value: "The test can get it as the messenger.transport.async_priority_normal service and call getSent()", correct: true }
+          - { value: "KernelTestCase and WebTestCase reset all in-memory transports after each test", correct: true }
+          - { value: "Messages sent to it are handled at once, like the sync transport", correct: false }
+          - { value: "By default it serializes every message, so the serializer is always tested", correct: false }
+        explanation: >-
+          The in-memory transport only keeps the messages; getSent() lists them. Its `serialize` option is false
+          by default, and the base test classes reset these transports after each test.
+        documentation: "https://symfony.com/doc/8.0/messenger.html#in-memory-transport"
+
+  - name: "Automated Tests — Test client"
+    questions:
+      - id: "CT-TESTS-26"
+        type: "single"
+        question: "What does $client->jsonRequest('POST', '/api', ['name' => 'Fabien']) do differently from request()?"
+        answers:
+          - { value: "It encodes the parameters as a JSON body and sets the CONTENT_TYPE and HTTP_ACCEPT headers", correct: true }
+          - { value: "It decodes the JSON response and returns an array instead of a Crawler", correct: false }
+          - { value: "It adds the HTTP_X_REQUESTED_WITH header", correct: false }
+          - { value: "It sends the parameters as a query string with an Accept header only", correct: false }
+        explanation: >-
+          jsonRequest() is a shortcut: it turns the parameters into a JSON request body and sets the
+          CONTENT_TYPE and HTTP_ACCEPT headers to application/json for you.
+        documentation: "https://symfony.com/doc/8.0/components/browser_kit.html#making-requests"
+      - id: "CT-TESTS-27"
+        type: "single"
+        question: "Which header does $client->xmlHttpRequest() add to the request?"
+        answers:
+          - { value: "HTTP_X_REQUESTED_WITH", correct: true }
+          - { value: "HTTP_ACCEPT set to application/json", correct: false }
+          - { value: "CONTENT_TYPE set to application/xml", correct: false }
+          - { value: "HTTP_X_AJAX", correct: false }
+        explanation: >-
+          xmlHttpRequest() is a shortcut for AJAX requests with the same arguments as request(). It adds the
+          X-Requested-With header automatically.
+        documentation: "https://symfony.com/doc/8.0/testing.html#making-ajax-requests"
+      - id: "CT-TESTS-28"
+        question: "Which statements about $client->loginUser() are true? (choose 2)"
+        answers:
+          - { value: "Without a second argument it logs the user in on the main firewall", correct: true }
+          - { value: "It does not work with a stateless firewall", correct: true }
+          - { value: "It accepts only a Doctrine entity user, not an InMemoryUser", correct: false }
+          - { value: "It submits the login form of the firewall in the background", correct: false }
+        explanation: >-
+          Pass the firewall name as the second argument; main is the default. The method stores a
+          TestBrowserToken in the session, so a stateless firewall needs a token or header on each request.
+        documentation: "https://symfony.com/doc/8.0/testing.html#logging-in-users-authentication"
+      - id: "CT-TESTS-29"
+        type: "single"
+        question: "Why call $client->catchExceptions(false) in an application test?"
+        answers:
+          - { value: "So that an exception thrown by the application is reported by PHPUnit instead of being caught", correct: true }
+          - { value: "So that the client does not reboot the kernel between requests", correct: false }
+          - { value: "So that 4xx and 5xx responses do not fail the test", correct: false }
+          - { value: "So that the profiler collects the exception data", correct: false }
+        explanation: >-
+          By default the client catches exceptions, so you must read the logs to find them. With catching off,
+          the exception reaches PHPUnit, which makes debugging easier.
+        documentation: "https://symfony.com/doc/8.0/testing.html#reporting-exceptions"
+      - id: "CT-TESTS-30"
+        type: "single"
+        question: "After $client->disableReboot(), what happens to the kernel between two requests?"
+        answers:
+          - { value: "Symfony calls reset() on every service tagged kernel.reset, so the security token is still cleared", correct: true }
+          - { value: "Nothing; all services, the security token included, keep their state", correct: false }
+          - { value: "The kernel is rebooted, but the container is kept", correct: false }
+          - { value: "Only Doctrine entities are detached; the rest keeps its state", correct: false }
+        explanation: >-
+          disableReboot() resets the kernel instead of rebooting it. The reset still clears the token and
+          detaches entities; a test-only compiler pass can remove the kernel.reset tag from those services.
+        documentation: "https://symfony.com/doc/8.0/testing.html#multiple-requests-in-one-test"
+
+  - name: "Automated Tests — Browser and crawler assertions"
+    questions:
+      - id: "CT-TESTS-31"
+        type: "single"
+        question: "What is the difference between assertBrowserHasCookie() and assertResponseHasCookie()?"
+        answers:
+          - { value: "The browser assertion checks the test client, so any response in the test may have set the cookie", correct: true }
+          - { value: "The browser assertion checks only the cookies of the last request", correct: false }
+          - { value: "The browser assertion needs Panther and a real browser", correct: false }
+          - { value: "There is none; one is an alias of the other", correct: false }
+        explanation: >-
+          assertResponseHasCookie() looks at the last response. assertBrowserHasCookie() looks at the cookies the
+          client holds, set by any response during the test.
+        documentation: "https://symfony.com/doc/8.0/testing.html#browser-assertions"
+      - id: "CT-TESTS-32"
+        type: "single"
+        question: "What does assertResponseFormatSame('json') compare?"
+        answers:
+          - { value: "The format that the Content-Type header of the response maps to, such as json for application/json", correct: true }
+          - { value: "The file extension of the requested URL", correct: false }
+          - { value: "Whether the response body is valid JSON", correct: false }
+          - { value: "The _format route default with the Accept header", correct: false }
+        explanation: >-
+          The assertion maps the Content-Type header of the response to a format (with the request getFormat()
+          method) and compares it with the expected format. It does not parse the body.
+        documentation: "https://symfony.com/doc/8.0/testing.html#response-assertions"
+      - id: "CT-TESTS-33"
+        type: "single"
+        question: "Which call asserts that the page holds exactly four elements with the comment class?"
+        answers:
+          - { value: "$this->assertSelectorCount(4, '.comment');", correct: true }
+          - { value: "$this->assertSelectorCount('.comment', 4);", correct: false }
+          - { value: "$this->assertSelectorExists('.comment', 4);", correct: false }
+          - { value: "$this->assertSelectorTextSame('.comment', '4');", correct: false }
+        explanation: >-
+          assertSelectorCount() takes the expected count first and the selector second.
+          assertSelectorExists() only checks that at least one element matches.
+        documentation: "https://symfony.com/doc/8.0/testing.html#crawler-assertions"
+      - id: "CT-TESTS-34"
+        type: "single"
+        question: "A page has two h2 elements, and only the second one contains Pricing. Which assertion passes?"
+        answers:
+          - { value: "assertAnySelectorTextContains('h2', 'Pricing')", correct: true }
+          - { value: "assertSelectorTextContains('h2', 'Pricing')", correct: false }
+          - { value: "assertSelectorTextSame('h2', 'Pricing')", correct: false }
+          - { value: "assertPageTitleContains('Pricing')", correct: false }
+        explanation: >-
+          assertSelectorTextContains() checks only the first matching element. The Any variant passes when any
+          matching element contains the text.
+        documentation: "https://symfony.com/doc/8.0/testing.html#crawler-assertions"
+      - id: "CT-TESTS-35"
+        question: "Which crawler assertions exist in Symfony 8.0? (choose 3)"
+        answers:
+          - { value: "assertInputValueSame('email', 'jane@example.com')", correct: true }
+          - { value: "assertPageTitleSame('Contact')", correct: true }
+          - { value: "assertCheckboxChecked('newsletter')", correct: true }
+          - { value: "assertSelectValueSame('country', 'FR')", correct: false }
+          - { value: "assertFormIsValid('form#contact')", correct: false }
+        explanation: >-
+          assertInputValueSame() reads an input by its name, assertPageTitleSame() compares the whole title
+          element, and assertCheckboxChecked() checks a box by name. The other two names do not exist.
+        documentation: "https://symfony.com/doc/8.0/testing.html#crawler-assertions"
+
+  - name: "Automated Tests — Forms in tests"
+    questions:
+      - id: "CT-TESTS-36"
+        question: "What can the first argument of $client->submitForm() be? (choose 3)"
+        answers:
+          - { value: "The text content of a button in the form", correct: true }
+          - { value: "The id of a submit button", correct: true }
+          - { value: "The name of an input of type submit", correct: true }
+          - { value: "The name attribute of the form element", correct: false }
+          - { value: "A CSS selector of the form element", correct: false }
+        explanation: >-
+          You select a button, not a form, because one form can have several buttons. The button is found by
+          its text, id or name.
+        documentation: "https://symfony.com/doc/8.0/testing.html#submitting-forms"
+      - id: "CT-TESTS-37"
+        type: "single"
+        question: "You got a Form with $crawler->selectButton('Save')->form(). Which method returns the values with my_form[subject] turned into a nested PHP array?"
+        answers:
+          - { value: "getPhpValues()", correct: true }
+          - { value: "getValues()", correct: false }
+          - { value: "getFiles()", correct: false }
+          - { value: "all()", correct: false }
+        explanation: >-
+          getValues() keeps the field names with square brackets as flat keys. getPhpValues() converts them to
+          PHP arrays, and getPhpFiles() does the same for files.
+        documentation: "https://symfony.com/doc/8.0/testing.html#submitting-forms"
+      - id: "CT-TESTS-38"
+        type: "single"
+        question: "Which call ticks the checkbox my_form[like_symfony] on a Form object?"
+        answers:
+          - { value: "$form['my_form[like_symfony]']->tick();", correct: true }
+          - { value: "$form['my_form[like_symfony]']->check();", correct: false }
+          - { value: "$form['my_form[like_symfony]']->setChecked(true);", correct: false }
+          - { value: "$form['my_form[like_symfony]']->toggle();", correct: false }
+        explanation: >-
+          Form fields have methods for each input type: tick() (and untick()) for a checkbox, select() for an
+          option or radio, and upload() for a file. check(), setChecked() and toggle() do not exist.
+        documentation: "https://symfony.com/doc/8.0/testing.html#submitting-forms"
+
+  - name: "Automated Tests — Database"
+    questions:
+      - id: "CT-TESTS-39"
+        type: "single"
+        question: "How does DAMADoctrineTestBundle give each test an unmodified database?"
+        answers:
+          - { value: "It starts a transaction before each test and rolls it back after the test", correct: true }
+          - { value: "It drops and re-creates the schema before each test", correct: false }
+          - { value: "It reloads all fixtures before each test", correct: false }
+          - { value: "It copies the database file before each test", correct: false }
+        explanation: >-
+          The bundle wraps each test in a database transaction and rolls it back at the end. Enable it as a
+          PHPUnit extension in phpunit.dist.xml.
+        documentation: "https://symfony.com/doc/8.0/testing.html#resetting-the-database-automatically-before-each-test"
+      - id: "CT-TESTS-40"
+        type: "single"
+        question: "What does php bin/console --env=test doctrine:fixtures:load do by default?"
+        answers:
+          - { value: "It empties the test database and loads all fixture classes", correct: true }
+          - { value: "It adds the fixtures to the data that is already there", correct: false }
+          - { value: "It creates the test database and its tables", correct: false }
+          - { value: "It loads only the fixture class named AppFixtures", correct: false }
+        explanation: >-
+          The command purges the database and then loads every fixture class. Create the database and the
+          schema before that with doctrine:database:create and doctrine:schema:create.
+        documentation: "https://symfony.com/doc/8.0/testing.html#load-test-data-fixtures"

@@ -1,0 +1,64 @@
+-
+    question: "Considering the following code snippet, what will be the generated URL when calling <info>path('list')</info> from a Twig Template ?"
+    code_snippet: |
+        /**
+         * @Route(
+         *  "/blog/{!page}",
+         *  name="list",
+         *  requirements={"page": "\d+"},
+         *  defaults={"page": 1}
+         * )
+         */
+        public function list(int $page): Response
+        {
+            // ...
+        }
+    correction_help:
+        - https://symfony.com/doc/current/routing.html#optional-parameters
+    answers:
+        - {value: "/blog/1", correct: true}
+        - {value: "A <info>MissingMandatoryParametersException</info> will be raised", correct: false}
+        - {value: "/blog/", correct: false}
+        - {value: "/blog", correct: false}
+-
+    question: "Which exception is thrown when a <info>Route</info> with path <info>/page/{foo}/{foo}</info> cannot be compiled ?"
+    code_snippet: ~
+    correction_help:
+        - https://github.com/symfony/symfony/blob/3.2/src/Symfony/Component/Routing/RouteCompiler.php#L39
+    answers:
+        - {value: "InvalidArgumentException", correct: false}
+        - {value: "InvalidRouteCompilationContextException", correct: false}
+        - {value: "RuntimeException", correct: false}
+        - {value: "LogicException", correct: true}
+        - {value: "RouteCompilationException", correct: false}
+-
+    question: "Given the following route configuration, does the path <info>/blog/articles?page=1</info> can display the page without error ?"
+    code_snippet: |
+        // src/Controller/BlogController.php
+        namespace App\Controller;
+
+        use Symfony\Component\Routing\Annotation\Route;
+
+        class BlogController
+        {
+            /**
+             * @Route("/blog/articles", name="blog_articles")
+             */
+            public function listArticles(int $page)
+            {
+              // ...
+            }
+        }
+    correction_help:
+        - https://symfony.com/doc/2.7/routing.html
+    answers:
+        - {value: "Yes", correct: false}
+        - {value: "No", correct: true}
+-
+    question: "Could a <info>Route</info> defined with <info>/page/{2foo}</info> path be compiled ?"
+    code_snippet: ~
+    correction_help:
+        - https://github.com/symfony/symfony/blob/3.2/src/Symfony/Component/Routing/RouteCompiler.php#L39
+    answers:
+        - {value: "Yes", correct: false}
+        - {value: "No", correct: true}

@@ -1,0 +1,59 @@
+questions:
+  -
+    uuid: 1eebf878-8ba6-6610-a019-99d84c92580c
+    question: 'Could an Expression be configured using ContainerConfigurator?'
+    answers:
+      - { value: 'No', correct: false }
+      - { value: 'Yes', correct: true }
+    help: 'https://github.com/symfony/dependency-injection/blob/3.4/Loader/Configurator/ContainerConfigurator.php#L125'
+  -
+    uuid: 1eebf878-8baa-609e-9284-99d84c92580c
+    question: 'If no methods are specified for a route, what methods will be matched?'
+    answers:
+      - { value: 'Any methods', correct: true }
+      - { value: GET, correct: false }
+      - { value: 'Safe methods: GET or HEAD', correct: false }
+      - { value: 'GET or POST', correct: false }
+    help: 'https://symfony.com/doc/4.3/routing.html#matching-http-methods'
+  -
+    uuid: 1eebf878-8ba9-6b80-8916-99d84c92580c
+    question: 'Given the context where a single request is stored in the RequestStack, could the current request be removed from the request stack?'
+    answers:
+      - { value: 'Yes', correct: true }
+      - { value: 'No', correct: false }
+    help: 'https://github.com/symfony/symfony/blob/7.0/src/Symfony/Component/HttpFoundation/RequestStack.php'
+  -
+    uuid: 1eebf878-8ba9-6bd0-b7bf-99d84c92580c
+    question: 'It is possible to change the class of a service using the ContainerBuilder?'
+    answers:
+      - { value: 'Yes', correct: true }
+      - { value: 'No', correct: false }
+    help: 'https://symfony.com/doc/current/components/dependency_injection/definitions.html'
+  -
+    uuid: 1eed5768-e3b6-667a-8f78-21c4c4321b85
+    question: 'What is the main purpose of the eraseCredentials() method from the UserInterface?'
+    answers:
+      - { value: "Reset user's credentials from database", correct: false }
+      - { value: "Disable user's account", correct: false }
+      - { value: 'Remove sensitive data from the user', correct: true }
+      - { value: 'Reload user from database', correct: false }
+    help: 'https://github.com/symfony/symfony/blob/6.0/src/Symfony/Component/Security/Core/User/UserInterface.php#L49-L55'
+  -
+    uuid: 1eebf878-8ba4-69dc-90ca-99d84c92580c
+    question: 'How to make a route matching only a specific host ?'
+    answers:
+      - { value: 'By adding domain key in the requirements section of a route definition', correct: false }
+      - { value: "it's not possible", correct: false }
+      - { value: 'By adding domain key in the route definition', correct: false }
+      - { value: 'By adding a host key in the requirements section of a route definition', correct: false }
+      - { value: 'By adding a host key in the route definition', correct: true }
+    help: 'http://symfony.com/doc/current/routing/hostname_pattern.html'
+  -
+    uuid: 1eebf878-8ba9-6c16-ab08-99d84c92580c
+    question: 'What is a Dumper?'
+    answers:
+      - { value: 'A dumper is responsible for outputting a string representation of a PHP variable.', correct: true }
+      - { value: 'A dumper is responsible for getting each property values of PHP object.', correct: false }
+      - { value: 'A dumper is responsible for creating a var_export of any PHP variable.', correct: false }
+      - { value: 'A dumper is responsible for creating a var_dump of any PHP variable.', correct: false }
+    help: 'https://symfony.com/doc/current/components/var_dumper.html#advanced-usage'

@@ -1,0 +1,490 @@
+categories:
+  - name: "Dependency Injection — Autowiring attributes"
+    questions:
+      - id: "CT-DI-01"
+        question: "A constructor has #[AutowireMethodOf('app.formatter')] private \\Closure $format. Which code runs when the class calls ($this->format)($text)?"
+        answers:
+          - { value: "The format() method of the app.formatter service, because the property name gives the method name", correct: true }
+          - { value: "The __invoke() method of the app.formatter service", correct: false }
+          - { value: "Nothing is called: the closure only returns the app.formatter service", correct: false }
+          - { value: "The method set in the method: argument, which #[AutowireMethodOf] requires", correct: false }
+        explanation: >-
+          `#[AutowireMethodOf]` takes only the service; it uses the name of the property as the method name.
+          It is a shorter form of `#[AutowireCallable]` with an explicit `method:`.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#autowiremethodof"
+
+      - id: "CT-DI-02"
+        question: "Which benefits of #[AutowireMethodOf] does the Symfony 8.0 autowiring page name? (choose 2)"
+        answers:
+          - { value: "A class can depend on one method of a repository instead of the whole repository", correct: true }
+          - { value: "A unit test can pass a plain closure instead of a mock of the full service", correct: true }
+          - { value: "The service gets a new instance for each call of the closure", correct: false }
+          - { value: "The target service becomes public, so the closure can fetch it from the container", correct: false }
+        explanation: >-
+          Among its use cases, the page names these two: you inject only the method you need, and a test can replace it with a simple closure.
+          A third case is type safety: a functional interface with `__invoke()` can replace the `\Closure` type.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#autowiremethodof"
+
+      - id: "CT-DI-03"
+        question: "What does #[AutowireCallable(service: 'app.formatter', method: 'format')] inject into a \\Closure argument?"
+        answers:
+          - { value: "A closure with the signature of format() that passes its arguments to that method of the service", correct: true }
+          - { value: "A closure that takes no argument and returns the app.formatter service", correct: false }
+          - { value: "The value that format() returned once, when the container was compiled", correct: false }
+          - { value: "A service locator that holds only the app.formatter service", correct: false }
+        explanation: >-
+          `#[AutowireCallable]` builds a closure that forwards each call to the given method of the service.
+          A closure that only returns the service is what `#[AutowireServiceClosure]` gives.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#generate-closures-with-autowiring"
+
+      - id: "CT-DI-04"
+        question: "You add lazy: true to #[AutowireCallable(service: 'app.formatter', method: 'format', lazy: true)]. When does the container create the app.formatter service?"
+        answers:
+          - { value: "At the first call of the closure", correct: true }
+          - { value: "When the container creates the class that receives the closure", correct: false }
+          - { value: "When the container is compiled and dumped to the cache", correct: false }
+          - { value: "At every call of the closure, because lazy services are not shared", correct: false }
+        explanation: >-
+          With `lazy: true` the callable is lazy, so the service behind it is created only when the closure is called the first time.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#generate-closures-with-autowiring"
+
+      - id: "CT-DI-05"
+        question: "A non-shared service is injected into one class in two ways, and each closure is called three times. Which statements are true? (choose 2)"
+        answers:
+          - { value: "The closure from #[AutowireCallable] reuses one service instance for the three calls", correct: true }
+          - { value: "The closure from #[AutowireServiceClosure] can return a new instance at each call, because the service is not shared", correct: true }
+          - { value: "Both closures create exactly one instance, because closures always cache the service", correct: false }
+          - { value: "Both closures create three instances, because closures never cache the service", correct: false }
+        explanation: >-
+          The autowiring page says that `#[AutowireCallable]` reuses the instance and does not create extra instances of a non-shared service.
+          A service closure returns the same instance on later calls only when the service is shared.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#generate-closures-with-autowiring"
+
+      - id: "CT-DI-06"
+        question: "Which YAML arguments inject the mailer service wrapped in a service closure? (choose 2)"
+        answers:
+          - { value: "arguments: [!service_closure '@mailer']", correct: true }
+          - { value: "arguments: ['@>mailer']", correct: true }
+          - { value: "arguments: ['@?mailer']", correct: false }
+          - { value: "arguments: ['@!mailer']", correct: false }
+        explanation: >-
+          `@>` is the short form of the `!service_closure` tag; `@>?mailer` makes the closure optional.
+          `@?mailer` injects an optional service directly, not a closure.
+        documentation: "https://symfony.com/doc/8.0/service_container/service_closures.html"
+
+      - id: "CT-DI-07"
+        question: "What does the #[AutowireInline] attribute do on a constructor argument?"
+        answers:
+          - { value: "It defines an anonymous service next to the argument and injects it", correct: true }
+          - { value: "It registers a public service whose id is the argument name", correct: false }
+          - { value: "It makes the container inline the private service that the type-hint names", correct: false }
+          - { value: "It injects the value of a container parameter as a literal", correct: false }
+        explanation: >-
+          `#[AutowireInline]` is the attribute form of an inline anonymous service.
+          The page advises a configuration file for complex or heavily configured services.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#autowiring-anonymous-services-inline"
+
+      - id: "CT-DI-08"
+        question: "An argument has #[AutowireInline(class: [ScopingHttpClient::class, 'forBaseUri'], arguments: ['$baseUri' => 'https://api.example.com'])]. What is injected?"
+        answers:
+          - { value: "The object that the factory ScopingHttpClient::forBaseUri() returns for that base URI", correct: true }
+          - { value: "A new ScopingHttpClient, on which the container then calls forBaseUri() as a setter", correct: false }
+          - { value: "A decorator of the http_client service named forBaseUri", correct: false }
+          - { value: "A lazy proxy of ScopingHttpClient that calls forBaseUri() at first use", correct: false }
+        explanation: >-
+          A `[Class, 'method']` value for `class:` makes the inline service use that static factory.
+          The `arguments` array passes the named arguments to the factory.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#autowiring-anonymous-services-inline"
+
+  - name: "Dependency Injection — Aliases and named autowiring"
+    questions:
+      - id: "CT-DI-09"
+        question: "PhpMailer has the attribute #[AsAlias] with no id argument. When does this work?"
+        answers:
+          - { value: "When PhpMailer implements exactly one interface: that interface becomes the alias", correct: true }
+          - { value: "Always: the alias id is the short class name in snake_case", correct: false }
+          - { value: "Only when PhpMailer is a final class", correct: false }
+          - { value: "Only when PhpMailer also has #[Autoconfigure(public: true)]", correct: false }
+        explanation: >-
+          The `id` of `#[AsAlias]` is optional only for a class with exactly one interface.
+          With two or more interfaces, Symfony cannot know which one to alias, so you give the id.
+        documentation: "https://symfony.com/doc/8.0/service_container/alias_private.html#aliasing"
+
+      - id: "CT-DI-10"
+        question: "What does #[AsAlias(id: 'app.mailer', when: ['dev', 'test'])] on PhpMailer do?"
+        answers:
+          - { value: "It creates the app.mailer alias only in the dev and test config environments", correct: true }
+          - { value: "It registers the PhpMailer service only in the dev and test environments", correct: false }
+          - { value: "It marks the app.mailer alias as deprecated outside dev and test", correct: false }
+          - { value: "Nothing: when is not an argument of #[AsAlias], so the container fails", correct: false }
+        explanation: >-
+          The `when` argument limits the alias to one or more config environments.
+          It does not limit the service itself; that is the job of `#[When]`.
+        documentation: "https://symfony.com/doc/8.0/service_container/alias_private.html#aliasing"
+
+      - id: "CT-DI-11"
+        question: "In Symfony 8.0, TransformerInterface is aliased to Rot13Transformer, and 'TransformerInterface $shoutyTransformer' is aliased to UppercaseTransformer. Which service does an argument TransformerInterface $transformer receive?"
+        answers:
+          - { value: "Rot13Transformer", correct: true }
+          - { value: "UppercaseTransformer", correct: false }
+          - { value: "None: the container throws because two aliases match the type", correct: false }
+          - { value: "A new instance of TransformerInterface", correct: false }
+        explanation: >-
+          The named alias applies only to an argument with that type and that exact name.
+          Every other argument of that type gets the plain type alias.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#dealing-with-multiple-implementations-of-the-same-type"
+
+      - id: "CT-DI-12"
+        question: "Which statements about the value of #[Target] are true in Symfony 8.0? (choose 2)"
+        answers:
+          - { value: "It is the argument name used in a named autowiring alias", correct: true }
+          - { value: "A variant such as shouty.transformer works, because the value is normalised to camelCase", correct: true }
+          - { value: "It can be any service id, such as app.uppercase_transformer", correct: false }
+          - { value: "A misspelled value falls back to the default alias of the type without an error", correct: false }
+        explanation: >-
+          `#[Target]` accepts only the argument name of a named alias, not a service id or an alias id.
+          A typo in the name gives an exception.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#dealing-with-multiple-implementations-of-the-same-type"
+
+      - id: "CT-DI-13"
+        question: "A compiler pass calls registerAliasForArgument('app.uppercase_transformer', TransformerInterface::class, 'shoutyTransformer', 'shouty'). What does the fourth argument set?"
+        answers:
+          - { value: "A separate name for #[Target], so #[Target('shouty')] works on an argument with any name", correct: true }
+          - { value: "The id of the new alias, instead of the generated one", correct: false }
+          - { value: "The config environment in which the alias exists", correct: false }
+          - { value: "The tag that the aliased service receives", correct: false }
+        explanation: >-
+          The first three arguments make the alias `TransformerInterface $shoutyTransformer`.
+          The optional fourth argument gives a target name that is independent of the argument name.
+        documentation: "https://symfony.com/doc/8.0/service_container/autowiring.html#dealing-with-multiple-implementations-of-the-same-type"
+
+  - name: "Dependency Injection — Tagged services"
+    questions:
+      - id: "CT-DI-14"
+        question: "An interface has the attribute #[AutoconfigureTag] with no argument. Which tag do the autoconfigured implementations get?"
+        answers:
+          - { value: "The fully qualified name of the interface", correct: true }
+          - { value: "The short name of the interface in snake_case", correct: false }
+          - { value: "The fully qualified name of each implementing class", correct: false }
+          - { value: "No tag, because the tag name is required", correct: false }
+        explanation: >-
+          Without a name, `#[AutoconfigureTag]` uses the FQCN of the class or interface that carries it.
+          It is the same as `#[AutoconfigureTag(self::class)]`.
+        documentation: "https://symfony.com/doc/8.0/service_container/tags.html#autoconfiguring-tags"
+
+      - id: "CT-DI-15"
+        question: "What does #[AutowireIterator('app.handler', exclude: ['App\\Handler\\Three'])] inject?"
+        answers:
+          - { value: "All services tagged app.handler except App\\Handler\\Three", correct: true }
+          - { value: "Only App\\Handler\\Three, as the single excluded fallback", correct: false }
+          - { value: "All services tagged app.handler, with App\\Handler\\Three moved to the end", correct: false }
+          - { value: "All services tagged app.handler; exclude only removes the tag from App\\Handler\\Three", correct: false }
+        explanation: >-
+          The `exclude` option leaves the listed services out of the injected iterable.
+          The YAML form is `!tagged_iterator { tag: app.handler, exclude: [...] }`.
+        documentation: "https://symfony.com/doc/8.0/service_container/tags.html#reference-tagged-services"
+
+      - id: "CT-DI-16"
+        question: "HandlerCollection is itself tagged app.handler and receives #[AutowireIterator('app.handler')]. What is true?"
+        answers:
+          - { value: "HandlerCollection is left out of its own iterable; excludeSelf: false puts it in", correct: true }
+          - { value: "HandlerCollection is in its own iterable; excludeSelf: true takes it out", correct: false }
+          - { value: "The container throws a circular reference exception", correct: false }
+          - { value: "HandlerCollection is in the iterable once for each tag it has", correct: false }
+        explanation: >-
+          A service that uses the same tag as the iterator is excluded from it automatically.
+          Set `excludeSelf: false` (YAML `exclude_self: false`) to keep it.
+        documentation: "https://symfony.com/doc/8.0/service_container/tags.html#reference-tagged-services"
+
+      - id: "CT-DI-17"
+        question: "In Symfony 8.0, the tagged handlers give their priority with a static getPriority() method instead of getDefaultPriority(). How do you make the collection use it?"
+        answers:
+          - { value: "#[AutowireIterator('app.handler', defaultPriorityMethod: 'getPriority')]", correct: true }
+          - { value: "#[AutowireIterator('app.handler', defaultIndexMethod: 'getPriority')]", correct: false }
+          - { value: "#[AutowireIterator('app.handler', indexAttribute: 'getPriority')]", correct: false }
+          - { value: "#[AsTaggedItem(priority: 'getPriority')] on each handler", correct: false }
+        explanation: >-
+          `defaultPriorityMethod` (YAML `default_priority_method`) names the method that gives the priority.
+          `defaultIndexMethod` and `indexAttribute` control the keys, not the order.
+        documentation: "https://symfony.com/doc/8.0/service_container/tags.html#tagged-services-with-priority"
+
+      - id: "CT-DI-18"
+        question: "A class has #[AsTaggedItem(index: 'handler_one', priority: 5)] and #[AsTaggedItem(index: 'handler_two', priority: 20)]. What happens?"
+        answers:
+          - { value: "The service is in the tagged collection under both indexes", correct: true }
+          - { value: "Only the last attribute counts, so the index is handler_two", correct: false }
+          - { value: "Only the attribute with the higher priority counts", correct: false }
+          - { value: "The container fails, because #[AsTaggedItem] is not repeatable", correct: false }
+        explanation: >-
+          `#[AsTaggedItem]` can be repeated on one class to register the same service under several indexes.
+          Each attribute sets its own index and priority.
+        documentation: "https://symfony.com/doc/8.0/service_container/tags.html#the-astaggeditem-attribute"
+
+      - id: "CT-DI-19"
+        question: "In Symfony 8.0, a tagged iterator uses index_by: 'key'. One tagged service has no key attribute on its tag. What does Symfony try first for that service?"
+        answers:
+          - { value: "A static method getDefaultKeyName() on the service class", correct: true }
+          - { value: "A static method getKey() on the service class", correct: false }
+          - { value: "A static method getDefaultIndex() on the service class", correct: false }
+          - { value: "It throws, because every service needs the key attribute", correct: false }
+        explanation: >-
+          The fallback method name is `getDefault` plus the camel-cased `index_by` value plus `Name`.
+          When that method does not exist either, the service id is the index.
+        documentation: "https://symfony.com/doc/8.0/service_container/tags.html#the-index-by-indexattribute-option"
+
+      - id: "CT-DI-20"
+        question: "A constructor has #[AutowireLocator(['foo' => FooHandler::class, 'optionalBaz' => '?'.BazHandler::class])] ContainerInterface $handlers. Which statements are true? (choose 2)"
+        answers:
+          - { value: "$handlers->get('foo') returns the FooHandler service", correct: true }
+          - { value: "When BazHandler does not exist, the container still builds, and you check with has('optionalBaz')", correct: true }
+          - { value: "The question mark makes BazHandler lazy, so it is built at its first get()", correct: false }
+          - { value: "The keys are ignored: you fetch the handlers by their class names", correct: false }
+        explanation: >-
+          Array keys give aliases inside the locator, like in `getSubscribedServices()`.
+          A `?` prefix marks an optional service, so check it with `has()` before you use it.
+        documentation: "https://symfony.com/doc/8.0/service_container/service_subscribers_locators.html#the-autowirelocator-attribute"
+
+      - id: "CT-DI-21"
+        question: "What does #[AutowireLocator('app.handler', indexAttribute: 'key')] inject?"
+        answers:
+          - { value: "A locator of the services tagged app.handler, keyed by the key attribute of their tags", correct: true }
+          - { value: "An iterable of the services tagged app.handler, sorted by their key attribute", correct: false }
+          - { value: "Only the service whose tag has the attribute key: app.handler", correct: false }
+          - { value: "A locator of the services tagged app.handler, keyed by their service ids", correct: false }
+        explanation: >-
+          With a tag name as the first argument, `#[AutowireLocator]` builds a locator of the tagged services.
+          `indexAttribute` names the tag attribute that gives each key.
+        documentation: "https://symfony.com/doc/8.0/service_container/service_subscribers_locators.html#the-index-by-indexattribute-option"
+
+  - name: "Dependency Injection — Decoration"
+    questions:
+      - id: "CT-DI-22"
+        question: "DecoratingMailer has #[AsDecorator(decorates: Mailer::class)] without onInvalid, and no Mailer service exists. What happens?"
+        answers:
+          - { value: "A ServiceNotFoundException says that the decorator's dependency is missing", correct: true }
+          - { value: "The container removes DecoratingMailer", correct: false }
+          - { value: "The container keeps DecoratingMailer and injects null as the inner service", correct: false }
+          - { value: "DecoratingMailer is registered under the Mailer id with no inner service", correct: false }
+        explanation: >-
+          The default behaviour, `exception`, throws a `ServiceNotFoundException`.
+          `ignore` removes the decorator and `null` injects null instead.
+        documentation: "https://symfony.com/doc/8.0/service_container/service_decoration.html#control-the-behavior-when-the-decorated-service-does-not-exist"
+
+      - id: "CT-DI-23"
+        question: "Which #[AsDecorator] call removes the decorator when the decorated Mailer service does not exist?"
+        answers:
+          - { value: "#[AsDecorator(decorates: Mailer::class, onInvalid: ContainerInterface::IGNORE_ON_INVALID_REFERENCE)]", correct: true }
+          - { value: "#[AsDecorator(decorates: Mailer::class, onInvalid: ContainerInterface::NULL_ON_INVALID_REFERENCE)]", correct: false }
+          - { value: "#[AsDecorator(decorates: Mailer::class, optional: true)]", correct: false }
+          - { value: "#[AsDecorator(decorates: '?'.Mailer::class)]", correct: false }
+        explanation: >-
+          The `onInvalid` argument takes a `ContainerInterface` constant; `IGNORE_ON_INVALID_REFERENCE` is the `ignore` behaviour.
+          The null constant keeps the decorator and sets the inner service to null.
+        documentation: "https://symfony.com/doc/8.0/service_container/service_decoration.html#control-the-behavior-when-the-decorated-service-does-not-exist"
+
+      - id: "CT-DI-24"
+        question: "A decorator gets the inner service through #[AutowireDecorated]. How must the constructor argument be named?"
+        answers:
+          - { value: "Any name works, for example $originalMailer", correct: true }
+          - { value: "It must be $inner", correct: false }
+          - { value: "It must be $decorated", correct: false }
+          - { value: "It must match the decorated service id in camelCase", correct: false }
+        explanation: >-
+          Other configuration formats name the argument `$inner` by default.
+          With the attribute you can choose any variable name.
+        documentation: "https://symfony.com/doc/8.0/service_container/service_decoration.html"
+
+      - id: "CT-DI-25"
+        question: "App\\DecoratingMailer decorates App\\Mailer, and decoration_inner_name is not set. What is the id of the original service?"
+        answers:
+          - { value: "App\\DecoratingMailer.inner", correct: true }
+          - { value: "App\\Mailer.inner", correct: false }
+          - { value: "App\\Mailer.original", correct: false }
+          - { value: ".inner.App\\Mailer", correct: false }
+        explanation: >-
+          The inner id is the decorator id plus the `.inner` suffix, not the decorated id.
+          The `decoration_inner_name` option sets another name.
+        documentation: "https://symfony.com/doc/8.0/service_container/service_decoration.html"
+
+      - id: "CT-DI-26"
+        question: "The decorated service has a custom tag app.mail_transport. What happens to that tag after decoration?"
+        answers:
+          - { value: "It is removed from the decorated service and added to the decorator", correct: true }
+          - { value: "It stays on the decorated service only", correct: false }
+          - { value: "Both services keep it, so the tag is found twice", correct: false }
+          - { value: "It is removed from both services", correct: false }
+        explanation: >-
+          Custom tags move to the new service.
+          Only some built-in Symfony tags, such as `kernel.event_listener` and `kernel.reset`, are kept.
+        documentation: "https://symfony.com/doc/8.0/service_container/service_decoration.html"
+
+  - name: "Dependency Injection — Lazy services and environments"
+    questions:
+      - id: "CT-DI-27"
+        question: "A constructor argument is #[Lazy(FooInterface::class)] FooInterface|BarInterface $foo. What does the argument of #[Lazy] do?"
+        answers:
+          - { value: "It sets the interfaces that the lazy proxy implements", correct: true }
+          - { value: "It sets the service id to inject", correct: false }
+          - { value: "It makes the container skip the argument when FooInterface has no service", correct: false }
+          - { value: "It sets the class that the lazy object extends", correct: false }
+        explanation: >-
+          `#[Lazy]` works on a class or on a parameter.
+          Its optional argument lists the interfaces for the proxy, which also helps with union and intersection types.
+        documentation: "https://symfony.com/doc/8.0/service_container/lazy_services.html#configuration"
+
+      - id: "CT-DI-28"
+        question: "A class has #[When(env: 'dev')] and #[When(env: 'test')]. In which environments is it registered as a service?"
+        answers:
+          - { value: "In dev and in test", correct: true }
+          - { value: "In no environment, because it cannot be in dev and test at the same time", correct: false }
+          - { value: "Only in test, because the last attribute wins", correct: false }
+          - { value: "In all environments, because #[When] is not repeatable", correct: false }
+        explanation: >-
+          You can put more than one `#[When]` on a class.
+          The service is registered in each listed environment.
+        documentation: "https://symfony.com/doc/8.0/service_container.html#limiting-services-to-a-specific-symfony-environment"
+
+      - id: "CT-DI-29"
+        question: "What does #[WhenNot(env: 'dev')] on a class do?"
+        answers:
+          - { value: "It registers the service in every environment except dev", correct: true }
+          - { value: "It registers the service only in dev", correct: false }
+          - { value: "It makes the service private in dev and public elsewhere", correct: false }
+          - { value: "It excludes the class from autoconfiguration in dev only", correct: false }
+        explanation: >-
+          `#[WhenNot]` is the opposite of `#[When]`: it keeps the service out of the given environment.
+          You can repeat it for several environments.
+        documentation: "https://symfony.com/doc/8.0/service_container.html#limiting-services-to-a-specific-symfony-environment"
+
+      - id: "CT-DI-30"
+        question: "A class in src/ has the #[Exclude] attribute, and services.yaml loads src/ with resource. What happens to the class?"
+        answers:
+          - { value: "The resource import does not register it as a service", correct: true }
+          - { value: "It is registered, but without autowiring", correct: false }
+          - { value: "It is registered, but without autoconfiguration tags", correct: false }
+          - { value: "It is registered only in the test environment", correct: false }
+        explanation: >-
+          `#[Exclude]` is a quick way to leave a few classes out of a resource import.
+          For whole folders, use the `exclude` glob in the configuration.
+        documentation: "https://symfony.com/doc/8.0/service_container.html#importing-many-services-at-once-with-resource"
+
+  - name: "Dependency Injection — Environment variable processors"
+    questions:
+      - id: "CT-DI-31"
+        question: "SENTRY_DSN holds a value that contains %kernel.project_dir%. What does %env(resolve:SENTRY_DSN)% do?"
+        answers:
+          - { value: "It replaces the container parameter references in the value with their values", correct: true }
+          - { value: "It resolves the host name in the DSN to an IP address", correct: false }
+          - { value: "It reads the file whose path is the value", correct: false }
+          - { value: "It resolves the value at compile time instead of at runtime", correct: false }
+        explanation: >-
+          The `resolve` processor replaces `%parameter_name%` parts of the env var with the parameter values.
+          Reading a file is the job of `file`.
+        documentation: "https://symfony.com/doc/8.0/configuration/env_var_processors.html#built-in-environment-variable-processors"
+
+      - id: "CT-DI-32"
+        question: "CARD_SUIT is 'spades', and Suit is a string-backed enum with the case Spades = 'spades'. What does %env(enum:App\\Enum\\Suit:CARD_SUIT)% give?"
+        answers:
+          - { value: "The enum case Suit::Spades", correct: true }
+          - { value: "The string 'spades'", correct: false }
+          - { value: "The string 'Spades', the case name", correct: false }
+          - { value: "An array of all cases of Suit", correct: false }
+        explanation: >-
+          The `enum` processor takes the FQCN of a `\BackedEnum` and turns the env var value into the matching case.
+        documentation: "https://symfony.com/doc/8.0/configuration/env_var_processors.html#built-in-environment-variable-processors"
+
+      - id: "CT-DI-33"
+        question: "API_KEY is not set. What does %env(default::API_KEY)% return?"
+        answers:
+          - { value: "null", correct: true }
+          - { value: "An empty string", correct: false }
+          - { value: "The string API_KEY", correct: false }
+          - { value: "Nothing: it throws an EnvNotFoundException", correct: false }
+        explanation: >-
+          `default:fallback_param:BAR` returns the parameter `fallback_param` when BAR is not available.
+          When the fallback parameter is left out, as here, the result is null.
+        documentation: "https://symfony.com/doc/8.0/configuration/env_var_processors.html#built-in-environment-variable-processors"
+
+      - id: "CT-DI-34"
+        question: "PHP_FILE holds the path of a PHP file. What does %env(require:PHP_FILE)% give?"
+        answers:
+          - { value: "The value that the PHP file returns when it is required", correct: true }
+          - { value: "The source code of the PHP file as a string", correct: false }
+          - { value: "true when the file exists, else false", correct: false }
+          - { value: "The value of PHP_FILE, after a check that the variable is set", correct: false }
+        explanation: >-
+          `require` runs `require()` on the file and returns its return value.
+          `file` returns the raw content, and `defined` checks that a variable exists and is not empty.
+        documentation: "https://symfony.com/doc/8.0/configuration/env_var_processors.html#built-in-environment-variable-processors"
+
+      - id: "CT-DI-35"
+        question: "ALLOWED_LANGUAGES is an empty string. What does %env(csv:ALLOWED_LANGUAGES)% give?"
+        answers:
+          - { value: "An empty array", correct: true }
+          - { value: "An array with one empty string", correct: false }
+          - { value: "null", correct: false }
+          - { value: "Nothing: it throws, because the CSV is empty", correct: false }
+        explanation: >-
+          `csv` decodes a CSV string into an array, and an empty string gives an empty array.
+        documentation: "https://symfony.com/doc/8.0/configuration/env_var_processors.html#built-in-environment-variable-processors"
+
+      - id: "CT-DI-36"
+        question: "Which methods does a class that implements EnvVarProcessorInterface define? (choose 2)"
+        answers:
+          - { value: "getEnv(string $prefix, string $name, \\Closure $getEnv)", correct: true }
+          - { value: "static getProvidedTypes(), which maps each prefix to its type", correct: true }
+          - { value: "supports(string $prefix)", correct: false }
+          - { value: "process(string $value)", correct: false }
+        explanation: >-
+          `getEnv()` returns the processed value and calls `$getEnv($name)` for the raw one.
+          The service needs the `container.env_var_processor` tag, which autoconfiguration adds.
+        documentation: "https://symfony.com/doc/8.0/configuration/env_var_processors.html#custom-environment-variable-processors"
+
+  - name: "Dependency Injection — Configuration and tools"
+    questions:
+      - id: "CT-DI-37"
+        question: "Which statements about the lint:container command are true? (choose 2)"
+        answers:
+          - { value: "It runs CheckTypeDeclarationsPass and CheckAliasValidityPass, which a normal compile does not run", correct: true }
+          - { value: "With --resolve-env-vars it fails when an environment variable it uses is missing", correct: true }
+          - { value: "It runs at every cache warmup, so a separate call is not needed", correct: false }
+          - { value: "It writes a fixed container to the cache when it finds an error", correct: false }
+        explanation: >-
+          These checks would slow down each compile, so they are off by default and only `lint:container` turns them on.
+          The docs advise to run it before a deploy, for example in CI.
+        documentation: "https://symfony.com/doc/8.0/service_container.html#linting-service-definitions"
+
+      - id: "CT-DI-38"
+        question: "In Symfony 8.0, config/services.php returns App::config(['services' => [...]]). What is true about autowiring and autoconfiguration there?"
+        answers:
+          - { value: "Both are on by default with App::config()", correct: true }
+          - { value: "Both are off until you add a _defaults entry", correct: false }
+          - { value: "Only autowiring is on by default", correct: false }
+          - { value: "They need a ContainerConfigurator closure; App::config() cannot use them", correct: false }
+        explanation: >-
+          The default PHP services file says that `App::config()` turns on autowiring and autoconfiguration by default.
+        documentation: "https://symfony.com/doc/8.0/service_container.html#creating-configuring-services-in-the-container"
+
+      - id: "CT-DI-39"
+        question: "In a config/services.php that returns static function (ContainerConfigurator $container), how do you register a service only in the dev environment?"
+        answers:
+          - { value: "Call $services->set(...) inside if ('dev' === $container->env())", correct: true }
+          - { value: "Call $services->set(...)->when('dev')", correct: false }
+          - { value: "Call $services->set(...)->tag('when@dev')", correct: false }
+          - { value: "Call $container->import(...) with a dev: true argument", correct: false }
+        explanation: >-
+          `ContainerConfigurator::env()` returns the current environment, so a plain PHP condition does the job.
+          In YAML the same result comes from a `when@dev` block.
+        documentation: "https://symfony.com/doc/8.0/service_container.html#limiting-services-to-a-specific-symfony-environment"
+
+      - id: "CT-DI-40"
+        question: "Between which configuration formats does the Symfony 8.0 configuration page let you choose? (choose 2)"
+        answers:
+          - { value: "YAML", correct: true }
+          - { value: "PHP", correct: true }
+          - { value: "XML", correct: false }
+          - { value: "INI", correct: false }
+        explanation: >-
+          The 8.0 page names YAML and PHP, and shows every example in these two formats.
+          Symfony turns both into cached PHP, so they perform the same.
+        documentation: "https://symfony.com/doc/8.0/configuration.html#configuration-formats"

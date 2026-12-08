@@ -73,7 +73,7 @@ final readonly class Scorer
         $result = (null === $fix);
 
         if (null !== $fix) {
-            $result = (FixStatus::Overridden === $fix->getStatus()) && (false === $fix->isStale());
+            $result = $fix->replacesBankAnswers();
         }
 
         return $result;

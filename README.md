@@ -14,9 +14,12 @@ Use the app only on your own computer or on a trusted LAN. Do not use the same p
 
 ## Features
 
-- Training and exam runs over the Symfony and PHP questions of all banks, with topic and category filters.
-  The category boxes filter only the certificationy questions: with the simulator source they change nothing.
-- A timed exam: 75 questions in 90 minutes, with flags, a question grid and a server-side deadline. The page
+- Training and exam runs over the 3,127 Symfony and PHP questions of the seven public banks (more with private
+  packs), with topic and category filters. The default source, "All banks", takes every bank by scope; the category
+  boxes filter only the certificationy questions (with "All banks", none ticked is fine).
+- Explanations: when a bank explains its answer, the feedback, the attempt review and the question page show it.
+  When your fix overrides the answers, it shows as the bank's original explanation.
+- A timed exam: 75 questions of all banks in 90 minutes, with flags, a question grid and a server-side deadline. The page
   countdown also counts the time the computer slept; the server deadline always decides.
 - Per-topic statistics by ISO week, timed-exam scores against a pass mark of 70% (not official), and coverage.
 - Clear answer feedback: a Correct or Wrong banner, and each answer marked with a colour, a symbol and a text
@@ -131,7 +134,7 @@ Commands of the app:
 
 | Command | What it does |
 |---|---|
-| `app:bank:import [--if-changed] [--dry-run]` | Read the banks and update the questions. It never deletes a question. |
+| `app:bank:import [--if-changed] [--dry-run]` | Read the banks (and `banks-private/`) and update the questions. It never deletes a question. Each line counts the questions it left out: duplicate, out of scope, invalid. |
 | `app:bank:convert-simulator` | Convert the PHP arrays of the simulator bank to JSON (without `include`). |
 | `app:fixes:export` / `app:fixes:import` | Write or read the corrections as JSON. |
 | `app:db:backup [--pre-start]` | Copy the database (`VACUUM INTO`), check the copy, export the corrections (not with `--pre-start`). |
@@ -196,7 +199,7 @@ The layout under `<APP_ROOT>`:
 | `log/`, `enabled` | 0:0 | The `ensure-running` log and the on/off marker. |
 
 The units are `cert-trainer.service` (the web server; each start runs the cache warmup, a backup, the migrations
-and the bank import first) and `cert-trainer-backup.service` with `cert-trainer-backup.timer` (daily at 03:30). The
+and the bank import first; a failed import is logged, and the app starts on the stored questions) and `cert-trainer-backup.service` with `cert-trainer-backup.timer` (daily at 03:30). The
 cron job runs `deploy/ensure-running` at boot and every 15 minutes. It starts the units also when the data volume
 mounts after systemd loads its units. It runs as the name of uid 0, which `install.sh` reads with
 `getent passwd 0`.
@@ -262,6 +265,7 @@ that keeps no correct answer is stored as disputed.
 |---|---|
 | `src/`, `templates/`, `public/`, `config/` | The Symfony app. |
 | `banks/` | The question banks, each with its LICENSE and SOURCE file. |
+| `banks-private/` | Private packs (git-ignored, optional). See "Private packs". |
 | `tests/` | The phpunit tests. |
 | `deploy/templates/` | The units, the Caddyfile and the cron, with site placeholders. |
 | `deploy/render-site`, `deploy/install.sh`, `deploy/ensure-running` | Rendering, server install and the cron check. |
@@ -279,12 +283,47 @@ that keeps no correct answer is stored as disputed.
 | `banks/simulator/` | [raffaelecarelle/symfony-certification-simulator](https://github.com/raffaelecarelle/symfony-certification-simulator) | GPL-3.0-or-later |
 | `banks/certificationy-symfony/` | [certificationy/symfony-pack](https://github.com/certificationy/symfony-pack) | MIT |
 | `banks/certificationy-php/` | [certificationy/php-pack](https://github.com/certificationy/php-pack) | MIT |
+| `banks/sf8/` | [jasseryah-mazars/Sf-8.0](https://github.com/jasseryah-mazars/Sf-8.0) (Thomas Berends and the Symfony 8 Expert Certification Prep contributors) | MIT |
+| `banks/manonlamarre/` | [Manonlamarre/certification-symfony](https://github.com/Manonlamarre/certification-symfony) (Louis-Arnaud) | MIT |
+| `banks/t-merlin/` | [t-merlin/symfony-certification-training](https://github.com/t-merlin/symfony-certification-training) (questions credited to t-merlin) | MIT: the repository's LICENSE file, the Symfony skeleton's MIT text |
+| `banks/cert-trainer/` | 313 questions written for this project from the Symfony 8.0 documentation, each checked against its doc page (format in its README) | GPL-3.0-or-later (its LICENSE points to the root LICENSE) |
 
-Each folder keeps the LICENSE of its authors and a SOURCE file with the version and the commit. The app runs on
+Each folder keeps the LICENSE of its authors and a SOURCE file with the version and the commit (cert-trainer lives
+in this repository, so its SOURCE has no commit). The app runs on
 [Symfony](https://symfony.com) and [FrankenPHP](https://frankenphp.dev) (both MIT).
+
+The import reads the packs in the order of the table, then the private packs. Rules:
+
+- Stable keys: the first three packs key a question by its normalised text. The sf8, manonlamarre, cert-trainer and
+  private packs use the bank's own id (`sf8:<id>`, `manonlamarre:<uuid>`). t-merlin has no ids, so its key is
+  `t-merlin:<track>:<sha1 of the normalised text>`, code block included: an edited text is a new question.
+- Duplicates: a question of sf8 or a later pack whose normalised text an earlier pack picked by track (simulator,
+  sf8 and the packs after it) holds is left out and counted. Certificationy does not count: a quiz draws it by ticked
+  category (or as a weak question in a drill), never in the timed exam. The picker leaves out a certificationy copy of any such text, and
+  keeps a text that several of those packs hold (for example a skipped private folder's stored rows) only in the
+  first pack in import order.
+- Left out and counted: questions that the bank marks `out_of_scope` (sf8), and questions with no correct answer.
+- Topics: the file, folder or component name gives the exam topic (`src/Bank/SourceTopicMap.php`). HTTP caching is
+  legacy: exam runs leave it out. The t-merlin `<info>` tags are removed and its code snippet goes below the question.
+  A manonlamarre question links its first help link; its help text keeps every link.
+- sf8 is machine-written, manonlamarre targets Symfony 6.4 and 7.0, and t-merlin targets 7.x: expect wrong answers.
+  Use the correction feature when an answer is wrong.
+
+### Private packs
+
+Put a pack that you may not publish in `banks-private/<name>/` (git-ignored). Its SOURCE file needs a `version` line
+and a `format` line: `categories-yaml` (the format of `banks/cert-trainer/README.md`) or `choices-json` (a list of
+`{id, type, stem, code, choices, correct, explanation, documentationUrl}`, one file per topic). The import keys them
+`private:<name>:<id>` and skips the folder when it is missing. A question whose text an earlier sub-folder (in name
+order) holds is left out and counted as a duplicate. A sub-folder that cannot be read (no SOURCE, an unknown format,
+an unknown topic file, no data file of its format, a broken or unreadable file, a SOURCE or data file over 2 MB, a
+text that is not valid UTF-8, a `:`, `\` or file pattern character in its name, an id with `:` or `#`, an id that is
+there twice) is skipped and named in the import output with the reason;
+its stored questions stay as they are. `bin/deploy` copies `banks-private/` from the working copy into the build, so
+the server gets it; a pack removed locally is deleted on the server (the dry run lists it).
 
 ## Licence
 
 cert-trainer is free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later), because
-it ships the GPL simulator bank. See `LICENSE` for the licence text and the copyright holder. The certificationy
-banks keep their MIT licence.
+it ships the GPL simulator bank. See `LICENSE` for the licence text and the copyright holder. The MIT banks
+(certificationy, sf8, manonlamarre, t-merlin) keep their MIT licence.

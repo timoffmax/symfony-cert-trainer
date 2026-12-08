@@ -1,0 +1,5 @@
+-
+    question: "A question without answers?"
+    code_snippet: ''
+    correction_help:
+        - https://www.php.net/manual/en/language.types.array.php

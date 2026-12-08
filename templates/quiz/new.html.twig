@@ -41,7 +41,9 @@
                     {{ source.label }}
                 </label>
             {% endfor %}
-            <p class="hint">Both banks: a certificationy question whose text the simulator also holds is left out.</p>
+            <p class="hint">Both banks: a certificationy question whose text the simulator also holds is left out.
+                All banks: every bank by scope, plus the ticked certificationy categories (none is fine); a
+                certificationy question whose text another bank holds is left out.</p>
         </fieldset>
 
         <fieldset>
@@ -52,7 +54,7 @@
                     {{ scope.label }}
                 </label>
             {% endfor %}
-            <p class="hint">Simulator and both banks only. Mixed takes round(n × 10 / 75) PHP questions: 10 of 75, 3 of 20.</p>
+            <p class="hint">Simulator, both banks and all banks only. Mixed takes round(n × 10 / 75) PHP questions: 10 of 75, 3 of 20.</p>
         </fieldset>
 
         <fieldset>
@@ -68,7 +70,7 @@
 
         <fieldset>
             <legend>Certificationy categories</legend>
-            <p class="hint">Certificationy and both banks only. Outdated categories start unticked.</p>
+            <p class="hint">Certificationy and both banks need at least one; all banks may have none. Outdated categories start unticked.</p>
             {% set shown_track = null %}
             {% for category in categories %}
                 {% if category.track != shown_track %}

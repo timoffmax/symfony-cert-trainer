@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Quiz;
 
+use App\Bank\ImportedQuestion;
 use App\Entity\Attempt;
 use App\Entity\AttemptItem;
 use App\Entity\Question;
 use App\Entity\QuestionFix;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptSource;
+use App\Enum\Bank;
+use App\Enum\ExamTopic;
 use App\Enum\FixStatus;
+use App\Enum\Relevance;
+use App\Enum\Track;
 use App\Quiz\AnswerMark;
 use App\Quiz\ItemGrader;
 use App\Quiz\ItemPresenter;
@@ -43,11 +48,16 @@ final class ItemPresenterTest extends TestCase
 
     public function testHiddenAnswersShowTheChoiceButNoVerdictCorrectMarkNoteOrDocLink(): void
     {
-        $question = $this->makeQuestion('q', [true, false, false, false], docUrl: self::QUESTION_DOC_URL);
+        $question = $this->makeQuestion('q', [true, false, false, false], docUrl: self::QUESTION_DOC_URL, explanation: 'Because `x`.');
         $item = $this->gradedItem($question, ['q-b']);
         $fix = $this->fix($question, FixStatus::Disputed, []);
 
         $view = $this->presenter->present($item, $fix, revealsAnswers: false);
+
+        self::assertSame([], $view->explanation);
+        $revealed = $this->presenter->present($item, $fix, revealsAnswers: true);
+        self::assertCount(1, $revealed->explanation);
+        self::assertSame('x', $revealed->explanation[0][1]->text);
 
         self::assertSame(Verdict::NotGraded, $view->verdict);
         self::assertSame([false, false, false, false], $this->correctMarks($view->answers));
@@ -106,6 +116,37 @@ final class ItemPresenterTest extends TestCase
         self::assertSame(self::NOTE, $view->fixNote);
         self::assertSame(self::FIX_DOC_URL, $view->docUrl);
         self::assertSame([false, true, false, false], $this->correctMarks($view->answers));
+    }
+
+    public function testExplanationIsMarkedAsTheBanksOriginalOnlyUnderAnOverride(): void
+    {
+        $question = $this->makeQuestion('q', [true, false, false, false], explanation: 'Because A.');
+        $override = $this->fix($question, FixStatus::Overridden, ['q-b']);
+        $disputed = $this->fix($question, FixStatus::Disputed, []);
+        $item = $this->gradedItem($question, ['q-b'], $override);
+
+        $overridden = $this->presenter->present($item, $override, revealsAnswers: true);
+        $disputedView = $this->presenter->present($item, $disputed, revealsAnswers: true);
+        $withoutFix = $this->presenter->present($item, null, revealsAnswers: true);
+
+        self::assertTrue($overridden->isOriginalExplanation);
+        self::assertCount(1, $overridden->explanation);
+        self::assertFalse($disputedView->isOriginalExplanation);
+        self::assertFalse($withoutFix->isOriginalExplanation);
+    }
+
+    public function testExplanationOfAStaleOverrideIsNotMarkedAsTheBanksOriginal(): void
+    {
+        $question = $this->makeQuestion('q', [true, false, false, false], explanation: 'Because A.');
+        $override = $this->fix($question, FixStatus::Overridden, ['q-b']);
+        $item = $this->gradedItem($question, ['q-a'], $override);
+        $question->applyImport(new ImportedQuestion('simulator:symfony:q', Bank::Simulator, Track::Symfony, 'Forms', ExamTopic::Forms, Relevance::Current, 'Question q?', $question->getAnswers(), shuffleAnswers: true, docPath: null, docUrl: null, help: null, contentHash: hash('sha256', 'edited'), explanation: 'Because A.'));
+        self::assertTrue($override->isStale());
+
+        $view = $this->presenter->present($item, $override, revealsAnswers: true);
+
+        self::assertFalse($view->isOriginalExplanation);
+        self::assertCount(1, $view->explanation);
     }
 
     public function testDocLinkThatIsNotHttpIsLeftOut(): void

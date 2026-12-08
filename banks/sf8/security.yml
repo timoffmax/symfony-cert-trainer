@@ -1,0 +1,1849 @@
+categories:
+  - name: "Security — Authentication"
+    questions:
+      - id: "SEC-AUTHN-01"
+        question: "In Symfony 8, where are a Passport's badges validated?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/authentication"
+        concepts: ["passport", "CheckPassportEvent", "badges"]
+        syllabus: "Security → Authentication"
+        answers:
+          - value: "Inside the authenticator's authenticate() method"
+            correct: false
+          - value: "By listeners on the CheckPassportEvent"
+            correct: true
+          - value: "In createToken()"
+            correct: false
+          - value: "In the Firewall listener before routing"
+            correct: false
+        explanation: >-
+          authenticate() only builds the Passport. Badge resolution and
+          credential verification happen on CheckPassportEvent
+          (UserProviderListener, CheckCredentialsListener, CsrfProtectionListener…).
+        documentation: "https://symfony.com/doc/8.0/security/custom_authenticator.html"
+      - id: "SEC-AUTHN-02"
+        question: "What is the status of enable_authenticator_manager in Symfony 8?"
+        type: "trap"
+        difficulty: "easy"
+        subchapter: "security/authentication"
+        concepts: ["enable_authenticator_manager", "removal", "authenticator-system"]
+        syllabus: "Security → Authentication"
+        answers:
+          - value: "Removed — the authenticator system is the only one"
+            correct: true
+          - value: "Required and must be set to true"
+            correct: false
+          - value: "Optional, defaults to false"
+            correct: false
+          - value: "Renamed to authenticator_manager: true"
+            correct: false
+        explanation: >-
+          The key existed and was deprecated in 7.x; Symfony 8 removed it entirely
+          because the legacy authentication system is gone.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-AUTHN-03"
+        question: "A stateless firewall (stateless: true) does NOT do which of these?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/authentication"
+        concepts: ["stateless", "ContextListener", "session"]
+        syllabus: "Security → Authentication"
+        answers:
+          - value: "Persist the token in the session via ContextListener"
+            correct: true
+          - value: "Build a Passport"
+            correct: false
+          - value: "Create a token for the current request"
+            correct: false
+          - value: "Dispatch CheckPassportEvent"
+            correct: false
+        explanation: >-
+          Stateless firewalls skip the ContextListener, so nothing is stored or
+          restored between requests; each request re-authenticates.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-AUTHN-04"
+        question: "An authenticator's supports() returns null. What does that mean?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/authentication"
+        concepts: ["supports", "lazy", "authenticator"]
+        syllabus: "Security → Authentication"
+        answers:
+          - value: "Authenticate lazily when the token is needed"
+            correct: true
+          - value: "The request is rejected"
+            correct: false
+          - value: "The authenticator never runs"
+            correct: false
+          - value: "A 500 error is thrown"
+            correct: false
+        explanation: >-
+          null means 'unsure — call me lazily'. Many stateless authenticators use
+          it so authentication is deferred until required.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Http/Authenticator/AuthenticatorInterface.php"
+      - id: "SEC-AUTHN-05"
+        question: "During a successful login, in which order does the AuthenticatorManager dispatch these events?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "security/authentication"
+        concepts: ["event-order", "AuthenticatorManager", "login-flow"]
+        syllabus: "Security → Authentication"
+        answers:
+          - { value: "CheckPassportEvent → AuthenticationTokenCreatedEvent → LoginSuccessEvent", correct: true }
+          - { value: "LoginSuccessEvent → CheckPassportEvent → AuthenticationTokenCreatedEvent", correct: false }
+          - { value: "AuthenticationTokenCreatedEvent → CheckPassportEvent → LoginSuccessEvent", correct: false }
+          - { value: "CheckPassportEvent → LoginSuccessEvent → AuthenticationTokenCreatedEvent", correct: false }
+        explanation: >-
+          authenticate() builds the Passport; CheckPassportEvent listeners then resolve
+          the badges; createToken() runs; AuthenticationTokenCreatedEvent is the last
+          chance to swap/decorate the token; the token is stored; finally
+          LoginSuccessEvent fires (invoking onAuthenticationSuccess()). On error a
+          LoginFailureEvent is dispatched instead. Any ordering that runs
+          LoginSuccessEvent before the passport is checked, or creates the token
+          before CheckPassportEvent, contradicts the manager's pipeline.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Http/Authentication/AuthenticatorManager.php"
+      - id: "SEC-AUTHN-06"
+        question: "A controller runs $security->getUser()->getUserIdentifier() and fatals on some requests. What is the cause?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "security/authentication"
+        concepts: ["getUser", "null", "anonymous"]
+        syllabus: "Security → Authentication"
+        answers:
+          - { value: "On an anonymous request getUser() returns null, so calling a method on null fatals; guard with ?->, ?? or an IsGranted check", correct: true }
+          - { value: "getUser() throws an AccessDeniedException for guests", correct: false }
+          - { value: "getUserIdentifier() was removed in Symfony 8", correct: false }
+          - { value: "TokenStorage is not registered as a service", correct: false }
+        explanation: >-
+          Security::getUser() returns ?UserInterface — it is null whenever no token
+          holds a user (a truly anonymous request, or a lazy firewall whose token was
+          never read). Dereferencing null is a fatal error. Guard with $user?->…,
+          a ?? fallback, or an earlier #[IsGranted('IS_AUTHENTICATED_FULLY')] /
+          denyAccessUnlessGranted() so $user is guaranteed non-null past that point.
+          getUserIdentifier() is very much part of the 8.0 interface, and getUser()
+          never throws for guests — it simply returns null.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-AUTHN-07"
+        question: "True or False: a firewall with stateless: true restores the authenticated token from the session on the next request."
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "security/authentication"
+        concepts: ["stateless", "session", "re-authentication"]
+        syllabus: "Security → Authentication"
+        answers:
+          - { value: "True", correct: false }
+          - { value: "False", correct: true }
+        explanation: >-
+          False. stateless: true means the ContextListener is not registered, so no
+          token is written to or restored from the session. Each request starts with
+          empty token storage and must re-authenticate (e.g. re-read the bearer token).
+          Session-backed restore is a property of stateful firewalls only.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+
+  - name: "Security — Authorization"
+    questions:
+      - id: "SEC-AUTHZ-01"
+        question: "Which check can pass a subject to voters?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/authorization"
+        concepts: ["isGranted", "subject", "voters"]
+        syllabus: "Security → Authorization"
+        answers:
+          - value: "isGranted('EDIT', $post)"
+            correct: true
+          - value: "An access_control rule"
+            correct: false
+          - value: "role_hierarchy configuration"
+            correct: false
+          - value: "The firewall pattern"
+            correct: false
+        explanation: >-
+          Only the isGranted()/#[IsGranted]/denyAccessUnlessGranted() path carries
+          a subject. access_control is URL-based and cannot pass a subject.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html"
+      - id: "SEC-AUTHZ-02"
+        question: "A #[IsGranted] check fails for an unauthenticated user. What happens?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/authorization"
+        concepts: ["IsGranted", "entry-point", "AccessDeniedException"]
+        syllabus: "Security → Authorization"
+        answers:
+          - value: "The entry point starts authentication (e.g. login redirect)"
+            correct: true
+          - value: "An immediate 403 is always returned"
+            correct: false
+          - value: "A 404 is returned"
+            correct: false
+          - value: "The request continues unrestricted"
+            correct: false
+        explanation: >-
+          An AccessDeniedException for an unauthenticated user is converted to the
+          entry point response; an authenticated-but-unauthorized user gets a 403.
+        documentation: "https://symfony.com/doc/8.0/security.html#access-control"
+      - id: "SEC-AUTHZ-03"
+        question: "isGranted() ultimately delegates the decision to which interface?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/authorization"
+        concepts: ["AccessDecisionManager", "AuthorizationChecker", "delegation"]
+        syllabus: "Security → Authorization"
+        answers:
+          - value: "AccessDecisionManagerInterface"
+            correct: true
+          - value: "AuthenticatorInterface"
+            correct: false
+          - value: "UserProviderInterface"
+            correct: false
+          - value: "TokenStorageInterface"
+            correct: false
+        explanation: >-
+          AuthorizationChecker reads the current token from TokenStorage, then
+          calls AccessDecisionManager::decide().
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/Authorization/AccessDecisionManager.php"
+      - id: "SEC-AUTHZ-04"
+        question: "On a logged-out request, what does isGranted('ROLE_ADMIN') do internally?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "security/authorization"
+        concepts: ["NullToken", "AuthorizationChecker", "voters"]
+        syllabus: "Security → Authorization"
+        answers:
+          - { value: "The AuthorizationChecker substitutes a NullToken and voters run; RoleVoter finds no matching role and it returns a clean false", correct: true }
+          - { value: "It throws because the token in storage is null", correct: false }
+          - { value: "It returns true because no access_control rule restricts it", correct: false }
+          - { value: "It redirects to the firewall entry point", correct: false }
+        explanation: >-
+          When TokenStorage holds no token, AuthorizationChecker substitutes a
+          NullToken rather than crashing, and voting proceeds normally. RoleVoter
+          finds ROLE_ADMIN is not present, so the decision is false — not an
+          exception. (AuthenticatedVoter denies the IS_AUTHENTICATED_* attributes for
+          a NullToken, while PUBLIC_ACCESS still grants.) Authorization never starts
+          authentication by itself; only an AccessDeniedException handled by the
+          firewall triggers the entry point.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/Authentication/Token/NullToken.php"
+      - id: "SEC-AUTHZ-05"
+        question: "In #[IsGranted('EDIT', subject: 'post')], what does subject: 'post' do?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "security/authorization"
+        concepts: ["IsGranted", "subject", "voter"]
+        syllabus: "Security → Authorization"
+        answers:
+          - { value: "Passes the controller argument named $post to the voters as the subject of the EDIT decision", correct: true }
+          - { value: "Names the voter class that should handle the check", correct: false }
+          - { value: "Restricts the route to a {post} placeholder", correct: false }
+          - { value: "Combines with EDIT to require the role EDIT_POST", correct: false }
+        explanation: >-
+          The subject option references a controller argument by name; Symfony resolves
+          $post and passes it to AccessDecisionManager::decide() as the subject, so a
+          voter's voteOnAttribute() receives the actual Post instance and can apply
+          per-object rules (ownership, state). It is not a voter name, a route
+          requirement, or a role suffix.
+        documentation: "https://symfony.com/doc/8.0/security.html#access-controllers"
+      - id: "SEC-AUTHZ-06"
+        question: "Which statement about access_control vs isGranted() is correct?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/authorization"
+        concepts: ["access_control", "subject", "url-based"]
+        syllabus: "Security → Authorization"
+        answers:
+          - { value: "access_control is URL-based and cannot pass a subject; only isGranted()/#[IsGranted] can", correct: true }
+          - { value: "access_control can pass the matched entity to voters as the subject", correct: false }
+          - { value: "Both can pass a subject to voters", correct: false }
+          - { value: "Neither reaches voters — access_control uses its own logic", correct: false }
+        explanation: >-
+          access_control runs through the same AccessDecisionManager and voters as
+          isGranted(), but it only supplies the rule's roles/allow_if — there is no
+          subject, because it matches on the URL, not on a domain object. Per-object
+          decisions ("can edit THIS post?") must use #[IsGranted]/denyAccessUnlessGranted()
+          with a subject. Both do reach voters, so the "neither" option is wrong.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html"
+      - id: "SEC-AUTHZ-07"
+        question: "Which of these funnel through AuthorizationCheckerInterface::isGranted()? (choose 3)"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "security/authorization"
+        concepts: ["isGranted", "IsGranted", "twig"]
+        syllabus: "Security → Authorization"
+        answers:
+          - { value: "The #[IsGranted] attribute", correct: true }
+          - { value: "denyAccessUnlessGranted() in a controller", correct: true }
+          - { value: "Twig's is_granted() function", correct: true }
+          - { value: "A user provider's loadUserByIdentifier()", correct: false }
+        explanation: >-
+          #[IsGranted], denyAccessUnlessGranted() and Twig's is_granted() are all thin
+          wrappers over AuthorizationCheckerInterface::isGranted(), which delegates to
+          the AccessDecisionManager and voters. loadUserByIdentifier() belongs to the
+          authentication/provider layer (loading users), not authorization, so it does
+          not go through isGranted().
+        documentation: "https://symfony.com/doc/8.0/security.html#access-control-authorization"
+
+  - name: "Security — Configuration"
+    questions:
+      - id: "SEC-CONFIG-01"
+        question: "The password_hashers map in security.yaml is keyed by…"
+        type: "config"
+        difficulty: "easy"
+        subchapter: "security/configuration"
+        concepts: ["password_hashers", "user-class", "security.yaml"]
+        syllabus: "Security → Configuration"
+        answers:
+          - value: "A user class or interface name"
+            correct: true
+          - value: "A firewall name"
+            correct: false
+          - value: "A provider name"
+            correct: false
+          - value: "An algorithm name"
+            correct: false
+        explanation: >-
+          You map a user class (commonly PasswordAuthenticatedUserInterface) to an
+          algorithm such as 'auto'.
+        documentation: "https://symfony.com/doc/8.0/security/passwords.html"
+      - id: "SEC-CONFIG-02"
+        question: "Two providers are defined and a firewall omits the provider key. Result?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/configuration"
+        concepts: ["providers", "ambiguity", "firewall"]
+        syllabus: "Security → Configuration"
+        answers:
+          - value: "Configuration error — the provider is ambiguous"
+            correct: true
+          - value: "It silently uses the first provider"
+            correct: false
+          - value: "It merges both providers"
+            correct: false
+          - value: "The firewall becomes anonymous"
+            correct: false
+        explanation: >-
+          With multiple providers there is no implicit default; each firewall must
+          name its provider explicitly.
+        documentation: "https://symfony.com/doc/8.0/security/user_providers.html"
+      - id: "SEC-CONFIG-03"
+        question: "Why must the dev firewall (security: false) be listed first?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/configuration"
+        concepts: ["dev-firewall", "first-match", "ordering"]
+        syllabus: "Security → Configuration"
+        answers:
+          - value: "Firewalls are first-match, so it must precede protecting firewalls"
+            correct: true
+          - value: "Alphabetical ordering is enforced"
+            correct: false
+          - value: "It sets global defaults for later firewalls"
+            correct: false
+          - value: "Order is irrelevant for firewalls"
+            correct: false
+        explanation: >-
+          Firewall matching is top-to-bottom, first match wins. Listing the dev
+          firewall first stops the profiler/assets being intercepted by login.
+        documentation: "https://symfony.com/doc/8.0/security.html#the-firewall"
+      - id: "SEC-CONFIG-04"
+        question: "For each firewall, what does SecurityExtension compile at container build time?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "security/configuration"
+        concepts: ["SecurityExtension", "FirewallMap", "compilation"]
+        syllabus: "Security → Configuration"
+        answers:
+          - { value: "A FirewallContext bundling its listeners, the authenticator list, an AuthenticatorManager, and (unless stateless) a ContextListener — all indexed in a FirewallMap", correct: true }
+          - { value: "A single global Firewall service shared unchanged by every firewall", correct: false }
+          - { value: "One controller per firewall generated from the config", correct: false }
+          - { value: "Nothing at build time — firewalls are assembled lazily on the first request", correct: false }
+        explanation: >-
+          SecurityExtension reads the security.yaml tree and, per firewall, compiles a
+          dedicated FirewallContext (its listeners, the list of authenticators, an
+          AuthenticatorManager, an exception listener, and a ContextListener unless the
+          firewall is stateless). All contexts are registered in the FirewallMap; at
+          runtime the single Firewall listener asks the map which context matches. The
+          work happens at compile time, not lazily per request.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Bundle/SecurityBundle/DependencyInjection/SecurityExtension.php"
+      - id: "SEC-CONFIG-05"
+        question: "Requests under /api are being handled by the session-based main firewall instead of the stateless api firewall. What is wrong?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "security/configuration"
+        concepts: ["firewall-order", "first-match", "stateless"]
+        syllabus: "Security → Configuration"
+        answers:
+          - { value: "The catch-all main firewall is listed before api; firewalls are first-match, so api must come first", correct: true }
+          - { value: "You must set enable_authenticator_manager: true for the api firewall", correct: false }
+          - { value: "stateless: true disables pattern matching on that firewall", correct: false }
+          - { value: "Defining two providers makes the api firewall be skipped", correct: false }
+        explanation: >-
+          Firewalls match top-to-bottom, first match wins. A catch-all main firewall
+          (no pattern) placed before api matches every request, so /api never reaches
+          the stateless firewall. Move the specific ^/api firewall above main.
+          enable_authenticator_manager no longer exists in Symfony 8, stateless does
+          not affect matching, and multiple providers do not skip a firewall.
+        documentation: "https://symfony.com/doc/8.0/security.html#the-firewall"
+      - id: "SEC-CONFIG-06"
+        question: "Which of these are valid top-level keys under security: in Symfony 8? (choose 4)"
+        type: "multiple"
+        difficulty: "easy"
+        subchapter: "security/configuration"
+        concepts: ["security.yaml", "keys", "structure"]
+        syllabus: "Security → Configuration"
+        answers:
+          - { value: "providers", correct: true }
+          - { value: "firewalls", correct: true }
+          - { value: "access_control", correct: true }
+          - { value: "role_hierarchy", correct: true }
+          - { value: "enable_authenticator_manager", correct: false }
+        explanation: >-
+          providers, firewalls, access_control, password_hashers and role_hierarchy are
+          the core keys of security.yaml. enable_authenticator_manager was removed in
+          Symfony 8 — the authenticator system is the only one — so it is not a valid
+          key anymore.
+        documentation: "https://symfony.com/doc/8.0/reference/configuration/security.html"
+      - id: "SEC-CONFIG-07"
+        question: "How do you configure eraseCredentials behaviour in security.yaml in Symfony 8?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/configuration"
+        concepts: ["eraseCredentials", "removal", "__serialize"]
+        syllabus: "Security → Configuration"
+        answers:
+          - { value: "You don't — eraseCredentials() was removed in 8.0; strip secrets in the user's __serialize()", correct: true }
+          - { value: "Add erase_credentials: true under each firewall", correct: false }
+          - { value: "Set it inside the password_hashers map", correct: false }
+          - { value: "It is enabled by default via the erase_credentials key", correct: false }
+        explanation: >-
+          There is no eraseCredentials configuration key, and there never was — it was
+          a UserInterface method. In Symfony 8 both UserInterface::eraseCredentials()
+          and TokenInterface::eraseCredentials() were removed; the documented
+          replacement is to strip sensitive data (the password) in your user's
+          __serialize() method, which is what runs when the token/user is stored in
+          the session.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/UPGRADE-8.0.md"
+
+  - name: "Security — User Providers"
+    questions:
+      - id: "SEC-PROVIDER-01"
+        question: "Which method loads a user by identifier in Symfony 8?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/providers"
+        concepts: ["loadUserByIdentifier", "UserProviderInterface", "removal"]
+        syllabus: "Security → User providers"
+        answers:
+          - value: "loadUserByIdentifier()"
+            correct: true
+          - value: "loadUserByUsername()"
+            correct: false
+          - value: "findUser()"
+            correct: false
+          - value: "getUser()"
+            correct: false
+        explanation: >-
+          loadUserByUsername() was removed; the UserProviderInterface loader is
+          loadUserByIdentifier().
+        documentation: "https://symfony.com/doc/8.0/security/user_providers.html"
+      - id: "SEC-PROVIDER-02"
+        question: "When is refreshUser() called?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/providers"
+        concepts: ["refreshUser", "ContextListener", "stateful"]
+        syllabus: "Security → User providers"
+        answers:
+          - value: "On every stateful request, to re-sync the session user"
+            correct: true
+          - value: "Only during the login request"
+            correct: false
+          - value: "Never for custom providers"
+            correct: false
+          - value: "Only on logout"
+            correct: false
+        explanation: >-
+          The ContextListener refreshes the stored user on each request of a
+          stateful firewall; a stateless firewall never calls it.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Http/Firewall/ContextListener.php"
+      - id: "SEC-PROVIDER-03"
+        question: "Does a user provider verify the user's password?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/providers"
+        concepts: ["provider", "credentials", "CheckPassportEvent"]
+        syllabus: "Security → User providers"
+        answers:
+          - value: "No — credentials are checked on CheckPassportEvent"
+            correct: true
+          - value: "Yes, in loadUserByIdentifier()"
+            correct: false
+          - value: "Yes, in refreshUser()"
+            correct: false
+          - value: "Only the memory provider does"
+            correct: false
+        explanation: >-
+          Providers only load and refresh users. CheckCredentialsListener verifies
+          the PasswordCredentials badge.
+        documentation: "https://symfony.com/doc/8.0/security/custom_authenticator.html"
+      - id: "SEC-PROVIDER-04"
+        question: "A custom provider does `return $repo->find($id);` in loadUserByIdentifier() and sometimes throws a TypeError. What is the fix?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "security/providers"
+        concepts: ["loadUserByIdentifier", "UserNotFoundException", "null"]
+        syllabus: "Security → User providers"
+        answers:
+          - { value: "find() can return null but the return type is a non-nullable UserInterface; throw UserNotFoundException when no user matches", correct: true }
+          - { value: "loadUserByIdentifier() must return an array of users", correct: false }
+          - { value: "The method must be renamed to loadUserByUsername()", correct: false }
+          - { value: "Return false instead of the user object", correct: false }
+        explanation: >-
+          loadUserByIdentifier(): UserInterface has a non-nullable return type.
+          Returning null (as find() may) is a contract violation and causes a
+          TypeError. When no user matches you must throw UserNotFoundException, which
+          Symfony normalises to a generic BadCredentialsException so an attacker cannot
+          distinguish "unknown user" from "wrong password". You never return null or
+          false, and the method returns a single UserInterface, not an array.
+        documentation: "https://symfony.com/doc/8.0/security/user_providers.html"
+      - id: "SEC-PROVIDER-05"
+        question: "An admin deletes a user's account while that user is browsing under a stateful firewall. What happens on the user's next request?"
+        type: "scenario"
+        difficulty: "hard"
+        subchapter: "security/providers"
+        concepts: ["refreshUser", "UserNotFoundException", "logout"]
+        syllabus: "Security → User providers"
+        answers:
+          - { value: "refreshUser() can no longer load them and throws; the ContextListener discards the token, effectively logging them out", correct: true }
+          - { value: "Nothing changes until the PHP session cookie expires", correct: false }
+          - { value: "A fatal 500 error is returned on every request", correct: false }
+          - { value: "The user keeps full access until they click logout", correct: false }
+        explanation: >-
+          On each stateful request the ContextListener calls refreshUser() to re-sync
+          the session user. A now-missing account makes refreshUser() throw
+          (UserNotFoundException / UnsupportedUserException), so the ContextListener
+          treats the user as unloadable, discards the token and clears storage — an
+          immediate, clean logout. It is not a fatal error, and access does not persist
+          until the cookie expires precisely because the user is re-checked every request.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Http/Firewall/ContextListener.php"
+      - id: "SEC-PROVIDER-06"
+        question: "A provider is configured as `all_users: { chain: { providers: [in_memory, api_users] } }`. What does it do?"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "security/providers"
+        concepts: ["chain-provider", "ordering", "supportsClass"]
+        syllabus: "Security → User providers"
+        answers:
+          - { value: "Tries each listed provider in order; the first that supports/loads the user wins", correct: true }
+          - { value: "Merges the users from both providers into a single set", correct: false }
+          - { value: "Requires the user to exist in both providers to authenticate", correct: false }
+          - { value: "Picks one of the providers at random per request", correct: false }
+        explanation: >-
+          A chain provider delegates to its sub-providers in the declared order and
+          returns the first successful match; if none support/find the user it throws.
+          It does not merge users, require presence in all providers, or choose randomly.
+          Correct supportsClass()/UnsupportedUserException handling in each sub-provider
+          is what lets the chain fall through cleanly.
+        documentation: "https://symfony.com/doc/8.0/security/user_providers.html#chaining-user-providers"
+      - id: "SEC-PROVIDER-07"
+        question: "True or False: a firewall with stateless: true still calls refreshUser() on every request."
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "security/providers"
+        concepts: ["stateless", "refreshUser", "ContextListener"]
+        syllabus: "Security → User providers"
+        answers:
+          - { value: "True", correct: false }
+          - { value: "False", correct: true }
+        explanation: >-
+          False. refreshUser() is invoked by the ContextListener, which only exists on
+          stateful firewalls. A stateless firewall stores no token in the session, so
+          there is nothing to refresh — the user is re-loaded from scratch by the
+          authenticator on each request instead.
+        documentation: "https://symfony.com/doc/8.0/security/user_providers.html"
+
+  - name: "Security — Firewalls"
+    questions:
+      - id: "SEC-FIREWALL-01"
+        question: "How many firewalls are active for a given request?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/firewalls"
+        concepts: ["firewall", "first-match", "FirewallMap"]
+        syllabus: "Security → Firewalls"
+        answers:
+          - value: "Exactly one — the first whose matcher matches"
+            correct: true
+          - value: "All firewalls that match"
+            correct: false
+          - value: "One per HTTP method"
+            correct: false
+          - value: "Zero or many"
+            correct: false
+        explanation: >-
+          The FirewallMap returns the first matching FirewallContext; matching
+          stops there.
+        documentation: "https://symfony.com/doc/8.0/security.html#the-firewall"
+      - id: "SEC-FIREWALL-02"
+        question: "What does security: false on a firewall do?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/firewalls"
+        concepts: ["security-false", "dev-firewall", "first-match"]
+        syllabus: "Security → Firewalls"
+        answers:
+          - value: "Disables the security layer for that zone (and still counts as the match)"
+            correct: true
+          - value: "Denies all access to that zone"
+            correct: false
+          - value: "Enables anonymous voting"
+            correct: false
+          - value: "Makes the firewall stateless"
+            correct: false
+        explanation: >-
+          It turns off all security listeners for matching requests (used for the
+          profiler and dev assets) and, being first-match, prevents later firewalls
+          from matching.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-FIREWALL-03"
+        question: "Two firewalls should share a logged-in session. What do you configure?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "security/firewalls"
+        concepts: ["context", "token-sharing", "session"]
+        syllabus: "Security → Firewalls"
+        answers:
+          - value: "The same context: name on both firewalls"
+            correct: true
+          - value: "The same provider on both"
+            correct: false
+          - value: "stateless: true on both"
+            correct: false
+          - value: "Nothing — sharing is automatic"
+            correct: false
+        explanation: >-
+          Token sharing between firewalls requires an explicit matching context
+          key; otherwise each firewall keeps its own token.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-FIREWALL-04"
+        question: "What does lazy: true achieve on a firewall?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/firewalls"
+        concepts: ["lazy", "deferred-auth", "performance"]
+        syllabus: "Security → Firewalls"
+        answers:
+          - value: "Authentication is deferred until the token is actually read"
+            correct: true
+          - value: "It disables the session entirely"
+            correct: false
+          - value: "It caches the authenticated token forever"
+            correct: false
+          - value: "It runs all authenticators eagerly on every request"
+            correct: false
+        explanation: >-
+          A lazy firewall only authenticates when the token is accessed (e.g.
+          is_granted/getUser), so fully public pages skip auth and session loading.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-FIREWALL-05"
+        question: "A firewall configured with `pattern: /api` unexpectedly also intercepts /my-api-docs. Why?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "security/firewalls"
+        concepts: ["pattern", "regex", "anchoring"]
+        syllabus: "Security → Firewalls"
+        answers:
+          - { value: "pattern is a regex; without a leading ^ it matches anywhere in the path. Anchor it as ^/api", correct: true }
+          - { value: "Symfony matches patterns as substrings and cannot be anchored", correct: false }
+          - { value: "/my-api-docs is physically located under /api", correct: false }
+          - { value: "You must also set methods: to make patterns exact", correct: false }
+        explanation: >-
+          Firewall pattern is an unanchored regular expression, so /api matches any
+          path containing that sequence — including /my-api-docs. Anchoring with ^
+          (^/api) fixes it to the start of the path. Patterns are regexes (anchorable),
+          the doc route is unrelated to physical location, and methods: narrows HTTP
+          verbs, not path matching.
+        documentation: "https://symfony.com/doc/8.0/security.html#the-firewall"
+      - id: "SEC-FIREWALL-06"
+        question: "Given firewalls declared as main (no pattern) then api (pattern: ^/api), what happens to /api requests?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/firewalls"
+        concepts: ["first-match", "ordering", "catch-all"]
+        syllabus: "Security → Firewalls"
+        answers:
+          - { value: "main (the catch-all) matches first, so /api never reaches the api firewall; list api first", correct: true }
+          - { value: "Both firewalls run in sequence for /api", correct: false }
+          - { value: "api wins because its pattern is more specific", correct: false }
+          - { value: "A container compile error is thrown for overlapping firewalls", correct: false }
+        explanation: >-
+          Firewall selection is first-match, top-to-bottom — not most-specific-wins.
+          A patternless main firewall matches everything, so it swallows /api before
+          the api firewall is considered. The fix is ordering: specific firewalls
+          (^/api) before the catch-all. Symfony does not run multiple firewalls per
+          request, nor does it error on overlap.
+        documentation: "https://symfony.com/doc/8.0/security.html#the-firewall"
+      - id: "SEC-FIREWALL-07"
+        question: "When does the Firewall listener run in the kernel lifecycle?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "security/firewalls"
+        concepts: ["kernel.request", "priority", "FirewallMap"]
+        syllabus: "Security → Firewalls"
+        answers:
+          - { value: "On kernel.request at priority 8 (after routing), it asks the FirewallMap for the first matching FirewallContext", correct: true }
+          - { value: "On kernel.controller, just before the controller is resolved", correct: false }
+          - { value: "On kernel.response, after the action has run", correct: false }
+          - { value: "On kernel.terminate, asynchronously after the response", correct: false }
+          - { value: "On kernel.request but before routing, at the highest priority", correct: false }
+        explanation: >-
+          The Firewall listener subscribes to kernel.request at priority 8, which runs
+          after the RouterListener (routing), then queries the FirewallMap for the
+          matching FirewallContext and runs its listeners. It is a request-phase
+          concern, not controller/response/terminate, and it deliberately runs after
+          routing so route attributes are available.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Http/Firewall.php"
+
+  - name: "Security — Users"
+    questions:
+      - id: "SEC-USER-01"
+        question: "Which methods does UserInterface declare in Symfony 8?"
+        type: "trap"
+        difficulty: "easy"
+        subchapter: "security/users"
+        concepts: ["UserInterface", "getRoles", "getUserIdentifier"]
+        syllabus: "Security → Users"
+        answers:
+          - value: "getRoles() and getUserIdentifier()"
+            correct: true
+          - value: "getUsername() and getRoles()"
+            correct: false
+          - value: "getRoles(), getUserIdentifier() and eraseCredentials()"
+            correct: false
+          - value: "getId() and getPassword()"
+            correct: false
+        explanation: >-
+          Symfony 8 trimmed UserInterface to two methods; eraseCredentials() and
+          getUsername() were removed.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/User/UserInterface.php"
+      - id: "SEC-USER-02"
+        question: "How do you keep a user's password out of the session in Symfony 8?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "security/users"
+        concepts: ["__serialize", "eraseCredentials", "session"]
+        syllabus: "Security → Users"
+        answers:
+          - value: "Override __serialize() and unset the password field"
+            correct: true
+          - value: "Implement eraseCredentials()"
+            correct: false
+          - value: "Annotate the property with #[Ignore]"
+            correct: false
+          - value: "It happens automatically with no code"
+            correct: false
+        explanation: >-
+          eraseCredentials() was removed in 8.0; the documented replacement is to
+          strip sensitive data in __serialize().
+        documentation: "https://github.com/symfony/symfony/blob/8.0/UPGRADE-8.0.md"
+      - id: "SEC-USER-03"
+        question: "isEqualTo() returns false when a stored user is refreshed. Effect?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "security/users"
+        concepts: ["EquatableInterface", "isEqualTo", "token-invalidation"]
+        syllabus: "Security → Users"
+        answers:
+          - value: "The token is invalidated — the user is logged out"
+            correct: true
+          - value: "Nothing happens"
+            correct: false
+          - value: "The password is rehashed"
+            correct: false
+          - value: "A 500 error is thrown"
+            correct: false
+        explanation: >-
+          A negative EquatableInterface comparison on refresh tells the framework
+          the stored identity is stale, so the token is dropped.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/User/EquatableInterface.php"
+      - id: "SEC-USER-04"
+        question: "Which interface declares getPassword()?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/users"
+        concepts: ["PasswordAuthenticatedUserInterface", "getPassword", "interfaces"]
+        syllabus: "Security → Users"
+        answers:
+          - { value: "PasswordAuthenticatedUserInterface", correct: true }
+          - { value: "UserInterface", correct: false }
+          - { value: "EquatableInterface", correct: false }
+          - { value: "PasswordUpgraderInterface", correct: false }
+        explanation: >-
+          getPassword(): ?string is declared by PasswordAuthenticatedUserInterface, an
+          opt-in interface — not by UserInterface (which only has getRoles() and
+          getUserIdentifier() in 8.0). EquatableInterface adds isEqualTo();
+          PasswordUpgraderInterface (a provider concern) adds upgradePassword(). A
+          token-only/SSO user may skip PasswordAuthenticatedUserInterface entirely.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/User/PasswordAuthenticatedUserInterface.php"
+      - id: "SEC-USER-05"
+        question: "A token-only API user declares getPassword(): string. Login works, but the security layer throws a TypeError when serialising the user. Why?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "security/users"
+        concepts: ["getPassword", "nullable", "TypeError"]
+        syllabus: "Security → Users"
+        answers:
+          - { value: "Such a user has no local password, so the stored hash is null; getPassword() must be typed ?string", correct: true }
+          - { value: "getPassword() must return an int hash code", correct: false }
+          - { value: "The method has to be named getHash() in Symfony 8", correct: false }
+          - { value: "You must also implement eraseCredentials()", correct: false }
+        explanation: >-
+          PasswordAuthenticatedUserInterface::getPassword() is typed ?string precisely
+          because passwordless accounts (OAuth/LDAP/token-only) legitimately have a
+          null hash. Declaring a non-nullable string return type makes PHP throw a
+          TypeError the moment null is returned during verification or serialization.
+          The CheckCredentialsListener treats a null hash as non-verifiable. The method
+          name and return type are fixed by the interface, and eraseCredentials() no
+          longer exists.
+        documentation: "https://symfony.com/doc/8.0/security.html#the-user"
+      - id: "SEC-USER-06"
+        question: "You need a user's role change to immediately end their existing sessions. What do you implement?"
+        type: "scenario"
+        difficulty: "hard"
+        subchapter: "security/users"
+        concepts: ["EquatableInterface", "isEqualTo", "session-invalidation"]
+        syllabus: "Security → Users"
+        answers:
+          - { value: "EquatableInterface::isEqualTo() comparing roles; returning false on refresh invalidates the token", correct: true }
+          - { value: "An eraseCredentials() override that clears the roles", correct: false }
+          - { value: "A kernel listener that calls logout() on every request", correct: false }
+          - { value: "Setting stateless: true on the firewall", correct: false }
+        explanation: >-
+          When a user implements EquatableInterface, the ContextListener compares the
+          session copy with the freshly refreshed user on each request via isEqualTo().
+          Including getRoles() in that comparison means a role change yields false,
+          which invalidates the token and logs the user out immediately.
+          eraseCredentials() no longer exists; a manual logout-everywhere listener is
+          crude; and stateless would drop sessions entirely rather than invalidate on change.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/User/EquatableInterface.php"
+      - id: "SEC-USER-07"
+        question: "True or False: UserInterface::getUsername() still exists in Symfony 8."
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "security/users"
+        concepts: ["getUsername", "getUserIdentifier", "removal"]
+        syllabus: "Security → Users"
+        answers:
+          - { value: "True", correct: false }
+          - { value: "False", correct: true }
+        explanation: >-
+          False. getUsername() was replaced by getUserIdentifier() (mandatory since
+          6.0) and no longer exists on UserInterface in Symfony 8. Use
+          getUserIdentifier() for the login identifier the session stores and
+          refreshUser() reloads from.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/User/UserInterface.php"
+
+  - name: "Security — Password Hashers"
+    questions:
+      - id: "SEC-HASHER-01"
+        question: "Which password algorithm is the recommended default?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/password-hashers"
+        concepts: ["auto", "default", "algorithm"]
+        syllabus: "Security → Password hashers"
+        answers:
+          - value: "auto"
+            correct: true
+          - value: "plaintext"
+            correct: false
+          - value: "md5"
+            correct: false
+          - value: "pbkdf2"
+            correct: false
+        explanation: >-
+          'auto' selects the best available algorithm (currently bcrypt) and can
+          adapt over time; it also enables automatic rehash on cost changes.
+        documentation: "https://symfony.com/doc/8.0/security/passwords.html"
+      - id: "SEC-HASHER-02"
+        question: "Transparent password rehash on login requires…"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "security/password-hashers"
+        concepts: ["migrate_from", "PasswordUpgraderInterface", "rehash"]
+        syllabus: "Security → Password hashers"
+        answers:
+          - value: "Both migrate_from and a provider implementing PasswordUpgraderInterface"
+            correct: true
+          - value: "Only migrate_from in security.yaml"
+            correct: false
+          - value: "Only a PasswordUpgraderInterface provider"
+            correct: false
+          - value: "Calling password_hash() manually in the controller"
+            correct: false
+        explanation: >-
+          migrate_from lets needsRehash() detect the old hash; the
+          PasswordUpgradeBadge triggers PasswordMigratingListener, which persists
+          the new hash via upgradePassword().
+        documentation: "https://symfony.com/doc/8.0/security/passwords.html#password-migration"
+      - id: "SEC-HASHER-03"
+        question: "Where is a login password actually verified?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/password-hashers"
+        concepts: ["CheckCredentialsListener", "PasswordCredentials", "CheckPassportEvent"]
+        syllabus: "Security → Password hashers"
+        answers:
+          - value: "In CheckCredentialsListener on CheckPassportEvent"
+            correct: true
+          - value: "In the user's getPassword() method"
+            correct: false
+          - value: "In the user provider"
+            correct: false
+          - value: "In the controller action"
+            correct: false
+        explanation: >-
+          The authenticator adds a PasswordCredentials badge; the listener verifies
+          it against the hash using the configured hasher.
+        documentation: "https://symfony.com/doc/8.0/security/custom_authenticator.html"
+      - id: "SEC-HASHER-04"
+        question: "Which statement about the plaintext hasher is correct?"
+        type: "trap"
+        difficulty: "easy"
+        subchapter: "security/password-hashers"
+        concepts: ["plaintext", "tests", "anti-pattern"]
+        syllabus: "Security → Password hashers"
+        answers:
+          - value: "It is intended for tests only and must never be used in production"
+            correct: true
+          - value: "It is a fast, secure production option"
+            correct: false
+          - value: "It is the default when none is configured"
+            correct: false
+          - value: "It enables automatic rehashing"
+            correct: false
+        explanation: >-
+          plaintext stores passwords unhashed; it exists to speed up test fixtures
+          and is a production anti-pattern.
+        documentation: "https://symfony.com/doc/8.0/security/passwords.html"
+      - id: "SEC-HASHER-05"
+        question: "A hasher entry is `algorithm: sodium, migrate_from: ['bcrypt']`. What does it mean?"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "security/password-hashers"
+        concepts: ["migrate_from", "sodium", "bcrypt"]
+        syllabus: "Security → Password hashers"
+        answers:
+          - { value: "Hash new passwords with sodium, but still accept existing bcrypt hashes and upgrade them on the next successful login", correct: true }
+          - { value: "Reject any password stored with bcrypt", correct: false }
+          - { value: "Hash with bcrypt and verify with sodium", correct: false }
+          - { value: "Store each password hashed by both algorithms at once", correct: false }
+        explanation: >-
+          The primary algorithm (sodium/Argon2id) is used to hash new passwords, while
+          migrate_from lists legacy algorithms whose hashes are still verifiable. On a
+          valid login against an old bcrypt hash, needsRehash() returns true and the
+          PasswordUpgradeBadge flow rehashes with sodium and persists it — transparent,
+          no reset. It does not reject bcrypt, swap hashing/verifying roles, or double-hash.
+        documentation: "https://symfony.com/doc/8.0/security/passwords.html#password-migration"
+      - id: "SEC-HASHER-06"
+        question: "A user with a very long passphrase can change the trailing characters and still log in. Which hasher is in use and why?"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "security/password-hashers"
+        concepts: ["bcrypt", "72-byte-limit", "truncation"]
+        syllabus: "Security → Password hashers"
+        answers:
+          - { value: "bcrypt — it truncates input at 72 bytes, so bytes beyond that are ignored", correct: true }
+          - { value: "sodium — Argon2id trims trailing whitespace", correct: false }
+          - { value: "auto — it hashes only the first word of the input", correct: false }
+          - { value: "pbkdf2 — it lowercases the input before hashing", correct: false }
+        explanation: >-
+          bcrypt has a hard 72-byte input limit; any bytes past 72 are silently
+          ignored, so two passphrases sharing the first 72 bytes verify identically.
+          Very long passphrases therefore lose entropy under bcrypt. sodium (Argon2id)
+          has no such truncation, which is one reason to prefer it for long secrets.
+          The other options invent behaviour that does not exist.
+        documentation: "https://symfony.com/doc/8.0/security/passwords.html"
+      - id: "SEC-HASHER-07"
+        question: "You set migrate_from and needsRehash() returns true, yet stored hashes are never upgraded. What is missing?"
+        type: "debug"
+        difficulty: "hard"
+        subchapter: "security/password-hashers"
+        concepts: ["PasswordUpgraderInterface", "upgradePassword", "persistence"]
+        syllabus: "Security → Password hashers"
+        answers:
+          - { value: "The user provider does not implement PasswordUpgraderInterface, so upgradePassword() is never called to persist the new hash", correct: true }
+          - { value: "migrate_from only works with the plaintext algorithm", correct: false }
+          - { value: "You must call password_hash() yourself in the controller", correct: false }
+          - { value: "needsRehash() is not supported in Symfony 8", correct: false }
+        explanation: >-
+          migrate_from + needsRehash() computes a fresh hash, but persisting it is the
+          provider's job: only a provider implementing PasswordUpgraderInterface's
+          upgradePassword() actually stores it (triggered by the PasswordUpgradeBadge /
+          PasswordMigratingListener). Without it, the rehash is computed and discarded
+          every login. migrate_from is not plaintext-only, you must not hash manually,
+          and needsRehash() is fully supported.
+        documentation: "https://symfony.com/doc/8.0/security/passwords.html#password-migration"
+
+  - name: "Security — Roles"
+    questions:
+      - id: "SEC-ROLE-01"
+        question: "Which special attribute is broader?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/roles"
+        concepts: ["IS_AUTHENTICATED_REMEMBERED", "IS_AUTHENTICATED_FULLY", "AuthenticatedVoter"]
+        syllabus: "Security → Roles"
+        answers:
+          - value: "IS_AUTHENTICATED_REMEMBERED (fully-authenticated users also satisfy it)"
+            correct: true
+          - value: "IS_AUTHENTICATED_FULLY"
+            correct: false
+          - value: "They are equal"
+            correct: false
+          - value: "Neither implies the other"
+            correct: false
+        explanation: >-
+          Fully-authenticated users satisfy IS_AUTHENTICATED_REMEMBERED, but
+          remember-me users do NOT satisfy IS_AUTHENTICATED_FULLY.
+        documentation: "https://symfony.com/doc/8.0/security.html#security-authorization-access-decision"
+      - id: "SEC-ROLE-02"
+        question: "In Symfony 8, how do you allow everyone (including not-logged-in) on a path?"
+        type: "trap"
+        difficulty: "easy"
+        subchapter: "security/roles"
+        concepts: ["PUBLIC_ACCESS", "IS_AUTHENTICATED_ANONYMOUSLY", "removal"]
+        syllabus: "Security → Roles"
+        answers:
+          - value: "PUBLIC_ACCESS"
+            correct: true
+          - value: "IS_AUTHENTICATED_ANONYMOUSLY"
+            correct: false
+          - value: "ROLE_ANONYMOUS"
+            correct: false
+          - value: "IS_ANONYMOUS"
+            correct: false
+        explanation: >-
+          Anonymous tokens were removed; PUBLIC_ACCESS is the attribute that opts a
+          path out of authentication.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-ROLE-03"
+        question: "An attribute 'EDITOR' (no ROLE_ prefix) is checked. How does RoleVoter treat it?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "security/roles"
+        concepts: ["RoleVoter", "ROLE_-prefix", "abstain"]
+        syllabus: "Security → Roles"
+        answers:
+          - value: "It is ignored — RoleVoter only handles ROLE_-prefixed attributes"
+            correct: true
+          - value: "Granted if the user has it"
+            correct: false
+          - value: "Always denied"
+            correct: false
+          - value: "It throws an exception"
+            correct: false
+        explanation: >-
+          RoleVoter supports only ROLE_* attributes; unprefixed strings abstain
+          there (a custom voter could still handle them).
+        documentation: "https://symfony.com/doc/8.0/security.html#roles"
+      - id: "SEC-ROLE-04"
+        question: "Given role_hierarchy ROLE_ADMIN: [ROLE_USER], a user with ROLE_ADMIN…"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/roles"
+        concepts: ["role_hierarchy", "RoleHierarchyVoter", "reachable-roles"]
+        syllabus: "Security → Roles"
+        answers:
+          - value: "Is also granted ROLE_USER (reachable roles are expanded)"
+            correct: true
+          - value: "Is not granted ROLE_USER"
+            correct: false
+          - value: "Loses ROLE_ADMIN"
+            correct: false
+          - value: "Must re-login to gain ROLE_USER"
+            correct: false
+        explanation: >-
+          RoleHierarchyVoter expands reachable roles, so ROLE_ADMIN transitively
+          includes ROLE_USER. Hierarchy flows downward.
+        documentation: "https://symfony.com/doc/8.0/security.html#hierarchical-roles"
+      - id: "SEC-ROLE-05"
+        question: "With role_hierarchy ROLE_ADMIN: [ROLE_USER] and ROLE_SUPER_ADMIN: [ROLE_ADMIN], which roles does a ROLE_SUPER_ADMIN user satisfy?"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "security/roles"
+        concepts: ["role_hierarchy", "transitive", "getReachableRoleNames"]
+        syllabus: "Security → Roles"
+        answers:
+          - { value: "ROLE_SUPER_ADMIN, ROLE_ADMIN and ROLE_USER (transitively reachable)", correct: true }
+          - { value: "Only ROLE_SUPER_ADMIN", correct: false }
+          - { value: "ROLE_SUPER_ADMIN and ROLE_ADMIN only", correct: false }
+          - { value: "Every role defined anywhere in the map", correct: false }
+        explanation: >-
+          RoleHierarchy::getReachableRoleNames() expands roles transitively:
+          ROLE_SUPER_ADMIN reaches ROLE_ADMIN, which reaches ROLE_USER, so the user
+          satisfies all three. Inheritance flows downward and is transitive (not just
+          one level), but it does not grant unrelated roles that are not on the
+          reachable path.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/Role/RoleHierarchy.php"
+      - id: "SEC-ROLE-06"
+        question: "Which attribute protects a 'change email' action so that a remember-me cookie is not sufficient?"
+        type: "scenario"
+        difficulty: "medium"
+        subchapter: "security/roles"
+        concepts: ["IS_AUTHENTICATED_FULLY", "remember-me", "sensitive-actions"]
+        syllabus: "Security → Roles"
+        answers:
+          - { value: "IS_AUTHENTICATED_FULLY", correct: true }
+          - { value: "IS_AUTHENTICATED_REMEMBERED", correct: false }
+          - { value: "IS_AUTHENTICATED", correct: false }
+          - { value: "PUBLIC_ACCESS", correct: false }
+        explanation: >-
+          IS_AUTHENTICATED_FULLY is granted only to users who authenticated fresh in
+          the current session — not via a remember-me cookie. A stolen remember-me
+          cookie satisfies IS_AUTHENTICATED_REMEMBERED and IS_AUTHENTICATED, so those
+          would wrongly permit a sensitive identity change; PUBLIC_ACCESS allows
+          everyone. Use _FULLY to force a fresh login for payments/identity changes.
+        documentation: "https://symfony.com/doc/8.0/security.html#security-authorization-access-decision"
+      - id: "SEC-ROLE-07"
+        question: "True or False: IS_AUTHENTICATED_ANONYMOUSLY is still a valid access attribute in Symfony 8."
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "security/roles"
+        concepts: ["IS_AUTHENTICATED_ANONYMOUSLY", "PUBLIC_ACCESS", "removal"]
+        syllabus: "Security → Roles"
+        answers:
+          - { value: "True", correct: false }
+          - { value: "False", correct: true }
+        explanation: >-
+          False. Symfony 8 has no anonymous tokens, so IS_AUTHENTICATED_ANONYMOUSLY no
+          longer exists. To open a path to everyone (including not-logged-in visitors)
+          use PUBLIC_ACCESS instead.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+
+  - name: "Security — Access Control Rules"
+    questions:
+      - id: "SEC-ACCESS-01"
+        question: "How many access_control rules apply to a request?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/access-control"
+        concepts: ["access_control", "first-match", "AccessMap"]
+        syllabus: "Security → access_control"
+        answers:
+          - value: "Only the first matching rule"
+            correct: true
+          - value: "All rules that match"
+            correct: false
+          - value: "The most specific match"
+            correct: false
+          - value: "The last matching rule"
+            correct: false
+        explanation: >-
+          AccessMap returns the first match and evaluation stops. Order rules from
+          specific to general.
+        documentation: "https://symfony.com/doc/8.0/security.html#securing-url-patterns-access-control"
+      - id: "SEC-ACCESS-02"
+        question: "A rule has roles: [ROLE_A, ROLE_B]. Access is granted when the user has…"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "security/access-control"
+        concepts: ["access_control", "roles", "OR"]
+        syllabus: "Security → access_control"
+        answers:
+          - value: "Either ROLE_A or ROLE_B"
+            correct: true
+          - value: "Both ROLE_A and ROLE_B"
+            correct: false
+          - value: "Neither"
+            correct: false
+          - value: "Exactly one of them"
+            correct: false
+        explanation: >-
+          Multiple roles within a single access_control rule are OR-combined.
+        documentation: "https://symfony.com/doc/8.0/security.html#securing-url-patterns-access-control"
+      - id: "SEC-ACCESS-03"
+        question: "No access_control rule matches the request. What happens?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/access-control"
+        concepts: ["access_control", "no-match", "allowed"]
+        syllabus: "Security → access_control"
+        answers:
+          - value: "Access is allowed (deferred to controller-level guards)"
+            correct: true
+          - value: "403 Forbidden"
+            correct: false
+          - value: "401 Unauthorized"
+            correct: false
+          - value: "The firewall re-authenticates"
+            correct: false
+        explanation: >-
+          access_control only restricts on a matching rule; with no match there is
+          no URL-level restriction.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-ACCESS-04"
+        question: "What does requires_channel: https do, and when?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/access-control"
+        concepts: ["requires_channel", "ChannelListener", "https"]
+        syllabus: "Security → access_control"
+        answers:
+          - value: "Redirects matching paths to HTTPS before authentication runs"
+            correct: true
+          - value: "Rejects HTTPS requests"
+            correct: false
+          - value: "Runs only after a successful login"
+            correct: false
+          - value: "Encrypts the session cookie"
+            correct: false
+        explanation: >-
+          The ChannelListener enforces requires_channel before authentication, so
+          even the login page is redirected to HTTPS.
+        documentation: "https://symfony.com/doc/8.0/security.html"
+      - id: "SEC-ACCESS-05"
+        question: "After adding { path: ^/, roles: PUBLIC_ACCESS } at the top of access_control, the ^/admin rule below stops protecting admin. Why?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "security/access-control"
+        concepts: ["first-match", "ordering", "catch-all"]
+        syllabus: "Security → access_control"
+        answers:
+          - { value: "First match wins; ^/ matches every path including /admin, so the catch-all is enforced and the admin rule is never reached", correct: true }
+          - { value: "PUBLIC_ACCESS globally disables all other access_control rules", correct: false }
+          - { value: "roles must be given as a list, not a string, to take effect", correct: false }
+          - { value: "The admin rule needs a requires_channel to be evaluated", correct: false }
+        explanation: >-
+          access_control is first-match, top-to-bottom. ^/ matches all paths, so
+          placing it first means /admin hits the PUBLIC_ACCESS rule and the ^/admin
+          rule underneath is never evaluated — admin becomes public. Order specific
+          rules before the ^/ catch-all. PUBLIC_ACCESS is a normal attribute (it does
+          not disable other rules), and the roles syntax/requires_channel are unrelated.
+        documentation: "https://symfony.com/doc/8.0/security.html#securing-url-patterns-access-control"
+      - id: "SEC-ACCESS-06"
+        question: "Can an access_control rule pass the matched entity to a voter as the subject?"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "security/access-control"
+        concepts: ["access_control", "subject", "voters"]
+        syllabus: "Security → access_control"
+        answers:
+          - { value: "No — access_control has no subject; it calls AccessDecisionManager with only roles/allow_if. Use #[IsGranted] with a subject for per-object rules", correct: true }
+          - { value: "Yes, via a subject: key on the rule", correct: false }
+          - { value: "Yes, the matched path parameter is passed as the subject", correct: false }
+          - { value: "Only when allow_if is also set", correct: false }
+        explanation: >-
+          access_control routes through the same AccessDecisionManager and voters as
+          isGranted(), but it is purely URL-driven: the AccessListener calls decide()
+          with the rule's roles/expression and no subject. There is no subject: key and
+          path parameters are not passed as subjects. Per-object decisions require
+          #[IsGranted]/denyAccessUnlessGranted() with an explicit subject.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html"
+      - id: "SEC-ACCESS-07"
+        question: "A rule sets both roles: ROLE_USER and an allow_if expression. When is access granted?"
+        type: "config"
+        difficulty: "hard"
+        subchapter: "security/access-control"
+        concepts: ["allow_if", "roles", "AND"]
+        syllabus: "Security → access_control"
+        answers:
+          - { value: "Only when BOTH the role check and the expression pass (AND)", correct: true }
+          - { value: "When either the role or the expression passes (OR)", correct: false }
+          - { value: "Only the expression is evaluated; roles is ignored", correct: false }
+          - { value: "Only roles is evaluated; allow_if is ignored", correct: false }
+        explanation: >-
+          Within one rule, multiple roles are OR-combined, but when roles and allow_if
+          are both present they must BOTH pass — it is an AND. (allow_if runs the
+          expression through the ExpressionVoter.) Neither key is ignored, and combining
+          them does not turn the rule into an OR.
+        documentation: "https://symfony.com/doc/8.0/security/expressions.html"
+
+  - name: "Security — Authenticators, Passports & Badges"
+    questions:
+      - id: "SEC-PASSPORT-01"
+        question: "What does an authenticator's authenticate() method return?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/authenticators"
+        concepts: ["authenticate", "Passport", "createToken"]
+        syllabus: "Security → Authenticators"
+        answers:
+          - value: "A Passport"
+            correct: true
+          - value: "A TokenInterface"
+            correct: false
+          - value: "A Response"
+            correct: false
+          - value: "A UserInterface"
+            correct: false
+        explanation: >-
+          authenticate() builds a Passport of badges; the token is produced later
+          by createToken() after CheckPassportEvent resolves the badges.
+        documentation: "https://symfony.com/doc/8.0/security/custom_authenticator.html"
+      - id: "SEC-PASSPORT-02"
+        question: "Which passport type suits a valid-API-token flow with no password to verify?"
+        type: "scenario"
+        difficulty: "medium"
+        subchapter: "security/authenticators"
+        concepts: ["SelfValidatingPassport", "UserBadge", "access_token"]
+        syllabus: "Security → Authenticators"
+        answers:
+          - value: "SelfValidatingPassport with a UserBadge"
+            correct: true
+          - value: "Passport with an empty PasswordCredentials"
+            correct: false
+          - value: "PreAuthenticatedToken"
+            correct: false
+          - value: "UsernamePasswordToken"
+            correct: false
+        explanation: >-
+          When the credential itself proves identity, use SelfValidatingPassport,
+          which carries only a UserBadge — there is nothing further to check.
+        documentation: "https://symfony.com/doc/8.0/security/custom_authenticator.html#the-passport"
+      - id: "SEC-PASSPORT-03"
+        question: "In which namespace does PasswordCredentials live?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/authenticators"
+        concepts: ["PasswordCredentials", "namespace", "badges"]
+        syllabus: "Security → Authenticators"
+        answers:
+          - value: "Symfony\\Component\\Security\\Http\\Authenticator\\Passport\\Credentials"
+            correct: true
+          - value: "Symfony\\Component\\Security\\Http\\Authenticator\\Passport\\Badge"
+            correct: false
+          - value: "Symfony\\Component\\Security\\Core\\Authentication\\Token"
+            correct: false
+          - value: "Symfony\\Component\\Security\\Http\\EntryPoint"
+            correct: false
+        explanation: >-
+          PasswordCredentials and CustomCredentials live under Passport\\Credentials;
+          UserBadge, CsrfTokenBadge, RememberMeBadge, PasswordUpgradeBadge and
+          PreAuthenticatedUserBadge live under Passport\\Badge.
+        documentation: "https://github.com/symfony/symfony/tree/8.0/src/Symfony/Component/Security/Http/Authenticator/Passport"
+      - id: "SEC-PASSPORT-04"
+        question: "Which built-in authenticator uses a token_handler returning a UserBadge?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/authenticators"
+        concepts: ["access_token", "token_handler", "UserBadge"]
+        syllabus: "Security → Authenticators"
+        answers:
+          - value: "access_token"
+            correct: true
+          - value: "form_login"
+            correct: false
+          - value: "http_basic"
+            correct: false
+          - value: "remember_me"
+            correct: false
+        explanation: >-
+          The access_token authenticator delegates to an AccessTokenHandlerInterface
+          whose getUserBadgeFrom() validates the bearer token and returns a UserBadge.
+        documentation: "https://symfony.com/doc/8.0/security/access_token.html"
+      - id: "SEC-PASSPORT-05"
+        question: "An authenticator adds a badge that no CheckPassportEvent listener resolves. What happens?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "security/authenticators"
+        concepts: ["checkIfCompletelyResolved", "unresolved-badge", "failure"]
+        syllabus: "Security → Authenticators"
+        answers:
+          - { value: "Passport::checkIfCompletelyResolved() throws, so authentication fails — you cannot forget to validate a badge", correct: true }
+          - { value: "The badge is silently ignored and login proceeds", correct: false }
+          - { value: "The token is created with the unresolved badge attached", correct: false }
+          - { value: "A raw 500 with no security exception is produced", correct: false }
+        explanation: >-
+          After CheckPassportEvent, the manager calls Passport::checkIfCompletelyResolved(),
+          which throws if any badge was never marked resolved. This is a deliberate
+          safety net: an unregistered/forgotten badge (e.g. a CsrfTokenBadge with no
+          listener) fails authentication as an AuthenticationException rather than
+          letting an unverified credential slip through. It is neither ignored nor
+          attached to a successful token.
+        documentation: "https://github.com/symfony/symfony/tree/8.0/src/Symfony/Component/Security/Http/Authenticator/Passport"
+      - id: "SEC-PASSPORT-06"
+        question: "Which of these live in Passport\\Badge (i.e. are badges, not credentials)? (choose 3)"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "security/authenticators"
+        concepts: ["badges", "credentials", "namespace"]
+        syllabus: "Security → Authenticators"
+        answers:
+          - { value: "UserBadge", correct: true }
+          - { value: "CsrfTokenBadge", correct: true }
+          - { value: "RememberMeBadge", correct: true }
+          - { value: "PasswordCredentials", correct: false }
+        explanation: >-
+          UserBadge, CsrfTokenBadge, RememberMeBadge (plus PasswordUpgradeBadge and
+          PreAuthenticatedUserBadge) live under Passport\\Badge. PasswordCredentials —
+          like CustomCredentials — lives under Passport\\Credentials, not Badge. This
+          namespace split is a classic exam distinction.
+        documentation: "https://github.com/symfony/symfony/tree/8.0/src/Symfony/Component/Security/Http/Authenticator/Passport"
+      - id: "SEC-PASSPORT-07"
+        question: "What does AbstractLoginFormAuthenticator provide that AbstractAuthenticator does not?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/authenticators"
+        concepts: ["AbstractLoginFormAuthenticator", "entry-point", "supports"]
+        syllabus: "Security → Authenticators"
+        answers:
+          - { value: "supports() (POST to the check path), the entry point via getLoginUrl(), and a default onAuthenticationFailure() that redirects back to the login page", correct: true }
+          - { value: "A default authenticate() that verifies the password for you", correct: false }
+          - { value: "The CheckPassportEvent listeners themselves", correct: false }
+          - { value: "The firewall's user provider", correct: false }
+          - { value: "A createToken() that returns a PostAuthenticationToken", correct: false }
+        explanation: >-
+          AbstractLoginFormAuthenticator adds form-login plumbing on top of
+          AbstractAuthenticator: supports() (POST to the check path), the entry point
+          start() built from the abstract getLoginUrl(), and a default
+          onAuthenticationFailure() redirecting to the login page — leaving you to write
+          authenticate(), getLoginUrl() and onAuthenticationSuccess(). It does not
+          verify passwords (that is CheckCredentialsListener), does not own the event
+          listeners or the provider; and returning a PostAuthenticationToken is
+          AbstractAuthenticator's default, which FormLoginAuthenticator overrides to a
+          UsernamePasswordToken.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Http/Authenticator/AbstractLoginFormAuthenticator.php"
+
+  - name: "Security — Voters & Voting Strategies"
+    questions:
+      - id: "SEC-VOTER-01"
+        question: "What is the default AccessDecisionManager strategy?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/voters"
+        concepts: ["strategy", "affirmative", "default"]
+        syllabus: "Security → Voters"
+        answers:
+          - value: "affirmative"
+            correct: true
+          - value: "unanimous"
+            correct: false
+          - value: "consensus"
+            correct: false
+          - value: "priority"
+            correct: false
+        explanation: >-
+          Affirmative is the default: access is granted if at least one voter
+          returns ACCESS_GRANTED.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html#changing-the-access-decision-strategy"
+      - id: "SEC-VOTER-02"
+        question: "The base Voter's supports() returns false. What is the resulting vote?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "security/voters"
+        concepts: ["supports", "abstain", "Voter"]
+        syllabus: "Security → Voters"
+        answers:
+          - value: "ACCESS_ABSTAIN"
+            correct: true
+          - value: "ACCESS_DENIED"
+            correct: false
+          - value: "ACCESS_GRANTED"
+            correct: false
+          - value: "An exception is thrown"
+            correct: false
+        explanation: >-
+          The abstract Voter abstains for unsupported attributes/subjects; it never
+          calls voteOnAttribute() in that case.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/Authorization/Voter/Voter.php"
+      - id: "SEC-VOTER-03"
+        question: "All voters abstain and allow_if_all_abstain keeps its default. Result?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/voters"
+        concepts: ["allow_if_all_abstain", "abstain", "denied"]
+        syllabus: "Security → Voters"
+        answers:
+          - value: "Access is denied"
+            correct: true
+          - value: "Access is granted"
+            correct: false
+          - value: "It depends on the user's roles"
+            correct: false
+          - value: "An exception is thrown"
+            correct: false
+        explanation: >-
+          allow_if_all_abstain defaults to false, so if every voter abstains and no
+          one grants, access is denied.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html"
+      - id: "SEC-VOTER-04"
+        question: "What are the integer values of the voter constants?"
+        type: "internals"
+        difficulty: "easy"
+        subchapter: "security/voters"
+        concepts: ["ACCESS_GRANTED", "ACCESS_DENIED", "ACCESS_ABSTAIN"]
+        syllabus: "Security → Voters"
+        answers:
+          - value: "ACCESS_GRANTED = 1, ACCESS_ABSTAIN = 0, ACCESS_DENIED = -1"
+            correct: true
+          - value: "GRANTED = 0, DENIED = 1, ABSTAIN = 2"
+            correct: false
+          - value: "GRANTED = true, DENIED = false"
+            correct: false
+          - value: "All three are 0"
+            correct: false
+        explanation: >-
+          These integer constants drive the strategy arithmetic in the
+          AccessDecisionManager.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/Authorization/Voter/VoterInterface.php"
+      - id: "SEC-VOTER-05"
+        question: "Under the unanimous strategy, one voter denies while another grants. Outcome?"
+        type: "scenario"
+        difficulty: "hard"
+        subchapter: "security/voters"
+        concepts: ["unanimous", "deny", "strategy"]
+        syllabus: "Security → Voters"
+        answers:
+          - value: "Access is denied — unanimous grants only if no voter denies"
+            correct: true
+          - value: "Access is granted — one grant is enough"
+            correct: false
+          - value: "The tie is resolved by roles"
+            correct: false
+          - value: "An exception is thrown"
+            correct: false
+        explanation: >-
+          unanimous requires that no voter denies. A single ACCESS_DENIED blocks
+          access regardless of grants (unlike affirmative).
+        documentation: "https://symfony.com/doc/8.0/security/voters.html"
+      - id: "SEC-VOTER-06"
+        question: "In a Voter, voteOnAttribute() starts with `if (!$user instanceof AppUser) { return false; }`. Why return false rather than abstain?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "security/voters"
+        concepts: ["voteOnAttribute", "null-user", "deny"]
+        syllabus: "Security → Voters"
+        answers:
+          - { value: "supports() already accepted the attribute, so this voter owns the decision; with no valid user it must deny — abstaining would wrongly delegate an attribute it claimed", correct: true }
+          - { value: "It should really return ACCESS_ABSTAIN there instead", correct: false }
+          - { value: "$token->getUser() can never be null, so the branch is dead code", correct: false }
+          - { value: "It should throw an AccessDeniedException from the voter", correct: false }
+        explanation: >-
+          By the time voteOnAttribute() runs, supports() has already said "this
+          attribute/subject is mine", so the voter must return a real yes/no. An
+          unauthenticated request carries a NullToken whose getUser() is null (or a
+          user of the wrong class), so there is nobody to authorize — deny (return
+          false). Abstaining would contradict supports(); getUser() genuinely can be
+          null; and voters signal decisions via return values, not by throwing.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html"
+      - id: "SEC-VOTER-07"
+        question: "Under the unanimous strategy, a voter returns false from voteOnAttribute() for an attribute it does not actually care about. Effect?"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "security/voters"
+        concepts: ["abstain-vs-deny", "unanimous", "supports"]
+        syllabus: "Security → Voters"
+        answers:
+          - { value: "false is ACCESS_DENIED, which blocks access under unanimous; unrelated attributes must be filtered out in supports() so the voter abstains", correct: true }
+          - { value: "false is treated as abstain and has no effect on the outcome", correct: false }
+          - { value: "false grants access under unanimous", correct: false }
+          - { value: "It throws because the attribute is unsupported", correct: false }
+        explanation: >-
+          Returning false from voteOnAttribute() maps to ACCESS_DENIED, not abstain.
+          Under unanimous a single deny blocks access, so a voter that "says no to what
+          isn't mine" silently breaks authorization. The correct pattern is to reject
+          unrelated attributes/subjects in supports(), which makes the base Voter
+          abstain (ACCESS_ABSTAIN, no effect). abstain and deny are distinct, and an
+          unsupported attribute does not throw.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Security/Core/Authorization/Voter/Voter.php"
+      - id: "SEC-VOTER-08"
+        question: "With access_decision_manager.strategy set to priority, how is the decision made?"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "security/voters"
+        concepts: ["priority", "strategy", "first-non-abstain"]
+        syllabus: "Security → Voters"
+        answers:
+          - { value: "The first voter that does not abstain decides the outcome", correct: true }
+          - { value: "All voters must agree to grant", correct: false }
+          - { value: "The majority of grants over denies wins", correct: false }
+          - { value: "A single grant is always enough regardless of order", correct: false }
+        explanation: >-
+          The priority strategy takes the vote of the first (highest-priority)
+          non-abstaining voter as final, letting a high-priority voter short-circuit
+          (e.g. a global "banned user" voter denying before feature voters run).
+          "All must agree" describes unanimous, "majority" describes consensus, and
+          "one grant is enough" describes affirmative.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html#changing-the-access-decision-strategy"
+  - name: "Security — Expert Depth"
+    questions:
+      - id: "SEC-IMP-01"
+        question: "Which statements about switch_user impersonation are correct in Symfony 8? (multiple)"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "security/impersonation"
+        concepts: ["switch_user", "IS_IMPERSONATOR", "SwitchUserToken"]
+        syllabus: "Security → Impersonation"
+        answers:
+          - { value: "The default required role is ROLE_ALLOWED_TO_SWITCH", correct: true }
+          - { value: "While switched, the original token is preserved inside a SwitchUserToken", correct: true }
+          - { value: "SwitchUserEvent is dispatched on both switch and exit", correct: true }
+          - { value: "switch_user is a global option, not a per-firewall one", correct: false }
+          - { value: "While switched, isGranted() still uses the admin's roles", correct: false }
+        explanation: >-
+          switch_user is enabled per firewall and defaults to requiring
+          ROLE_ALLOWED_TO_SWITCH. The SwitchUserListener stores the original token
+          inside the new SwitchUserToken (getOriginalToken()) and dispatches
+          SwitchUserEvent for both directions. All authorization while switched
+          uses the target user's roles — that is the point of impersonation.
+        documentation: "https://symfony.com/doc/8.0/security/impersonating_user.html"
+      - id: "SEC-IMP-02"
+        question: "How does an impersonating user return to their own account?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/impersonation"
+        concepts: ["_exit", "switch_user", "parameter"]
+        syllabus: "Security → Impersonation"
+        answers:
+          - { value: "Append ?_switch_user=_exit to any URL on the firewall", correct: true }
+          - { value: "Visit the dedicated /switch-exit route", correct: false }
+          - { value: "Log out and log back in — there is no other way", correct: false }
+          - { value: "Append ?_exit_impersonation=1", correct: false }
+        explanation: >-
+          Exiting uses the same configured parameter (default _switch_user) with the
+          special value _exit. The SwitchUserListener then restores the original
+          token that was preserved inside the SwitchUserToken and redirects with the
+          parameter stripped.
+        documentation: "https://symfony.com/doc/8.0/security/impersonating_user.html"
+      - id: "SEC-IMP-03"
+        question: "To show an 'exit impersonation' banner, a template checks is_granted('ROLE_PREVIOUS_ADMIN'). What is the Symfony 8 verdict?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/impersonation"
+        concepts: ["IS_IMPERSONATOR", "ROLE_PREVIOUS_ADMIN", "legacy"]
+        syllabus: "Security → Impersonation"
+        answers:
+          - { value: "Use is_granted('IS_IMPERSONATOR') — ROLE_PREVIOUS_ADMIN is the legacy spelling", correct: true }
+          - { value: "It is the recommended check in Symfony 8", correct: false }
+          - { value: "Both are wrong; check app.user.impersonating instead", correct: false }
+          - { value: "The check must be is_granted('ROLE_ALLOWED_TO_SWITCH')", correct: false }
+        explanation: >-
+          The modern attribute is IS_IMPERSONATOR, granted only when the active token
+          is a SwitchUserToken. ROLE_PREVIOUS_ADMIN is the legacy pre-5.x style and
+          must not appear in new code. ROLE_ALLOWED_TO_SWITCH only says the user
+          may switch, not that they currently are switched.
+        documentation: "https://symfony.com/doc/8.0/security/impersonating_user.html"
+      - id: "SEC-THROT-01"
+        question: "Which statements describe the DEFAULT login_throttling limiter? (multiple)"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "security/login-throttling"
+        concepts: ["max_attempts", "username+IP", "5x-per-IP"]
+        syllabus: "Security → Login Throttling"
+        answers:
+          - { value: "It counts failed attempts per username + IP up to max_attempts per interval", correct: true }
+          - { value: "It also enforces a wider limit of 5 × max_attempts per IP across all usernames", correct: true }
+          - { value: "A successful login resets the counter", correct: true }
+          - { value: "It counts per session ID so proxies are irrelevant", correct: false }
+          - { value: "It blocks the IP permanently after the first breach", correct: false }
+        explanation: >-
+          DefaultLoginRateLimiter combines two limits: username+IP at max_attempts
+          and IP alone at five times that, so attackers cannot bypass the first
+          limit by spraying usernames. A successful login resets the counters;
+          blocking is only for the configured interval and IP/username based, not
+          session based.
+        documentation: "https://symfony.com/doc/8.0/security.html#limiting-login-attempts"
+      - id: "SEC-THROT-02"
+        question: "What must a service referenced by login_throttling.limiter implement?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "security/login-throttling"
+        concepts: ["limiter", "RequestRateLimiterInterface", "AbstractRequestRateLimiter"]
+        syllabus: "Security → Login Throttling"
+        answers:
+          - { value: "Symfony\\Component\\HttpFoundation\\RateLimiter\\RequestRateLimiterInterface", correct: true }
+          - { value: "Symfony\\Component\\RateLimiter\\LimiterInterface", correct: false }
+          - { value: "AuthenticatorInterface with a supports() returning null", correct: false }
+          - { value: "Nothing — it is the name of a framework.rate_limiter entry", correct: false }
+        explanation: >-
+          The firewall needs a limiter that maps a Request to rate limiters, which is
+          RequestRateLimiterInterface (HttpFoundation namespace); extending
+          AbstractRequestRateLimiter and returning limiters from getLimiters() is the
+          documented shortcut. Plain LimiterInterface instances or rate_limiter names
+          are not accepted directly.
+        documentation: "https://symfony.com/doc/8.0/security.html#limiting-login-attempts"
+      - id: "SEC-THROT-03"
+        question: "True or false: login throttling rejects a throttled attempt only after the password has been verified and found wrong."
+        type: "true-false"
+        difficulty: "medium"
+        subchapter: "security/login-throttling"
+        concepts: ["CheckPassportEvent", "listener-priority", "order"]
+        syllabus: "Security → Login Throttling"
+        answers:
+          - { value: "False — LoginThrottlingListener runs on CheckPassportEvent with high priority, before credentials are checked", correct: true }
+          - { value: "True — it hooks LoginFailureEvent after credential verification", correct: false }
+        explanation: >-
+          The listener consumes the rate limiter on CheckPassportEvent before the
+          CheckCredentialsListener verifies the password, throwing
+          TooManyLoginAttemptsAuthenticationException when the limit is exceeded.
+          It listens to LoginSuccessEvent only to reset the counters.
+        documentation: "https://symfony.com/doc/8.0/security.html#limiting-login-attempts"
+      - id: "SEC-RH-01"
+        question: "role_hierarchy maps ROLE_ADMIN: ROLE_USER. A user stores only [ROLE_ADMIN]. Which check FAILS for them?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/role-hierarchy"
+        concepts: ["getRoles", "isGranted", "hierarchy-trap"]
+        syllabus: "Security → Role Hierarchy"
+        answers:
+          - { value: "in_array('ROLE_USER', $user->getRoles(), true) — getRoles() never expands the hierarchy", correct: true }
+          - { value: "isGranted('ROLE_USER') in a controller", correct: false }
+          - { value: "access_control with roles: ROLE_USER", correct: false }
+          - { value: "is_granted('ROLE_USER') in Twig", correct: false }
+        explanation: >-
+          The hierarchy is applied only at authorization time by the
+          RoleHierarchyVoter, so isGranted(), Twig is_granted() and access_control
+          all pass. $user->getRoles() returns exactly the stored roles
+          (['ROLE_ADMIN']), so raw in_array checks bypass the hierarchy — the
+          classic exam trap.
+        documentation: "https://symfony.com/doc/8.0/security.html#hierarchical-roles"
+      - id: "SEC-RH-02"
+        question: "Where IS the configured role hierarchy taken into account? (multiple)"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "security/role-hierarchy"
+        concepts: ["isGranted", "access_control", "getReachableRoleNames"]
+        syllabus: "Security → Role Hierarchy"
+        answers:
+          - { value: "isGranted()/#[IsGranted] checks via the RoleHierarchyVoter", correct: true }
+          - { value: "access_control rules with roles:", correct: true }
+          - { value: "Explicit calls to RoleHierarchyInterface::getReachableRoleNames()", correct: true }
+          - { value: "$token->getRoleNames()", correct: false }
+          - { value: "$user->getRoles()", correct: false }
+        explanation: >-
+          Access checks run through the AccessDecisionManager where the
+          RoleHierarchyVoter expands roles with getReachableRoleNames(), and
+          access_control uses the same path; you can call the RoleHierarchyInterface
+          service yourself for the same expansion. Token and user role getters
+          always return the raw stored roles.
+        documentation: "https://symfony.com/doc/8.0/security.html#hierarchical-roles"
+      - id: "SEC-RH-03"
+        question: "Which API expands ['ROLE_SUPER_ADMIN'] into every role it implies, transitively?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "security/role-hierarchy"
+        concepts: ["RoleHierarchyInterface", "getReachableRoleNames", "transitive"]
+        syllabus: "Security → Role Hierarchy"
+        answers:
+          - { value: "RoleHierarchyInterface::getReachableRoleNames(array $roles)", correct: true }
+          - { value: "UserInterface::getRoles(true)", correct: false }
+          - { value: "TokenInterface::getExpandedRoles()", correct: false }
+          - { value: "SecurityBundle's RoleExpander service", correct: false }
+        explanation: >-
+          RoleHierarchy::getReachableRoleNames() walks the configured map
+          recursively and is the very service the RoleHierarchyVoter uses, so
+          results always match isGranted() behaviour. The other methods do not
+          exist in Symfony 8.
+        documentation: "https://symfony.com/doc/8.0/security.html#hierarchical-roles"
+      - id: "SEC-ADS-01"
+        question: "Votes cast: one GRANTED, one DENIED, one ABSTAIN (default flags; the granting voter has highest priority). Which strategies GRANT access? (multiple)"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "security/access-decision-strategies"
+        concepts: ["affirmative", "consensus", "unanimous", "priority"]
+        syllabus: "Security → Access Decision Strategies"
+        answers:
+          - { value: "affirmative — at least one grant exists", correct: true }
+          - { value: "consensus — the 1–1 tie falls back to allow_if_equal_granted_denied (default true)", correct: true }
+          - { value: "priority — the first non-abstaining voter granted", correct: true }
+          - { value: "unanimous — abstain is neutral so it grants", correct: false }
+        explanation: >-
+          Affirmative grants on any grant; consensus with equal grants and denies
+          uses allow_if_equal_granted_denied, which defaults to true; priority takes
+          the first non-abstain vote, here the grant. Unanimous denies because a
+          single ACCESS_DENIED vetoes regardless of the grant — the abstain is
+          irrelevant to that veto.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html#changing-the-access-decision-strategy"
+      - id: "SEC-ADS-02"
+        question: "Strategy unanimous: voter A grants, voter B abstains, no voter denies. A colleague claims access is denied because 'not everyone agreed'. Verdict?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "security/access-decision-strategies"
+        concepts: ["unanimous", "abstain", "veto"]
+        syllabus: "Security → Access Decision Strategies"
+        answers:
+          - { value: "Access is granted — unanimous only forbids denies; abstentions are neutral", correct: true }
+          - { value: "Access is denied — every voter must return ACCESS_GRANTED", correct: false }
+          - { value: "Access is denied — abstain counts as a deny under unanimous", correct: false }
+          - { value: "It depends on allow_if_equal_granted_denied", correct: false }
+        explanation: >-
+          UnanimousStrategy returns false only if some voter denies; otherwise it
+          grants when at least one voter granted. Abstentions never count as denies,
+          and allow_if_equal_granted_denied is a consensus-only tie breaker. Only
+          the all-abstain case falls back to allow_if_all_abstain.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html#changing-the-access-decision-strategy"
+      - id: "SEC-ADS-03"
+        question: "Every voter abstains and no access_decision_manager option was changed. What is the decision?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "security/access-decision-strategies"
+        concepts: ["allow_if_all_abstain", "default", "deny"]
+        syllabus: "Security → Access Decision Strategies"
+        answers:
+          - { value: "Denied — allow_if_all_abstain defaults to false for every strategy", correct: true }
+          - { value: "Granted — nobody objected", correct: false }
+          - { value: "An exception is thrown because no decision could be made", correct: false }
+          - { value: "Granted under affirmative, denied under the others", correct: false }
+        explanation: >-
+          When no voter casts a real vote, all four strategies fall back to the
+          allow_if_all_abstain flag, which defaults to false, so access is denied.
+          No exception is thrown and the strategy choice does not change this
+          default outcome.
+        documentation: "https://symfony.com/doc/8.0/security/voters.html#changing-the-access-decision-strategy"
+      - id: "SEC-PLOG-01"
+        question: "Which statements about Security::login() (SecurityBundle) are correct? (multiple)"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "security/programmatic-login"
+        concepts: ["Security::login", "events", "badges"]
+        syllabus: "Security → Programmatic Login"
+        answers:
+          - { value: "It dispatches the same authentication events as an interactive login (e.g. LoginSuccessEvent)", correct: true }
+          - { value: "It accepts extra badges, e.g. new RememberMeBadge()", correct: true }
+          - { value: "It returns ?Response — the authenticator's success response, if any", correct: true }
+          - { value: "It silently writes a token into TokenStorage without running authenticators", correct: false }
+          - { value: "It verifies the user's password before logging in", correct: false }
+        explanation: >-
+          login() delegates to the real authenticator pipeline, so badge listeners
+          and events (CheckPassportEvent, LoginSuccessEvent) run exactly as for an
+          interactive login, and the authenticator's onAuthenticationSuccess()
+          response is returned. No credentials are checked — you assert the user is
+          already trusted (e.g. just registered).
+        documentation: "https://symfony.com/doc/8.0/security.html#login-programmatically"
+      - id: "SEC-PLOG-02"
+        question: "Calling $security->logout() from a controller action that is not the logout form throws a CSRF-related error. Fix?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "security/programmatic-login"
+        concepts: ["logout", "validateCsrf", "LogoutEvent"]
+        syllabus: "Security → Programmatic Login"
+        answers:
+          - { value: "Call $security->logout(false) — CSRF validation is on by default and must be skipped for non-form flows", correct: true }
+          - { value: "Disable CSRF globally in framework.yaml", correct: false }
+          - { value: "Dispatch LogoutEvent manually instead", correct: false }
+          - { value: "Set logout: ~ on the firewall to remove CSRF everywhere", correct: false }
+        explanation: >-
+          logout(bool $validateCsrf = true) validates the logout CSRF token from the
+          request by default; a programmatic call that does not originate from the
+          logout link must pass false. It still dispatches LogoutEvent so the
+          configured logout listeners run.
+        documentation: "https://symfony.com/doc/8.0/security.html#logging-out"
+      - id: "SEC-PLOG-03"
+        question: "When do the optional parameters of Security::login($user, $authenticatorName, $firewallName) become necessary? (multiple)"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "security/programmatic-login"
+        concepts: ["authenticatorName", "firewallName", "ambiguity"]
+        syllabus: "Security → Programmatic Login"
+        answers:
+          - { value: "$authenticatorName when the firewall registers more than one authenticator", correct: true }
+          - { value: "$firewallName when logging into a firewall other than the one matching the current request", correct: true }
+          - { value: "$authenticatorName always — there is no single-authenticator shortcut", correct: false }
+          - { value: "$firewallName whenever form_login is used", correct: false }
+        explanation: >-
+          With exactly one authenticator on the target firewall both can be omitted.
+          Multiple authenticators make $authenticatorName mandatory (built-ins are
+          named by config key such as 'form_login', custom ones by service id), and
+          $firewallName is needed when the current request's firewall is not the one
+          you want to authenticate against.
+        documentation: "https://symfony.com/doc/8.0/security.html#login-programmatically"

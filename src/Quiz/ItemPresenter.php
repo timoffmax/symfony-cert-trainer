@@ -8,11 +8,21 @@ use App\Entity\AttemptItem;
 use App\Entity\QuestionFix;
 
 /**
- * Builds the item views; a view that hides the answers carries no correct key, verdict, help or fix.
+ * Builds the item views; a view that hides the answers carries no correct key, verdict, help, explanation or fix.
  */
 final readonly class ItemPresenter
 {
     private const string LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+    /**
+     * Takes the formatter of the bank explanations.
+     *
+     * @param ExplanationFormatter $explanationFormatter
+     */
+    public function __construct(
+        private ExplanationFormatter $explanationFormatter = new ExplanationFormatter(),
+    ) {
+    }
 
     /**
      * Returns the view of one item; revealsAnswers is false on the question page of a running attempt.
@@ -31,6 +41,8 @@ final readonly class ItemPresenter
         $wasScored = false;
         $docUrl = null;
         $help = null;
+        $explanation = [];
+        $isOriginalExplanation = false;
         $fixStatus = null;
         $fixNote = null;
 
@@ -41,6 +53,9 @@ final readonly class ItemPresenter
             $questionDocUrl = $question->getDocUrl();
             $docUrl = $this->safeUrl($fixDocUrl ?? $questionDocUrl);
             $help = $question->getHelp();
+            $explanationText = $question->getExplanation();
+            $explanation = $this->explanationFormatter->format($explanationText);
+            $isOriginalExplanation = (true === $fix?->replacesBankAnswers());
             $fixStatus = $fix?->getStatus();
             $fixNote = $fix?->getNote();
         }
@@ -64,6 +79,8 @@ final readonly class ItemPresenter
             $help,
             $fixStatus,
             $fixNote,
+            $explanation,
+            $isOriginalExplanation,
         );
     }
 

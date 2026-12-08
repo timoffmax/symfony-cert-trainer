@@ -1,0 +1,6 @@
+repo https://github.com/t-merlin/symfony-certification-training
+version 2025-04-15
+commit 437ab3579293d366bce08005d4a8f5408967c5ec
+license MIT
+authors t-merlin (the question files); the LICENSE file is the MIT licence of the Symfony skeleton
+files config/questions/components/<php|twig|symfony>/<name>.yaml, copied without config/questions/components/

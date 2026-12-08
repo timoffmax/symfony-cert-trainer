@@ -1,0 +1,477 @@
+categories:
+  - name: "Miscellaneous — Scheduler"
+    questions:
+      - id: "CT-MISC-201"
+        question: "A schedule provider class has the #[AsSchedule] attribute with no argument. Which command starts a worker that generates and handles its recurring messages?"
+        answers:
+          - { value: "php bin/console messenger:consume scheduler_default", correct: true }
+          - { value: "php bin/console scheduler:run default", correct: false }
+          - { value: "php bin/console messenger:consume default", correct: false }
+          - { value: "php bin/console messenger:consume async --schedule=default", correct: false }
+        explanation: >-
+          Without an argument, #[AsSchedule] registers the provider on the schedule named `default`. Each schedule gets
+          a transport named `scheduler_<name>`, and the `messenger:consume` command consumes that transport.
+        documentation: "https://symfony.com/doc/8.0/scheduler.html#running-a-worker"
+
+      - id: "CT-MISC-202"
+        question: "Which method must a class that implements ScheduleProviderInterface provide?"
+        answers:
+          - { value: "getSchedule(): Schedule", correct: true }
+          - { value: "__invoke(): iterable", correct: false }
+          - { value: "getRecurringMessages(): array", correct: false }
+          - { value: "configure(Schedule $schedule): void", correct: false }
+        explanation: >-
+          The provider returns the whole schedule from `getSchedule()`. The schedule holds the recurring messages, and
+          the docs advise to memoize it because other services can call the method again.
+        documentation: "https://symfony.com/doc/8.0/scheduler.html#attaching-recurring-messages-to-a-schedule"
+
+      - id: "CT-MISC-203"
+        question: "A message must run at 12:05 every Monday, Thursday and Saturday. Which recurring message does the documentation recommend?"
+        answers:
+          - { value: "RecurringMessage::cron('5 12 * * 1,4,6', $message)", correct: true }
+          - { value: "RecurringMessage::every('Monday, Thursday, Saturday', $message)", correct: false }
+          - { value: "RecurringMessage::every('3 days', $message, '12:05')", correct: false }
+          - { value: "RecurringMessage::cron('#weekly', $message)", correct: false }
+        explanation: >-
+          The `every()` method does not accept a comma-separated list of weekdays. For several weekdays, use a cron
+          expression that lists the day numbers.
+        documentation: "https://symfony.com/doc/8.0/scheduler.html#periodical-triggers"
+
+      - id: "CT-MISC-204"
+        question: "A schedule holds RecurringMessage::every('1 hour', $message) with no \"from\" argument. The worker starts at 8:33. When is the message first sent?"
+        answers:
+          - { value: "At 9:33", correct: true }
+          - { value: "At 8:33, immediately when the worker starts", correct: false }
+          - { value: "At 9:00, at the start of the next full hour", correct: false }
+          - { value: "At midnight, then every hour after it", correct: false }
+        explanation: >-
+          Without a `from` date, the first period starts when the scheduler starts. The message is not sent at start-up;
+          it comes one full period later, so the runs are 9:33, 10:33 and so on.
+        documentation: "https://symfony.com/doc/8.0/scheduler.html#periodical-triggers"
+
+      - id: "CT-MISC-205"
+        question: "What does the hashed cron expression '#midnight' give in RecurringMessage::cron('#midnight', $message)?"
+        answers:
+          - { value: "One run every day at a time between 00:00 and 2:59, the same time each day for that message", correct: true }
+          - { value: "One run every day at exactly 00:00", correct: false }
+          - { value: "One run every day at a new random time between 00:00 and 2:59", correct: false }
+          - { value: "One run at a random minute of every hour after midnight", correct: false }
+        explanation: >-
+          A `#` picks a value from a range, but the value comes from the message, so it stays the same on each run.
+          `#midnight` is short for `# #(0-2) * * *`, which spreads many midnight tasks over the first three hours.
+        documentation: "https://symfony.com/doc/8.0/scheduler.html#hashed-cron-expressions"
+
+      - id: "CT-MISC-206"
+        question: "Which statements about the #[AsCronTask] and #[AsPeriodicTask] attributes are true? (select all that apply)"
+        answers:
+          - { value: "Without the \"schedule\" option, the task goes on the schedule named \"default\"", correct: true }
+          - { value: "By default the __invoke() method is called; the \"method\" option selects another method", correct: true }
+          - { value: "#[AsPeriodicTask] accepts an integer frequency, as a number of seconds", correct: true }
+          - { value: "The class must also implement ScheduleProviderInterface", correct: false }
+          - { value: "The \"jitter\" option gives a random delay in minutes", correct: false }
+        explanation: >-
+          Both attributes build a recurring message from a service or a command, on the `default` schedule unless you
+          set `schedule`. The class needs no provider interface, and `jitter: 6` adds up to 6 seconds, not minutes.
+        documentation: "https://symfony.com/doc/8.0/scheduler.html#exploring-alternatives-for-crafting-your-recurring-messages"
+
+      - id: "CT-MISC-207"
+        question: "A scheduler worker was stopped for two days. Which Schedule feature makes it handle the runs that it missed when it restarts?"
+        answers:
+          - { value: "The stateful option, with a cache that remembers the last run date", correct: true }
+          - { value: "A lock on the schedule", correct: false }
+          - { value: "Wrapping each message in a RedispatchMessage", correct: false }
+          - { value: "Nothing: the scheduler always handles missed runs", correct: false }
+        explanation: >-
+          The scheduler transport creates messages on the fly, so a stopped worker loses the runs it missed. With
+          `stateful` and a cache, the schedule continues from the last run date; a lock only stops duplicate runs
+          between workers.
+        documentation: "https://symfony.com/doc/8.0/scheduler.html#efficient-management-with-symfony-scheduler"
+
+  - name: "Miscellaneous — Clock"
+    questions:
+      - id: "CT-MISC-208"
+        question: "The code calls Clock::set(new MockClock('2024-01-01 10:00:00')) and then new DatePoint(). Which date does the DatePoint hold?"
+        answers:
+          - { value: "2024-01-01 10:00:00, the time of the global clock", correct: true }
+          - { value: "The current system time, because DatePoint ignores the global clock", correct: false }
+          - { value: "1970-01-01 00:00:00, until a date is given", correct: false }
+          - { value: "Nothing: DatePoint throws an exception when the global clock is a MockClock", correct: false }
+        explanation: >-
+          DatePoint reads the current time from the Clock class. When you replace the global clock with `Clock::set()`,
+          each new DatePoint uses that clock.
+        documentation: "https://symfony.com/doc/8.0/components/clock.html#the-datepoint-class"
+
+      - id: "CT-MISC-209"
+        question: "A service uses ClockAwareTrait and calls $this->now(). How does it get its clock in a Symfony application?"
+        answers:
+          - { value: "Service autoconfiguration calls the setClock() method of the trait", correct: true }
+          - { value: "The trait creates a new NativeClock in each now() call and never uses a service", correct: false }
+          - { value: "You must add a #[Required] setClock() method yourself", correct: false }
+          - { value: "The class must have a ClockInterface argument in its constructor", correct: false }
+        explanation: >-
+          The trait has a `setClock()` method, and autoconfiguration makes the container call it. Tests can then give
+          the service a MockClock without a change to the service code.
+        documentation: "https://symfony.com/doc/8.0/components/clock.html#using-a-clock-inside-a-service"
+
+      - id: "CT-MISC-211"
+        question: "An entity property must store only the date part of a DatePoint. Which Doctrine column type does the Clock documentation give for this?"
+        answers:
+          - { value: "day_point", correct: true }
+          - { value: "date_point", correct: false }
+          - { value: "time_point", correct: false }
+          - { value: "date_immutable_point", correct: false }
+        explanation: >-
+          `day_point` extends Doctrine's `date_immutable` type. `date_point` extends `datetime_immutable` and
+          `time_point` extends `time_immutable`; all three convert to and from DatePoint objects.
+        documentation: "https://symfony.com/doc/8.0/components/clock.html#storing-datepoints-in-the-database"
+
+  - name: "Miscellaneous — Webhook and RemoteEvent"
+    questions:
+      - id: "CT-MISC-212"
+        question: "The configuration has framework.webhook.routing.acme_webhook with a parser service, and config/routes/webhook.yaml imports the webhook routes as the documentation shows. Which URL path receives these webhooks?"
+        answers:
+          - { value: "/webhook/acme_webhook", correct: true }
+          - { value: "/acme_webhook", correct: false }
+          - { value: "/_webhook/acme_webhook", correct: false }
+          - { value: "/webhook?type=acme_webhook", correct: false }
+        explanation: >-
+          One WebhookController takes all webhooks under the `/webhook` prefix. The routing name is the last part of
+          the path, and it selects the parser.
+        documentation: "https://symfony.com/doc/8.0/webhook.html#a-centralized-webhook-endpoint"
+
+      - id: "CT-MISC-213"
+        question: "A custom webhook parser extends AbstractRequestParser. Which two methods must it implement?"
+        answers:
+          - { value: "getRequestMatcher() and doParse()", correct: true }
+          - { value: "supports() and parse()", correct: false }
+          - { value: "match() and convert()", correct: false }
+          - { value: "getRequestMatcher() and consume()", correct: false }
+        explanation: >-
+          `getRequestMatcher()` checks the shape of the request, for example JSON and POST. `doParse()` checks the
+          signature with the secret and returns a RemoteEvent, or throws a RejectWebhookException.
+        documentation: "https://symfony.com/doc/8.0/webhook.html#creating-a-custom-parser"
+
+      - id: "CT-MISC-214"
+        question: "Which statements about a webhook consumer with #[AsRemoteEventConsumer('acme_webhook')] are true? (select all that apply)"
+        answers:
+          - { value: "The name in the attribute must match the webhook routing name", correct: true }
+          - { value: "The class implements ConsumerInterface and its consume(RemoteEvent $event) method", correct: true }
+          - { value: "Without Messenger routing, the consumer runs synchronously during the webhook request", correct: true }
+          - { value: "The consumer always runs on the async transport", correct: false }
+          - { value: "The consumer must also be tagged as a Messenger handler", correct: false }
+        explanation: >-
+          The attribute name links the consumer to its routing entry. Consumers run synchronously unless you route
+          ConsumeRemoteEventMessage to a Messenger transport such as `async`.
+        documentation: "https://symfony.com/doc/8.0/webhook.html#consuming-the-remoteevent"
+
+      - id: "CT-MISC-215"
+        question: "An application sends a webhook by dispatching a SendWebhookMessage. Which HTTP headers does SendWebhookHandler add to the request? (select all that apply)"
+        answers:
+          - { value: "Webhook-Event", correct: true }
+          - { value: "Webhook-Id", correct: true }
+          - { value: "Webhook-Signature", correct: true }
+          - { value: "Webhook-Secret", correct: false }
+          - { value: "X-Hub-Signature-256", correct: false }
+        explanation: >-
+          The handler sends a JSON POST with the event name, the event id and an HMAC-SHA256 signature in headers. The
+          subscriber's secret signs the request; it is not one of the headers.
+        documentation: "https://symfony.com/doc/8.0/webhook.html#basic-usage"
+
+  - name: "Miscellaneous — ObjectMapper"
+    questions:
+      - id: "CT-MISC-216"
+        question: "When can you call $objectMapper->map($source) without the second argument?"
+        answers:
+          - { value: "When the source class has a class-level #[Map(target: SomeClass::class)] attribute", correct: true }
+          - { value: "Always: the mapper then returns a stdClass copy of the source", correct: false }
+          - { value: "Only when the source is a stdClass", correct: false }
+          - { value: "Never: the target argument is required", correct: false }
+        explanation: >-
+          The second argument is a class name or an existing object. When it is missing, the mapper takes the target
+          from the #[Map] attribute on the source class.
+        documentation: "https://symfony.com/doc/8.0/object_mapper.html#defining-the-default-target-class"
+
+      - id: "CT-MISC-217"
+        question: "A source DTO property must never be copied to the target object. Which attribute on the property does this?"
+        answers:
+          - { value: "#[Map(if: false)]", correct: true }
+          - { value: "#[Map(target: null)]", correct: false }
+          - { value: "#[Map(transform: false)]", correct: false }
+          - { value: "#[Ignore]", correct: false }
+        explanation: >-
+          The `if` option is the condition for mapping the property, and `false` turns it off. A callable or a service
+          in `if` gives a condition that is checked for each mapping.
+        documentation: "https://symfony.com/doc/8.0/object_mapper.html#configuring-property-mapping"
+
+      - id: "CT-MISC-218"
+        question: "A source property holds an array of DTOs. What does ObjectMapper do with it by default?"
+        answers:
+          - { value: "It copies the array unchanged; each item is mapped only with #[Map(transform: new MapCollection())]", correct: true }
+          - { value: "It maps each item with the #[Map] attribute of the item class", correct: false }
+          - { value: "It throws an exception, because arrays cannot be mapped", correct: false }
+          - { value: "It skips the property", correct: false }
+        explanation: >-
+          ObjectMapper does not go into arrays or traversable collections by itself. The MapCollection transformer maps
+          each item with the usual rules.
+        documentation: "https://symfony.com/doc/8.0/object_mapper.html#mapping-collections"
+
+      - id: "CT-MISC-219"
+        question: "A source class has two class-level #[Map(target: ...)] attributes with no \"if\" condition. What happens on $mapper->map($source) with no target argument?"
+        answers:
+          - { value: "The mapper throws an \"Ambiguous mapping\" exception", correct: true }
+          - { value: "The mapper uses the first #[Map] attribute", correct: false }
+          - { value: "The mapper returns an array with one object per target", correct: false }
+          - { value: "The mapper uses the last #[Map] attribute", correct: false }
+        explanation: >-
+          With several targets, the mapper cannot select one by itself. Add an `if` condition to each attribute, or give
+          the target class to `map()`.
+        documentation: "https://symfony.com/doc/8.0/object_mapper.html#mapping-multiple-targets"
+
+      - id: "CT-MISC-220"
+        question: "A class-level #[Map(target: User::class, transform: [User::class, 'createFromLegacy'])] is set on a source class. When does the transform callable run?"
+        answers:
+          - { value: "After the target object is created, before the properties are mapped", correct: true }
+          - { value: "After all the properties are mapped", correct: false }
+          - { value: "Before the target object is created, in place of the property mapping", correct: false }
+          - { value: "Only when the target is an existing object", correct: false }
+        explanation: >-
+          The mapper first creates the target, without its constructor when the target is a class name. The callable
+          then returns a correctly initialized instance, and the property mapping continues on that instance.
+        documentation: "https://symfony.com/doc/8.0/object_mapper.html#class-level-transformation"
+
+  - name: "Miscellaneous — JsonStreamer"
+    questions:
+      - id: "CT-MISC-221"
+        question: "Which classes can JsonStreamer encode and decode?"
+        answers:
+          - { value: "Classes with no constructor and only public properties", correct: true }
+          - { value: "Any class, through its getters and setters", correct: false }
+          - { value: "Only classes that implement JsonSerializable", correct: false }
+          - { value: "Only Doctrine entities", correct: false }
+        explanation: >-
+          The documentation limits JsonStreamer to classes that have no constructor and only public properties, like
+          DTO classes.
+        documentation: "https://symfony.com/doc/8.0/serializer/streaming_json.html#encoding-objects"
+
+      - id: "CT-MISC-222"
+        question: "What does the #[JsonStreamable] attribute do on a DTO class?"
+        answers:
+          - { value: "It is optional; it makes the cache warm-up generate the encoding and decoding files, which improves performance", correct: true }
+          - { value: "It is required: JsonStreamer refuses classes without it", correct: false }
+          - { value: "It makes the class implement StreamWriterInterface", correct: false }
+          - { value: "It turns on PHPDoc reading for the class", correct: false }
+        explanation: >-
+          JsonStreamer also works without the attribute. With it, the files for the class are prepared in advance, and
+          `asObject` and `asList` say which forms to prepare.
+        documentation: "https://symfony.com/doc/8.0/serializer/streaming_json.html#encoding-objects"
+
+      - id: "CT-MISC-223"
+        question: "A large JSON file is decoded with StreamReaderInterface::read(). Which statements are true? (select all that apply)"
+        answers:
+          - { value: "Read from a stream resource (fopen) to use less memory; objects are ghost objects that load lazily", correct: true }
+          - { value: "Read from a string (file_get_contents) to decode faster, with more memory", correct: true }
+          - { value: "Reading from a stream is always faster than reading from a string", correct: false }
+          - { value: "read() accepts only strings", correct: false }
+        explanation: >-
+          A stream is read step by step, and lazy ghost objects keep the memory low but make it a little slower. A string
+          creates all the objects at once: faster, but it needs more memory.
+        documentation: "https://symfony.com/doc/8.0/serializer/streaming_json.html#decoding-from-a-stream"
+
+      - id: "CT-MISC-224"
+        question: "A Cat object has $color = null. What does JsonStreamWriter::write() output for this property by default?"
+        answers:
+          - { value: "Nothing: null properties are left out unless the include_null_properties option is true", correct: true }
+          - { value: "\"color\": null", correct: false }
+          - { value: "\"color\": \"\"", correct: false }
+          - { value: "It throws an exception for a null property", correct: false }
+        explanation: >-
+          By default the writer skips properties whose value is null. Pass `include_null_properties: true` in the
+          options to write them as null.
+        documentation: "https://symfony.com/doc/8.0/serializer/streaming_json.html#including-null-properties"
+
+  - name: "Miscellaneous — Lock and Semaphore"
+    questions:
+      - id: "CT-MISC-225"
+        question: "Which lock store does the framework use when the \"lock\" option is not configured?"
+        answers:
+          - { value: "A Semaphore store when it is available, else a Flock store", correct: true }
+          - { value: "Always a Flock store", correct: false }
+          - { value: "An InMemoryStore", correct: false }
+          - { value: "The cache.app pool", correct: false }
+        explanation: >-
+          Both default stores are local to one machine. Set the `lock` option to a DSN, such as Redis or a database, when
+          several servers must share the locks.
+        documentation: "https://symfony.com/doc/8.0/lock.html#configuring"
+
+      - id: "CT-MISC-226"
+        question: "The configuration defines a named lock \"invoice\". Which constructor arguments receive its LockFactory? (select all that apply)"
+        answers:
+          - { value: "LockFactory $invoiceLockFactory", correct: true }
+          - { value: "#[Target('invoice')] LockFactory $lockFactory", correct: true }
+          - { value: "LockFactory $invoice", correct: false }
+          - { value: "#[Autowire(service: 'invoice')] LockFactory $lockFactory", correct: false }
+        explanation: >-
+          The argument name is the lock name in camelCase plus the `LockFactory` suffix. As an alternative, the
+          #[Target] attribute with the lock name selects it.
+        documentation: "https://symfony.com/doc/8.0/lock.html#naming-locks"
+
+      - id: "CT-MISC-227"
+        question: "acquire(true) is called on a lock whose store does not implement BlockingStoreInterface. What happens?"
+        answers:
+          - { value: "The Lock class tries again and again in a non-blocking way until it gets the lock", correct: true }
+          - { value: "acquire() returns false at once", correct: false }
+          - { value: "A NotSupportedException is thrown", correct: false }
+          - { value: "The argument is ignored and the lock is acquired without a check", correct: false }
+        explanation: >-
+          A blocking request still works on such a store, because the Lock class retries the non-blocking acquire. If
+          the lock still cannot be acquired, for example because the blocking mechanism of the store failed while
+          another process holds the lock, a LockConflictedException is thrown.
+        documentation: "https://symfony.com/doc/8.0/lock.html#blocking-locks"
+
+      - id: "CT-MISC-228"
+        question: "What does $lock->isAcquired() tell you?"
+        answers:
+          - { value: "Whether this Lock instance (still) owns the lock", correct: true }
+          - { value: "Whether any process holds the lock for this resource", correct: false }
+          - { value: "Whether the store supports expiring locks", correct: false }
+          - { value: "Whether the lock was acquired in blocking mode", correct: false }
+        explanation: >-
+          The method checks only the current process, for example after a long job that may have passed the TTL. To
+          know if another process holds the lock, call `acquire()`.
+        documentation: "https://symfony.com/doc/8.0/lock.html#the-owner-of-the-lock"
+
+      - id: "CT-MISC-229"
+        question: "Which statements about a CombinedStore with a ConsensusStrategy are true? (select all that apply)"
+        answers:
+          - { value: "The lock is acquired when a simple majority of the managed stores acquire it", correct: true }
+          - { value: "High availability needs at least three servers", correct: true }
+          - { value: "It is more reliable than its least reliable managed store", correct: false }
+          - { value: "Every managed store must acquire the lock", correct: false }
+        explanation: >-
+          Consensus needs more than half of the stores, so three servers survive the loss of one. UnanimousStrategy
+          needs all stores, and a CombinedStore is never more reliable than its weakest store.
+        documentation: "https://symfony.com/doc/8.0/lock.html#combinedstore"
+
+      - id: "CT-MISC-231"
+        question: "What is the second argument of SemaphoreFactory::createSemaphore('pdf-invoice-generation', 2)?"
+        answers:
+          - { value: "The maximum number of processes that can hold the semaphore at the same time", correct: true }
+          - { value: "The TTL in seconds", correct: false }
+          - { value: "The number of retries before acquire() returns false", correct: false }
+          - { value: "The priority of the semaphore", correct: false }
+        explanation: >-
+          A lock lets only one process in, but a semaphore lets in up to the given limit. In this example two processes
+          can generate invoices in parallel.
+        documentation: "https://symfony.com/doc/8.0/components/semaphore.html#usage"
+
+  - name: "Miscellaneous — HtmlSanitizer"
+    questions:
+      - id: "CT-MISC-233"
+        question: "A sanitizer has block_elements: ['div'] and drop_elements: ['figure']. What happens to these elements?"
+        answers:
+          - { value: "<div> is removed but its children are kept; <figure> is removed with its children", correct: true }
+          - { value: "<div> is removed with its children; <figure> is removed but its children are kept", correct: false }
+          - { value: "Both elements are kept, but all their attributes are removed", correct: false }
+          - { value: "Both elements are escaped as text", correct: false }
+        explanation: >-
+          Block removes only the tag and still processes the content inside it. Drop removes the element and all its
+          content.
+        documentation: "https://symfony.com/doc/8.0/html_sanitizer.html#block-and-drop-elements"
+
+      - id: "CT-MISC-234"
+        question: "Which statements about HtmlSanitizer::sanitize() and sanitizeFor() are true? (select all that apply)"
+        answers:
+          - { value: "sanitize() cleans the HTML for use in the <body> element", correct: true }
+          - { value: "sanitizeFor('title', $input) encodes the result with HTML entities", correct: true }
+          - { value: "sanitizeFor('head', $input) removes the tags that are not allowed in <head>", correct: true }
+          - { value: "sanitizeFor() keeps all elements and only removes attributes", correct: false }
+        explanation: >-
+          The context changes the rules. A text-only element such as <title> or <textarea> gets encoded text, and <head>
+          keeps only the tags that are allowed there.
+        documentation: "https://symfony.com/doc/8.0/html_sanitizer.html#sanitizing-html-for-a-specific-context"
+
+      - id: "CT-MISC-235"
+        question: "What is the default max input length of an HTML sanitizer, and what happens to longer input?"
+        answers:
+          - { value: "20000 characters (strlen); the content after that length is truncated", correct: true }
+          - { value: "20000 characters; longer input throws an exception", correct: false }
+          - { value: "65535 bytes; the content after that length is truncated", correct: false }
+          - { value: "There is no limit unless max_input_length is set", correct: false }
+        explanation: >-
+          The limit protects against DoS attacks. You can change it with `max_input_length`, and -1 turns it off.
+        documentation: "https://symfony.com/doc/8.0/html_sanitizer.html#max-input-length"
+
+  - name: "Miscellaneous — Secrets"
+    questions:
+      - id: "CT-MISC-236"
+        question: "The vault holds a DATABASE_PASSWORD secret, and the real environment also defines DATABASE_PASSWORD. Which value does %env(DATABASE_PASSWORD)% give?"
+        answers:
+          - { value: "The environment variable", correct: true }
+          - { value: "The secret from the vault", correct: false }
+          - { value: "An exception is thrown because the name is defined twice", correct: false }
+          - { value: "The secret in prod, the environment variable in dev", correct: false }
+        explanation: >-
+          Secrets are read like environment variables, and a real environment variable with the same name always wins.
+          `secrets:set --local` uses this to override a secret in `.env.dev.local`.
+        documentation: "https://symfony.com/doc/8.0/configuration/secrets.html#referencing-secrets-in-configuration-files"
+
+      - id: "CT-MISC-237"
+        question: "Which files created by secrets:generate-keys can be committed? (select all that apply)"
+        answers:
+          - { value: "config/secrets/prod/prod.encrypt.public.php", correct: true }
+          - { value: "config/secrets/dev/dev.encrypt.public.php", correct: true }
+          - { value: "config/secrets/prod/prod.decrypt.private.php", correct: false }
+        explanation: >-
+          The public key only encrypts, so it is safe in the repository. The prod decryption key reads all production
+          secrets, so it must never be committed.
+        documentation: "https://symfony.com/doc/8.0/configuration/secrets.html#generate-cryptographic-keys"
+
+      - id: "CT-MISC-238"
+        question: "Which statements about deploying secrets to production are true? (select all that apply)"
+        answers:
+          - { value: "SYMFONY_DECRYPTION_SECRET can hold the base64-encoded production decryption key", correct: true }
+          - { value: "After secrets:decrypt-to-local --force, the decryption key does not need to stay on the server", correct: true }
+          - { value: "When SYMFONY_DECRYPTION_SECRET is set and APP_SECRET is not, kernel.secret is derived from the decryption secret", correct: true }
+          - { value: "secrets:decrypt-to-local writes the values into config/secrets/prod/", correct: false }
+        explanation: >-
+          You either upload the decryption key file or put it base64-encoded in SYMFONY_DECRYPTION_SECRET. The
+          decrypt-to-local command writes the values into `.env.prod.local`, so no decryption runs at runtime.
+        documentation: "https://symfony.com/doc/8.0/configuration/secrets.html#deploy-secrets-to-production"
+
+  - name: "Miscellaneous — String"
+    questions:
+      - id: "CT-MISC-239"
+        question: "The Hindi word 'नमस्ते' has 18 bytes, 6 code points and 4 grapheme clusters. Which class returns 4 from length()?"
+        answers:
+          - { value: "UnicodeString", correct: true }
+          - { value: "CodePointString", correct: false }
+          - { value: "ByteString", correct: false }
+          - { value: "LazyString", correct: false }
+        explanation: >-
+          UnicodeString counts grapheme clusters, CodePointString counts code points and ByteString counts bytes. The
+          `u()` function creates a UnicodeString.
+        documentation: "https://symfony.com/doc/8.0/string.html#methods-related-to-length-and-whitespace-characters"
+
+      - id: "CT-MISC-240"
+        question: "What does u('Lorem Ipsum')->truncate(8, '…') return?"
+        answers:
+          - { value: "'Lorem I…'", correct: true }
+          - { value: "'Lorem Ip…'", correct: false }
+          - { value: "'Lorem…'", correct: false }
+          - { value: "'Lorem Ipsum'", correct: false }
+        explanation: >-
+          The total length includes the added ellipsis, which is one character. So 7 characters of text stay, and the
+          default TruncateMode::Char cuts at that exact position.
+        documentation: "https://symfony.com/doc/8.0/string.html#methods-to-join-split-truncate-and-reverse"
+
+      - id: "CT-MISC-241"
+        question: "A service has a SluggerInterface constructor argument. Which statements are true? (select all that apply)"
+        answers:
+          - { value: "The injected slugger uses the locale of the current request", correct: true }
+          - { value: "The default separator between words is a dash", correct: true }
+          - { value: "The slugger first transliterates the text into the Latin script", correct: true }
+          - { value: "The slugger keeps all Unicode letters and only replaces spaces", correct: false }
+        explanation: >-
+          The slugger returns only safe ASCII characters, so it transliterates first. The separator is the second
+          argument of `slug()`, and autowiring gives a slugger with the request locale.
+        documentation: "https://symfony.com/doc/8.0/string.html#slugger"

@@ -19,16 +19,16 @@ use Psr\Clock\ClockInterface;
 use UnexpectedValueException;
 
 /**
- * Upserts one pack's questions by stable key in one transaction: inserts, updates, retires missing rows and revives
- * returning ones. It never deletes a question and never writes a question fix; a changed question with a fix is
- * regraded, so that a fix gone stale stops counting in past attempts too.
+ * Upserts each pack's questions by stable key: inserts, updates, retires missing rows and revives returning ones.
+ * It never deletes a question or writes a fix; a changed question with a fix is regraded.
  */
 final readonly class BankImporter
 {
     /**
-     * Takes the pack reader, the row builder, the entity manager, the repositories, the regrader and the clock.
+     * Takes the pack reader, the duplicate filter, the row builder, the entity manager, the repositories, the regrader and the clock.
      *
      * @param PackReader $packReader
+     * @param DuplicateFilter $duplicateFilter
      * @param QuestionBuilder $questionBuilder
      * @param EntityManagerInterface $entityManager
      * @param QuestionRepository $questionRepository
@@ -39,6 +39,7 @@ final readonly class BankImporter
      */
     public function __construct(
         private PackReader $packReader,
+        private DuplicateFilter $duplicateFilter,
         private QuestionBuilder $questionBuilder,
         private EntityManagerInterface $entityManager,
         private QuestionRepository $questionRepository,
@@ -50,19 +51,73 @@ final readonly class BankImporter
     }
 
     /**
-     * Imports the pack; with $ifChanged it skips a pack whose input hash matches the last import, and with $dryRun
-     * it only counts the changes.
+     * Imports the packs in order, one transaction each; a newer pack leaves out the texts of the earlier track-picked
+     * packs. $ifChanged skips a pack whose input hash matches its last import; $dryRun only counts.
      *
-     * @param Pack $pack
-     * @param string $banksDirectory
+     * @param list<Pack> $packs
+     * @param BankFolders $folders
+     * @param bool $ifChanged
+     * @param bool $dryRun
+     *
+     * @return list<ImportReport>
+     */
+    public function import(array $packs, BankFolders $folders, bool $ifChanged, bool $dryRun): array
+    {
+        $result = [];
+        $earlierTexts = [];
+        $earlierHashes = [];
+
+        foreach ($packs as $pack) {
+            $read = $this->packReader->read($pack, $folders);
+
+            if (null !== $read) {
+                $contents = $this->withoutEarlierDuplicates($read, $earlierTexts, $earlierHashes);
+                $result[] = $this->importPack($contents, $ifChanged, $dryRun);
+                $bank = $pack->bank();
+
+                if ($bank->isTrackPicked()) {
+                    $texts = $this->duplicateFilter->texts($contents);
+                    $earlierTexts += $texts;
+                    $earlierHashes[] = $contents->filesHash;
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Leaves out the earlier packs' texts when the pack asks for it.
+     *
+     * @param PackContents $contents
+     * @param array<string, true> $earlierTexts
+     * @param list<string> $earlierHashes
+     *
+     * @return PackContents
+     */
+    private function withoutEarlierDuplicates(PackContents $contents, array $earlierTexts, array $earlierHashes): PackContents
+    {
+        $result = $contents;
+
+        if ($contents->pack->skipsEarlierDuplicates()) {
+            $earlierHash = $this->duplicateFilter->earlierHash($earlierHashes);
+            $result = $this->duplicateFilter->filter($contents, $earlierTexts, $earlierHash);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Imports one read pack, or skips it when "--if-changed" finds its input hash unchanged.
+     *
+     * @param PackContents $contents
      * @param bool $ifChanged
      * @param bool $dryRun
      *
      * @return ImportReport
      */
-    public function import(Pack $pack, string $banksDirectory, bool $ifChanged, bool $dryRun): ImportReport
+    private function importPack(PackContents $contents, bool $ifChanged, bool $dryRun): ImportReport
     {
-        $contents = $this->packReader->read($pack, $banksDirectory);
         $isSkipped = ($ifChanged && $this->isAlreadyImported($contents));
 
         return match ($isSkipped) {
@@ -110,6 +165,10 @@ final readonly class BankImporter
             unchangedCount: $questionCount,
             isSkipped: true,
             isDryRun: $dryRun,
+            duplicateCount: $contents->duplicateCount,
+            outOfScopeCount: $contents->outOfScopeCount,
+            invalidCount: $contents->invalidCount,
+            skippedFolders: $contents->skippedFolders,
         );
     }
 
@@ -127,7 +186,7 @@ final readonly class BankImporter
         $result = null;
 
         if (true === $dryRun) {
-            $changes = $this->changes($contents->pack, $imported);
+            $changes = $this->changes($contents, $imported);
             $result = $this->report($contents, $changes, isDryRun: true);
         }
 
@@ -140,17 +199,19 @@ final readonly class BankImporter
     }
 
     /**
-     * Plans one change per imported row, plus a retirement for each live row the pack no longer holds.
+     * Plans one change per imported row, plus a retirement for each live row the pack no longer holds (a row of a
+     * skipped private folder stays).
      *
-     * @param Pack $pack
+     * @param PackContents $contents
      * @param list<ImportedQuestion> $imported
      *
      * @return list<QuestionChange>
      */
-    private function changes(Pack $pack, array $imported): array
+    private function changes(PackContents $contents, array $imported): array
     {
         $result = [];
-        $existing = $this->questionRepository->findByPackKeyed($pack);
+        $existing = $this->questionRepository->findByPackKeyed($contents->pack);
+        $keptPrefixes = $this->skippedKeyPrefixes($contents);
         $importedKeys = [];
 
         foreach ($imported as $importedQuestion) {
@@ -163,10 +224,30 @@ final readonly class BankImporter
 
         foreach ($existing as $stableKey => $question) {
             $isGone = ((false === isset($importedKeys[$stableKey])) && (false === $question->isRetired()));
+            $isKept = $this->startsWithAny($stableKey, $keptPrefixes);
 
-            if (true === $isGone) {
+            if ($isGone && (false === $isKept)) {
                 $result[] = new QuestionChange(ChangeKind::Retire, imported: null, existing: $question);
             }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the stable key prefixes of the private folders the read skipped.
+     *
+     * @param PackContents $contents
+     *
+     * @return list<string>
+     */
+    private function skippedKeyPrefixes(PackContents $contents): array
+    {
+        $result = [];
+        $bank = $contents->pack->bank();
+
+        foreach ($contents->skippedFolders as $skippedFolder) {
+            $result[] = $this->questionBuilder->keyPrefix($bank, $skippedFolder->idPrefix);
         }
 
         return $result;
@@ -188,6 +269,25 @@ final readonly class BankImporter
             $question->matchesImport($imported) => ChangeKind::Unchanged,
             default => ChangeKind::Update,
         };
+    }
+
+    /**
+     * Tells whether the key starts with one of the prefixes.
+     *
+     * @param string $stableKey
+     * @param list<string> $prefixes
+     *
+     * @return bool
+     */
+    private function startsWithAny(string $stableKey, array $prefixes): bool
+    {
+        $result = false;
+
+        foreach ($prefixes as $prefix) {
+            $result = $result || str_starts_with($stableKey, $prefix);
+        }
+
+        return $result;
     }
 
     /**
@@ -222,6 +322,10 @@ final readonly class BankImporter
             unchangedCount: $counts[ChangeKind::Unchanged->name] ?? 0,
             isSkipped: false,
             isDryRun: $isDryRun,
+            duplicateCount: $contents->duplicateCount,
+            outOfScopeCount: $contents->outOfScopeCount,
+            invalidCount: $contents->invalidCount,
+            skippedFolders: $contents->skippedFolders,
         );
     }
 
@@ -236,7 +340,7 @@ final readonly class BankImporter
     private function write(PackContents $contents, array $imported): ImportReport
     {
         $now = $this->now();
-        $changes = $this->changes($contents->pack, $imported);
+        $changes = $this->changes($contents, $imported);
 
         foreach ($changes as $change) {
             $this->apply($change, $now);

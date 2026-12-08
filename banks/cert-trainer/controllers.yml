@@ -1,0 +1,464 @@
+categories:
+  - name: "Controllers — Streaming and early hints"
+    questions:
+      - id: "CT-CTRL3-01"
+        type: "multiple"
+        question: "Which response headers does EventStreamResponse set by itself? (choose 3)"
+        answers:
+          - { value: "Content-Type: text/event-stream", correct: true }
+          - { value: "Cache-Control: no-cache", correct: true }
+          - { value: "Connection: keep-alive", correct: true }
+          - { value: "Content-Type: application/json", correct: false }
+          - { value: "Cache-Control: public, max-age=60", correct: false }
+        explanation: >-
+          The SSE protocol needs an event-stream content type, no caching and an open connection.
+          `EventStreamResponse` adds these three headers, so the controller does not set them.
+        documentation: "https://symfony.com/doc/8.0/controller.html#streaming-server-sent-events"
+      - id: "CT-CTRL3-02"
+        question: "The callback of an EventStreamResponse is a generator. What does it yield for each event?"
+        answers:
+          - { value: "A ServerEvent object", correct: true }
+          - { value: "A string that is already formatted as \"data: ...\" lines", correct: false }
+          - { value: "A Response object for each event", correct: false }
+          - { value: "A JsonResponse object", correct: false }
+        explanation: >-
+          Each yielded `ServerEvent` is a DTO that follows the WHATWG SSE specification. The response turns it
+          into the SSE wire format, so the code does not format the lines by hand.
+        documentation: "https://symfony.com/doc/8.0/controller.html#streaming-server-sent-events"
+      - id: "CT-CTRL3-03"
+        question: "The browser listens with eventSource.addEventListener('my-event', ...). Which ServerEvent constructor argument must the server set to 'my-event'?"
+        answers:
+          - { value: "type", correct: true }
+          - { value: "id", correct: false }
+          - { value: "name", correct: false }
+          - { value: "comment", correct: false }
+        explanation: >-
+          The `type` argument gives the event a custom type. Events without a type reach only the `onmessage`
+          handler; typed events reach the listener registered for that type.
+        documentation: "https://symfony.com/doc/8.0/controller.html#streaming-server-sent-events"
+      - id: "CT-CTRL3-04"
+        type: "multiple"
+        question: "Which statements about the ServerEvent constructor arguments are correct? (choose 2)"
+        answers:
+          - { value: "An id lets a client resume the stream with the Last-Event-ID header", correct: true }
+          - { value: "The retry value is a time in milliseconds", correct: true }
+          - { value: "The retry value is a time in seconds", correct: false }
+          - { value: "A comment-only event closes the stream on the client", correct: false }
+        explanation: >-
+          The event id is what the client sends back in `Last-Event-ID` when it reconnects. `retry` tells the
+          client how many milliseconds to wait before a retry, and a comment-only event can serve as a keep-alive.
+        documentation: "https://symfony.com/doc/8.0/controller.html#streaming-server-sent-events"
+      - id: "CT-CTRL3-05"
+        question: "A generator is not practical, for example because events come from a pub/sub callback. How do you send events with EventStreamResponse?"
+        answers:
+          - { value: "Give the callback an EventStreamResponse argument and call its sendEvent() method", correct: true }
+          - { value: "Return a new EventStreamResponse for every event", correct: false }
+          - { value: "Call flush() on the Request object after each event", correct: false }
+          - { value: "Use StreamedResponse, because EventStreamResponse only accepts generators", correct: false }
+        explanation: >-
+          The callback can receive the response itself. It then calls `sendEvent(new ServerEvent(...))` each time
+          a message arrives, which gives manual control over when events go out.
+        documentation: "https://symfony.com/doc/8.0/controller.html#streaming-server-sent-events"
+      - id: "CT-CTRL3-06"
+        question: "Why does the documentation suggest Mercure instead of EventStreamResponse for high-traffic broadcasts?"
+        answers:
+          - { value: "Each connected client keeps an HTTP connection open in the application, which uses memory and connection slots", correct: true }
+          - { value: "EventStreamResponse cannot send more than one event per connection", correct: false }
+          - { value: "EventStreamResponse works only with HTTP/1.0 clients", correct: false }
+          - { value: "Browsers limit EventSource to one event type per page", correct: false }
+        explanation: >-
+          SSE keeps the connection open, so every client costs server resources. Mercure is built on SSE but uses
+          a dedicated hub to manage the connections.
+        documentation: "https://symfony.com/doc/8.0/controller.html#streaming-server-sent-events"
+      - id: "CT-CTRL3-07"
+        type: "multiple"
+        question: "A controller calls $response = $this->sendEarlyHints([...]). Which statements are correct? (choose 2)"
+        answers:
+          - { value: "The headers of a response with status 103 are sent at once", correct: true }
+          - { value: "The returned Response object must be used to build the final response, for example render(..., response: $response)", correct: true }
+          - { value: "The final response is sent with status 103", correct: false }
+          - { value: "It works with every SAPI, because the 103 status is simulated in PHP", correct: false }
+        explanation: >-
+          `sendEarlyHints()` creates a 103 informational response and flushes its headers, so the browser can
+          start to download assets. The SAPI must support it (FrankenPHP does), and the action reuses the
+          returned object for the real response.
+        documentation: "https://symfony.com/doc/8.0/web_link.html#sending-early-hints"
+      - id: "CT-CTRL3-08"
+        type: "multiple"
+        question: "Which statements about the file() helper of AbstractController are correct? (choose 2)"
+        answers:
+          - { value: "It returns a BinaryFileResponse", correct: true }
+          - { value: "Its second argument sets the file name that the browser saves", correct: true }
+          - { value: "By default it displays the file inline in the browser", correct: false }
+          - { value: "It returns a StreamedJsonResponse", correct: false }
+        explanation: >-
+          `file()` builds a `BinaryFileResponse` and forces a download by default. The second argument renames
+          the downloaded file; the third argument can switch the disposition to inline.
+        documentation: "https://symfony.com/doc/8.0/controller.html#streaming-file-responses"
+  - name: "Controllers — CSRF, signatures and access attributes"
+    questions:
+      - id: "CT-CTRL3-09"
+        question: "In #[IsCsrfTokenValid('delete-item', tokenKey: 'token')], what is 'token'?"
+        answers:
+          - { value: "The name of the request field that holds the submitted CSRF token", correct: true }
+          - { value: "The CSRF token id used to generate and check the token", correct: false }
+          - { value: "The name of the session key where the token is stored", correct: false }
+          - { value: "The HTTP header that carries the token", correct: false }
+        explanation: >-
+          The first argument ('delete-item') is the token id, the same one passed to `csrf_token()` in the
+          template. `tokenKey` names the field from which the attribute reads the submitted value.
+        documentation: "https://symfony.com/doc/8.0/security/csrf.html#csrf-controller-attributes"
+      - id: "CT-CTRL3-10"
+        question: "An action has #[IsCsrfTokenValid('delete-item', tokenKey: 'token', methods: ['DELETE'])]. What happens on a GET request to it?"
+        answers:
+          - { value: "The attribute is ignored and no CSRF check runs", correct: true }
+          - { value: "The request is refused with a 405 status", correct: false }
+          - { value: "The token is checked as for a DELETE request", correct: false }
+          - { value: "The token is read from the query string instead of the payload", correct: false }
+        explanation: >-
+          Without `methods`, the check runs for every HTTP method. With `methods`, a request that uses a method
+          outside the list skips the CSRF validation.
+        documentation: "https://symfony.com/doc/8.0/security/csrf.html#csrf-controller-attributes"
+      - id: "CT-CTRL3-11"
+        type: "multiple"
+        question: "Which statements about the tokenSource option of #[IsCsrfTokenValid] are correct? (choose 3)"
+        answers:
+          - { value: "The default source is IsCsrfTokenValid::SOURCE_PAYLOAD", correct: true }
+          - { value: "Sources can be combined with |, for example SOURCE_PAYLOAD | SOURCE_QUERY", correct: true }
+          - { value: "With several sources, the validation fails only when no source holds a valid token", correct: true }
+          - { value: "With several sources, every source must hold a valid token", correct: false }
+          - { value: "SOURCE_COOKIE reads the token from a cookie", correct: false }
+        explanation: >-
+          `tokenSource` is a bitfield of `SOURCE_PAYLOAD`, `SOURCE_QUERY` and `SOURCE_HEADER`. The token is
+          checked against each selected source, and one match is enough.
+        documentation: "https://symfony.com/doc/8.0/security/csrf.html#csrf-controller-attributes"
+      - id: "CT-CTRL3-12"
+        question: "Each post has its own CSRF token id, 'delete-item-' followed by the post id. How can #[IsCsrfTokenValid] check it on delete(Post $post)?"
+        answers:
+          - { value: "Pass new Expression('\"delete-item-\" ~ args[\"post\"].getId()') as the token id", correct: true }
+          - { value: "Pass the string 'delete-item-{post.id}', which the attribute interpolates", correct: false }
+          - { value: "It cannot: a per-item token id needs isCsrfTokenValid() in the action body", correct: false }
+          - { value: "Pass tokenKey: 'post' so that the post id is appended to the token id", correct: false }
+        explanation: >-
+          The attribute accepts an `Expression` that is evaluated to the token id. Inside it, `args` gives access
+          to the controller arguments.
+        documentation: "https://symfony.com/doc/8.0/security/csrf.html#csrf-controller-attributes"
+      - id: "CT-CTRL3-13"
+        question: "Where can #[IsCsrfTokenValid] be placed?"
+        answers:
+          - { value: "On a controller action or on a controller class, where it applies to all actions", correct: true }
+          - { value: "Only on a controller action", correct: false }
+          - { value: "Only on a form type class", correct: false }
+          - { value: "Only on a route in a YAML file", correct: false }
+        explanation: >-
+          On the class, the CSRF validation runs for every action that the class defines. On a method, it runs
+          only for that action.
+        documentation: "https://symfony.com/doc/8.0/security/csrf.html#csrf-controller-attributes"
+      - id: "CT-CTRL3-14"
+        question: "An action has #[IsSignatureValid]. A request arrives with an expired signed URI. What happens?"
+        answers:
+          - { value: "A SignedUriException is thrown and the action does not run", correct: true }
+          - { value: "The action runs and $request->attributes holds an \"expired\" flag", correct: false }
+          - { value: "The user is redirected to the same URI with a fresh signature", correct: false }
+          - { value: "The response gets a 410 Gone status, but the action still runs", correct: false }
+        explanation: >-
+          The attribute checks the signature declaratively, so no manual `check()` or `verify()` call is needed.
+          An unsigned, wrongly signed or expired request throws a `SignedUriException`.
+        documentation: "https://symfony.com/doc/8.0/routing.html#controller-attributes-to-verify-signed-uris"
+      - id: "CT-CTRL3-15"
+        type: "multiple"
+        question: "Which statements about #[IsSignatureValid] are correct? (choose 3)"
+        answers:
+          - { value: "Without options, it validates every request to the action", correct: true }
+          - { value: "methods: 'POST' limits the validation to POST requests", correct: true }
+          - { value: "On a controller class, it validates the signatures of all its actions", correct: true }
+          - { value: "It needs a route option signed: true to work", correct: false }
+          - { value: "Its namespace is Symfony\\Component\\Security\\Http\\Attribute", correct: false }
+        explanation: >-
+          The `methods` option accepts a string or an array of methods. The attribute lives in
+          `Symfony\Component\HttpKernel\Attribute` and works on methods and classes.
+        documentation: "https://symfony.com/doc/8.0/routing.html#controller-attributes-to-verify-signed-uris"
+      - id: "CT-CTRL3-16"
+        question: "Which #[IsGranted] declaration grants access only when the current user is the author of the $post argument?"
+        answers:
+          - { value: "#[IsGranted(attribute: new Expression('user === subject'), subject: new Expression('args[\"post\"].getAuthor()'))]", correct: true }
+          - { value: "#[IsGranted('user === post.author')]", correct: false }
+          - { value: "#[IsGranted(attribute: 'ROLE_AUTHOR', subject: 'post.author')]", correct: false }
+          - { value: "#[IsGranted(new Expression('user === args[\"post\"]'))]", correct: false }
+        explanation: >-
+          The subject of `#[IsGranted]` can be an `Expression`, which can read the controller arguments through
+          `args`. The attribute expression then compares `user` with that `subject`.
+        documentation: "https://symfony.com/doc/8.0/security/expressions.html"
+      - id: "CT-CTRL3-17"
+        type: "multiple"
+        question: "Which statements about the subject of #[IsGranted] on an action are correct? (choose 2)"
+        answers:
+          - { value: "A string subject such as 'post' names the controller argument $post", correct: true }
+          - { value: "The subject can be an array whose keys are aliases for expression results", correct: true }
+          - { value: "A subject expression can use only the user variable", correct: false }
+          - { value: "A string subject is the name of a Twig variable", correct: false }
+        explanation: >-
+          Symfony resolves a string subject from the method signature. An array subject maps aliases to
+          expressions, and a subject expression can read `request` and `args`.
+        documentation: "https://symfony.com/doc/8.0/security/expressions.html"
+      - id: "CT-CTRL3-18"
+        type: "multiple"
+        question: "An action has #[CurrentUser] Admin|Member $user (not nullable). Which statements are correct? (choose 2)"
+        answers:
+          - { value: "The union type is supported, for applications with several user classes", correct: true }
+          - { value: "When the logged-in user is neither an Admin nor a Member, the resolver throws an AccessDeniedException", correct: true }
+          - { value: "When nobody is logged in, $user is null", correct: false }
+          - { value: "#[CurrentUser] needs the argument to be typed with UserInterface", correct: false }
+        explanation: >-
+          `UserValueResolver` accepts a union of user classes. A non-nullable argument with no user, or with a user
+          of another class, makes it deny access before the controller runs.
+        documentation: "https://symfony.com/doc/8.0/controller/value_resolver.html#built-in-value-resolvers"
+  - name: "Controllers — Cache and Template attributes"
+    questions:
+      - id: "CT-CTRL3-19"
+        question: "Which Cache-Control directives does #[Cache(public: true, maxage: 3600, mustRevalidate: true)] give the response? (the order of the directives does not matter)"
+        answers:
+          - { value: "public, max-age=3600, must-revalidate", correct: true }
+          - { value: "public, s-maxage=3600, must-revalidate", correct: false }
+          - { value: "private, max-age=3600, must-revalidate", correct: false }
+          - { value: "public, max-age=3600, proxy-revalidate", correct: false }
+        explanation: >-
+          `maxage` maps to `max-age` and `mustRevalidate` to `must-revalidate`. The attribute is the same as
+          calling `setPublic()`, `setMaxAge(3600)` and adding the must-revalidate directive.
+        documentation: "https://symfony.com/doc/8.0/http_cache.html#expiration-caching"
+      - id: "CT-CTRL3-20"
+        question: "Which use statement imports the #[Cache] attribute used on controller actions?"
+        answers:
+          - { value: "use Symfony\\Component\\HttpKernel\\Attribute\\Cache;", correct: true }
+          - { value: "use Symfony\\Component\\Cache\\Attribute\\Cache;", correct: false }
+          - { value: "use Symfony\\Component\\HttpFoundation\\Attribute\\Cache;", correct: false }
+          - { value: "use Symfony\\Bundle\\FrameworkBundle\\Attribute\\Cache;", correct: false }
+        explanation: >-
+          The attribute belongs to the HttpKernel component. The Cache component is about application caches, not
+          HTTP headers.
+        documentation: "https://symfony.com/doc/8.0/http_cache.html#expiration-caching"
+      - id: "CT-CTRL3-21"
+        question: "A request starts the session and the action sets public cache headers. What does Symfony do to the response by default?"
+        answers:
+          - { value: "It makes the response private and non-cacheable", correct: true }
+          - { value: "It keeps the public headers, because the controller set them", correct: false }
+          - { value: "It adds Vary: Cookie and keeps the response public", correct: false }
+          - { value: "It throws a LogicException", correct: false }
+        explanation: >-
+          A started session can mean private user data, so Symfony turns the response private by default. The
+          internal header `AbstractSessionListener::NO_AUTO_CACHE_CONTROL_HEADER` disables this.
+        documentation: "https://symfony.com/doc/8.0/http_cache.html#http-caching-and-user-sessions"
+      - id: "CT-CTRL3-22"
+        type: "multiple"
+        question: "An action has #[Template('product/index.html.twig')]. Which statements are correct? (choose 2)"
+        answers:
+          - { value: "The action returns an array of template parameters", correct: true }
+          - { value: "The attribute creates the Response object from the rendered template", correct: true }
+          - { value: "The action must still return $this->render(...)", correct: false }
+          - { value: "The attribute class is Symfony\\Bundle\\FrameworkBundle\\Attribute\\Template", correct: false }
+        explanation: >-
+          With `#[Template]`, the action returns only the variables and the attribute renders the template into
+          a response. The class is `Symfony\Bridge\Twig\Attribute\Template`.
+        documentation: "https://symfony.com/doc/8.0/templates.html#rendering-a-template-in-controllers"
+  - name: "Controllers — Request mapping attributes"
+    questions:
+      - id: "CT-CTRL3-23"
+        question: "The query string is ?search[term]=php&search[page]=2. How do you map the search part to a SearchDto argument?"
+        answers:
+          - { value: "#[MapQueryString(key: 'search')] SearchDto $searchDto", correct: true }
+          - { value: "#[MapQueryParameter('search')] SearchDto $searchDto", correct: false }
+          - { value: "#[MapQueryString(prefix: 'search')] SearchDto $searchDto", correct: false }
+          - { value: "#[MapRequestPayload(key: 'search')] SearchDto $searchDto", correct: false }
+        explanation: >-
+          The `key` option of `#[MapQueryString]` maps the object from a nested array of the query. `#[MapQueryParameter]`
+          maps one scalar, enum, UID or array value, not a DTO.
+        documentation: "https://symfony.com/doc/8.0/controller.html#mapping-the-whole-query-string"
+      - id: "CT-CTRL3-24"
+        question: "An action needs a valid UserDto even when the query string is empty. What does the documentation recommend?"
+        answers:
+          - { value: "Give the argument a default value: #[MapQueryString] UserDto $userDto = new UserDto()", correct: true }
+          - { value: "Set validationFailedStatusCode: 200 on #[MapQueryString]", correct: false }
+          - { value: "Replace #[MapQueryString] with #[MapQueryParameter] on the DTO", correct: false }
+          - { value: "Make every DTO property nullable; the resolver then creates the object", correct: false }
+        explanation: >-
+          With a default value on the controller argument, the action gets that object when the query string is
+          empty.
+        documentation: "https://symfony.com/doc/8.0/controller.html#mapping-the-whole-query-string"
+      - id: "CT-CTRL3-25"
+        question: "The JSON payload is a list of users. How do you map it to an array of UserDto objects without a wrapper DTO?"
+        answers:
+          - { value: "#[MapRequestPayload(type: UserDto::class)] array $users", correct: true }
+          - { value: "#[MapRequestPayload] UserDto ...$users", correct: false }
+          - { value: "#[MapRequestPayload(class: UserDto::class, multiple: true)] array $users", correct: false }
+          - { value: "#[MapQueryString(type: UserDto::class)] array $users", correct: false }
+        explanation: >-
+          With an `array` argument, the `type` option tells the resolver the class of each element. Each element
+          of the payload becomes one `UserDto`.
+        documentation: "https://symfony.com/doc/8.0/controller.html#mapping-request-payload"
+      - id: "CT-CTRL3-26"
+        question: "A DTO mapped with #[MapRequestPayload] has a property typed array with the PHPDoc @param UserDto[] $users. Which packages must be installed to map the nested DTOs?"
+        answers:
+          - { value: "phpstan/phpdoc-parser and phpdocumentor/type-resolver", correct: true }
+          - { value: "symfony/property-info only, with no extra package", correct: false }
+          - { value: "doctrine/annotations and doctrine/collections", correct: false }
+          - { value: "symfony/expression-language and symfony/uid", correct: false }
+        explanation: >-
+          The element class is written only in the PHPDoc, so the serializer needs these PHPDoc readers to find
+          it.
+        documentation: "https://symfony.com/doc/8.0/controller.html#mapping-request-payload"
+      - id: "CT-CTRL3-27"
+        question: "An API uses #[MapRequestPayload]. Validation errors come back as an HTML error page. What fixes this?"
+        answers:
+          - { value: "Declare the route with format: 'json'", correct: true }
+          - { value: "Set acceptFormat: 'json' on the attribute", correct: false }
+          - { value: "Set validationFailedStatusCode: 400 on the attribute", correct: false }
+          - { value: "Return a JsonResponse from the action", correct: false }
+        explanation: >-
+          The error handling uses the route format to choose the output. With `format: 'json'` on the route, a
+          validation failure gives a JSON response; `acceptFormat` only limits the accepted payload formats.
+        documentation: "https://symfony.com/doc/8.0/controller.html#mapping-request-payload"
+      - id: "CT-CTRL3-28"
+        question: "An action has #[MapUploadedFile] UploadedFile $document, and the request has no file. What happens?"
+        answers:
+          - { value: "An HttpException is thrown; a nullable ?UploadedFile argument would get null instead", correct: true }
+          - { value: "$document is an empty UploadedFile object", correct: false }
+          - { value: "$document is null, because the resolver never throws", correct: false }
+          - { value: "The action runs and a violation list is added to the request attributes", correct: false }
+        explanation: >-
+          The resolver looks for a file named after the argument. A missing file throws an `HttpException`,
+          unless the argument is nullable.
+        documentation: "https://symfony.com/doc/8.0/controller.html#mapping-uploaded-files"
+      - id: "CT-CTRL3-29"
+        type: "multiple"
+        question: "Which statements about #[MapUploadedFile] are correct? (choose 3)"
+        answers:
+          - { value: "It can map several files to an array argument or a variadic UploadedFile ...$documents argument", correct: true }
+          - { value: "A constraint given to it applies to every file of a collection", correct: true }
+          - { value: "The name option reads the file from another field than the argument name", correct: true }
+          - { value: "Constraints are checked after the action has run", correct: false }
+          - { value: "It works only on POST routes", correct: false }
+        explanation: >-
+          The constraints are checked before the file is injected, and one failing file of a collection throws
+          an `HttpException`. `name` sets the field to read the file from.
+        documentation: "https://symfony.com/doc/8.0/controller.html#mapping-uploaded-files"
+      - id: "CT-CTRL3-30"
+        question: "A file larger than 2M must give a 413 status instead of the default one. Which declaration does that?"
+        answers:
+          - { value: "#[MapUploadedFile(constraints: new Assert\\File(maxSize: '2M'), validationFailedStatusCode: Response::HTTP_REQUEST_ENTITY_TOO_LARGE)]", correct: true }
+          - { value: "#[MapUploadedFile(maxSize: '2M', statusCode: 413)]", correct: false }
+          - { value: "#[MapUploadedFile(new Assert\\File(maxSize: '2M'))] plus a kernel.exception listener is the only way", correct: false }
+          - { value: "#[MapUploadedFile(constraints: new Assert\\File(maxSize: '2M'), errorStatus: 413)]", correct: false }
+        explanation: >-
+          `validationFailedStatusCode` changes the status of the `HttpException` that a constraint violation
+          throws. The constraints go in the first argument, `constraints`.
+        documentation: "https://symfony.com/doc/8.0/controller.html#mapping-uploaded-files"
+  - name: "Controllers — Value resolvers"
+    questions:
+      - id: "CT-CTRL3-31"
+        question: "A custom value resolver reads its value from the request attributes. Which priority does the documentation recommend?"
+        answers:
+          - { value: "100 or more, because RequestAttributeValueResolver has priority 100", correct: true }
+          - { value: "Less than 0, so that it runs after DefaultValueResolver", correct: false }
+          - { value: "Exactly 0, the priority of every built-in resolver", correct: false }
+          - { value: "No priority: resolvers run in alphabetical order", correct: false }
+        explanation: >-
+          A resolver that fetches request attributes must run no later than the built-in one with priority 100.
+          A resolver that does not need the attribute should use a lower priority.
+        documentation: "https://symfony.com/doc/8.0/controller/value_resolver.html#controller-argument-value-resolver"
+      - id: "CT-CTRL3-32"
+        question: "Which command shows the argument value resolvers and the order in which they run?"
+        answers:
+          - { value: "php bin/console debug:container debug.argument_resolver.inner", correct: true }
+          - { value: "php bin/console debug:argument-resolver", correct: false }
+          - { value: "php bin/console debug:router --resolvers", correct: false }
+          - { value: "php bin/console debug:autowiring ValueResolverInterface", correct: false }
+        explanation: >-
+          The inner argument resolver service holds the ordered list of resolvers. Its container definition shows
+          which resolvers exist and their position.
+        documentation: "https://symfony.com/doc/8.0/controller/value_resolver.html#controller-argument-value-resolver"
+      - id: "CT-CTRL3-33"
+        question: "A resolver class has #[AsTargetedValueResolver('booking_id')]. How does a controller argument use it?"
+        answers:
+          - { value: "#[ValueResolver('booking_id')] BookingId $id", correct: true }
+          - { value: "Type-hint BookingId; the resolver runs in the normal chain", correct: false }
+          - { value: "#[MapEntity(resolver: 'booking_id')] BookingId $id", correct: false }
+          - { value: "#[Autowire(service: 'booking_id')] BookingId $id", correct: false }
+        explanation: >-
+          A targeted resolver runs only when a `#[ValueResolver]` attribute names it. The name comes from the first
+          argument of `#[AsTargetedValueResolver]`.
+        documentation: "https://symfony.com/doc/8.0/controller/value_resolver.html#controller-targeted-value-resolver"
+      - id: "CT-CTRL3-34"
+        type: "multiple"
+        question: "Which statements about the #[ValueResolver] attribute are correct? (choose 3)"
+        answers:
+          - { value: "The name of a built-in resolver is its fully qualified class name", correct: true }
+          - { value: "With disabled: true, it turns the named resolver off for that argument", correct: true }
+          - { value: "MapEntity extends ValueResolver", correct: true }
+          - { value: "It can target only resolvers tagged controller.targeted_value_resolver", correct: false }
+          - { value: "It replaces DefaultValueResolver, so default values are ignored", correct: false }
+        explanation: >-
+          `#[ValueResolver(SessionValueResolver::class)]` calls that resolver first, and `DefaultValueResolver`
+          can still provide a default after it. The `disabled` argument is how `MapEntity` turns off the entity
+          resolver.
+        documentation: "https://symfony.com/doc/8.0/controller/value_resolver.html#managing-value-resolvers"
+      - id: "CT-CTRL3-35"
+        type: "multiple"
+        question: "Which built-in resolver results are correct? (choose 3)"
+        answers:
+          - { value: "BackedEnumValueResolver gives a 404 when the route value is not a valid backing value", correct: true }
+          - { value: "UidValueResolver gives a 404 when the route value is not a valid UID", correct: true }
+          - { value: "SecurityTokenValueResolver throws an HttpException with status 401 when a non-nullable token argument has no token", correct: true }
+          - { value: "BackedEnumValueResolver gives a 400 when the value is not a valid backing value", correct: false }
+          - { value: "SecurityTokenValueResolver passes null to a non-nullable argument when nobody is logged in", correct: false }
+        explanation: >-
+          Route values that do not match an enum case or a UID are treated as a page that does not exist. A
+          missing security token for a non-nullable `TokenInterface` argument is a 401.
+        documentation: "https://symfony.com/doc/8.0/controller/value_resolver.html#built-in-value-resolvers"
+      - id: "CT-CTRL3-36"
+        question: "In Symfony 8.0, how is a Doctrine entity argument such as Product $product fetched from a route parameter?"
+        answers:
+          - { value: "With #[MapEntity] or the route mapping syntax {param:argument}; the automatic mapping was removed", correct: true }
+          - { value: "Automatically, by matching any route parameter to the entity primary key", correct: false }
+          - { value: "Only with the @ParamConverter annotation", correct: false }
+          - { value: "Only by injecting the repository and calling find() in the action", correct: false }
+        explanation: >-
+          Symfony 8.0 removed the automatic mapping of entities to controller arguments. The mapping must now be
+          explicit, with the attribute or with `{id:product}` style route parameters.
+        documentation: "https://symfony.com/doc/8.0/controller/value_resolver.html#built-in-value-resolvers"
+  - name: "Controllers — Helpers, injection and errors"
+    questions:
+      - id: "CT-CTRL3-37"
+        question: "A controller does not extend AbstractController. How can it get only the render() helper?"
+        answers:
+          - { value: "Inject a \\Closure $render with #[AutowireMethodOf(ControllerHelper::class)]", correct: true }
+          - { value: "Use the RenderTrait from FrameworkBundle", correct: false }
+          - { value: "Inject AbstractController and call its render() method", correct: false }
+          - { value: "Add #[AsController(helpers: ['render'])] on the class", correct: false }
+        explanation: >-
+          `ControllerHelper` exposes every `AbstractController` helper as a public method. `#[AutowireMethodOf]`
+          injects only the helpers you need, as closures or as a matching interface.
+        documentation: "https://symfony.com/doc/8.0/controller.html#decoupling-controllers-from-symfony"
+      - id: "CT-CTRL3-38"
+        type: "multiple"
+        question: "Which action arguments are valid uses of #[Autowire]? (choose 2)"
+        answers:
+          - { value: "#[Autowire(service: 'monolog.logger.request')] LoggerInterface $logger", correct: true }
+          - { value: "#[Autowire('%kernel.project_dir%')] string $projectDir", correct: true }
+          - { value: "#[Autowire(route: 'max')] int $max", correct: false }
+          - { value: "#[Autowire(query: 'page')] int $page", correct: false }
+        explanation: >-
+          On an action argument, `#[Autowire]` picks a specific service or injects a parameter value. Route and
+          query values come from value resolvers, not from the container.
+        documentation: "https://symfony.com/doc/8.0/controller.html#fetching-services"
+      - id: "CT-CTRL3-39"
+        type: "multiple"
+        question: "Which statements about exceptions thrown in a controller are correct? (choose 2)"
+        answers:
+          - { value: "An exception that is or extends HttpException gives its own HTTP status code", correct: true }
+          - { value: "A plain \\Exception gives a 500 response", correct: true }
+          - { value: "A plain \\Exception gives a 404 response", correct: false }
+          - { value: "The user sees the full debug page also when debug mode is off", correct: false }
+        explanation: >-
+          Symfony uses the status of an `HttpException`, such as the 404 of `NotFoundHttpException`. Any other
+          exception is a 500, and only debug mode shows the full debug page.
+        documentation: "https://symfony.com/doc/8.0/controller.html#managing-errors-and-404-pages"

@@ -1,0 +1,204 @@
+-
+    question: "In which cases the <info>env_var</info> parameter will be evaluated to <info>false</info>?"
+    code_snippet: |
+        # config/services.yaml
+        parameters:
+            env_var: '%env(defined:FOO)%'
+    correction_help:
+        - https://...
+    answers:
+        - {value: "When <info>FOO</info> is an <info>empty string</info>", correct: true}
+        - {value: "When <info>FOO</info> equals to <info>\"false\"</info>", correct: false}
+        - {value: "When <info>FOO</info> contains only spaces", correct: false}
+        - {value: "When <info>FOO</info> is <info>null</info>", correct: true}
+        - {value: "When the <info>FOO</info> environment variable doesn't exist", correct: true}
+
+-
+    question: "What is the exact meaning of <info>DIC</info>?"
+    code_snippet: ~
+    correction_help:
+        - https://...
+    answers:
+        - {value: "Dependency Injection Container", correct: true}
+        - {value: "Dependencies Injection Component", correct: false}
+        - {value: "Dependencies Injected Continuously", correct: false}
+
+-
+    question: "Could the container be dumped into a single file ?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/doc/4.4/performance.html#dump-the-service-container-into-a-single-file
+        - https://github.com/symfony/symfony/blob/4.4/src/Symfony/Component/DependencyInjection/Dumper/PhpDumper.php#L117
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Is the following code snippet valid when trying to add a service into the list of preloaded classes ?"
+    code_snippet: |
+        services:
+            App\SomeNamespace\SomeService:
+                tags:
+                    - { name: 'container.preload', class: 'App\SomeClass' }
+                    - { name: 'container.preload', class: 'App\Some\OtherClass' }
+
+            # ...
+    correction_help:
+        - https://symfony.com/doc/5.1/reference/dic_tags.html#container-preload
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Given we add the following code snippet extension to the container, what extra steps are needed in order to trigger the <info>load</info> method of <info>FooExtension</info> ?"
+    code_snippet: |
+        $fooExtension = new FooExtension();
+        $container = new ContainerBuilder();
+        $container->registerExtension($fooExtension);
+    correction_help:
+        - https://symfony.com/doc/2.3/components/dependency_injection/compilation.html
+    answers:
+        - {value: "Call <info>$container->loadFromExtension($fooExtension)</info>", correct: false}
+        - {value: "Call <info>$container->compile()</info>", correct: true}
+        - {value: "Load a config file via a container loader (<info>YamlFileLoader</info>, <info>XmlFileLoader</info>, etc...) OR call <info>$container->loadFromExtension($fooExtension->getAlias())</info>", correct: true}
+        - {value: "Load a config file via a container loader (<info>YamlFileLoader</info>, <info>XmlFileLoader</info>, etc...) AND call <info>$container->loadFromExtension($fooExtension->getAlias())</info>", correct: true}
+-
+    question: "With the following service definition, how is it possible to create an alias of the <info>Foo</info> service ?"
+    code_snippet: |
+        services:
+            foo:
+                class: Example\Foo
+    correction_help:
+        - https://symfony.com/doc/2.7/service_container/alias_private.html#aliasing
+    answers:
+        - value: |
+              services:
+                  foo:
+                      class: Example\Foo
+                  bar: '@foo'
+          correct: true
+        - value: |
+              services:
+                  foo:
+                      class: Example\Foo
+                  bar:
+                      alias: foo
+          correct: true
+        - value: |
+              services:
+                  foo:
+                      class: Example\Foo
+                      alias:
+                          - bar
+          correct: false
+        - value: |
+              services:
+                  foo:
+                      class: Example\Foo
+                      alias: [bar]
+          correct: false
+        - value: |
+              services:
+                  foo:
+                      class: Example\Foo
+                      alias: bar
+          correct: false
+-
+    question: "Could sythetic services be injected into other services ?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/doc/2.7/service_container/synthetic_services.html
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Could the container be preloaded using Opcache preloading ?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/doc/4.4/performance.html#use-the-opcache-class-preloading
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "What happens if, in the code snippet, the <info>Prod</info> case doesn't exist in the <info>Environment</info> enum ?"
+    code_snippet: |
+        parameters:
+            typed_env: '%env(enum:App\Enum\Environment:Prod)%'
+    correction_help:
+        - https://github.com/symfony/symfony/blob/6.2/src/Symfony/Component/DependencyInjection/EnvVarProcessor.php#L103
+    answers:
+        - {value: "<info>null</info> is used", correct: false}
+        - {value: "A <info>RuntimeException</info> is thrown", correct: true}
+        - {value: "An empty string is used", correct: false}
+-
+    question: "Could custom attributes be registered for autoconfiguring annotated classes ?"
+    code_snippet: ~
+    correction_help:
+        - https://github.com/symfony/symfony/blob/5.3/src/Symfony/Component/DependencyInjection/ContainerBuilder.php#L1309
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Are service ids considered as case-sensitive ?"
+    code_snippet: ~
+    correction_help:
+        - https://symfony.com/blog/new-in-symfony-3-3-dependency-injection-deprecations#deprecated-the-case-insensitivity-of-service-identifiers
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Is the following code valid ?"
+    code_snippet: |
+        # app/config/config.yaml
+        imports:
+            - { resource: '@Acme/config.yml', ignore_errors: true }
+
+        # ...
+    correction_help:
+        - https://github.com/symfony/symfony/blob/2.0/src/Symfony/Component/DependencyInjection/Loader/YamlFileLoader.php#L81
+        - https://github.com/symfony/symfony/blob/2.0/src/Symfony/Component/Config/Loader/FileLoader.php
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Is the following code valid when decorating a service ?"
+    code_snippet: |
+        <?php
+
+        namespace Symfony\Component\DependencyInjection\Loader\Configurator;
+
+        use App\DecoratingMailer;
+        use App\Mailer;
+
+        return function(ContainerConfigurator $configurator): void {
+          $services = $configurator->services();
+
+          $services->set(Mailer::class);
+
+          $services->set(DecoratingMailer::class)
+              ->decorate(Mailer::class)
+              ->args([service('.inner')])
+          ;
+        };
+    correction_help:
+        - https://symfony.com/doc/5.1/service_container/service_decoration.html
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Is the following code valid when decorating a service ?"
+    code_snippet: |
+        <?php
+
+        namespace App\Mailer;
+
+        use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
+
+        #[AsDecorator(decorates: Mailer::class)]
+        class LoggingMailer
+        {
+            // ...
+        }
+    correction_help:
+        - https://symfony.com/blog/new-in-symfony-6-1-service-decoration-attributes
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}

@@ -96,6 +96,45 @@ final class QuestionPickerTest extends TestCase
         self::assertSame([1, 3], $ids);
     }
 
+    public function testAllBanksDropTheCertificationyCopyOfANewerBankText(): void
+    {
+        $candidates = [
+            new PickCandidate(1, Bank::Certificationy, Track::Symfony, 'what is a bundle?', ['c-a', 'c-b'], shuffleAnswers: true),
+            new PickCandidate(2, Bank::Manonlamarre, Track::Symfony, 'what is a bundle?', ['m-a', 'm-b'], shuffleAnswers: true),
+            new PickCandidate(3, Bank::Certificationy, Track::Php, 'what is a trait?', ['t-a', 't-b'], shuffleAnswers: true),
+            new PickCandidate(4, Bank::Private, Track::Php, 'what is a trait?', ['p-a', 'p-b'], shuffleAnswers: true),
+        ];
+
+        $picked = $this->picker->pick(new PickRequest($candidates, 10, isMixed: false, prefersUnseen: false, seenQuestionIds: [], seed: self::SEED));
+
+        $ids = $this->ids($picked);
+        sort($ids);
+        self::assertSame([2, 4], $ids);
+    }
+
+    public function testATextOfSeveralTrackPickedBanksIsKeptOnlyInTheFirstBankOfPackOrder(): void
+    {
+        $candidates = [
+            new PickCandidate(1, Bank::Private, Track::Symfony, 'what is a bundle?', ['p-a', 'p-b'], shuffleAnswers: true),
+            new PickCandidate(2, Bank::Manonlamarre, Track::Symfony, 'what is a bundle?', ['m-a', 'm-b'], shuffleAnswers: true),
+            new PickCandidate(3, Bank::Sf8, Track::Symfony, 'what is a bundle?', ['s-a', 's-b'], shuffleAnswers: true),
+            new PickCandidate(4, Bank::Certificationy, Track::Symfony, 'what is a bundle?', ['c-a', 'c-b'], shuffleAnswers: true),
+            new PickCandidate(5, Bank::Private, Track::Php, 'what is a trait?', ['t-a', 't-b'], shuffleAnswers: true),
+            new PickCandidate(6, Bank::CertTrainer, Track::Php, 'what is a trait?', ['u-a', 'u-b'], shuffleAnswers: true),
+            new PickCandidate(7, Bank::Simulator, Track::Php, 'what is a closure?', ['v-a', 'v-b'], shuffleAnswers: true),
+            new PickCandidate(8, Bank::Private, Track::Php, 'what is a closure?', ['w-a', 'w-b'], shuffleAnswers: true),
+            new PickCandidate(9, Bank::Private, Track::Php, 'what is an enum?', ['x-a', 'x-b'], shuffleAnswers: true),
+        ];
+
+        $picked = $this->picker->pick(new PickRequest($candidates, 20, isMixed: false, prefersUnseen: false, seenQuestionIds: [], seed: self::SEED));
+        $reversed = $this->picker->pick(new PickRequest(array_reverse($candidates), 20, isMixed: false, prefersUnseen: false, seenQuestionIds: [], seed: self::SEED));
+
+        $ids = $this->ids($picked);
+        sort($ids);
+        self::assertSame([3, 6, 7, 9], $ids);
+        self::assertEquals($picked, $reversed);
+    }
+
     public function testSameTextInsideOneBankIsKept(): void
     {
         $candidates = [

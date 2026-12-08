@@ -1,0 +1,2475 @@
+categories:
+  - name: "Templating (Twig)"
+    questions:
+      # =====================================================================
+      # syntax.md
+      # =====================================================================
+      - id: "TWIG-SYNTAX-01"
+        question: "Which Twig delimiter executes a statement without printing anything?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/syntax"
+        concepts: ["delimiters", "tags", "statements"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "{% ... %}"
+            correct: true
+          - value: "{{ ... }}"
+            correct: false
+          - value: "{# ... #}"
+            correct: false
+          - value: "#{ ... }"
+            correct: false
+        explanation: >-
+          {% %} runs tags/control flow, {{ }} prints an (escaped) expression, and
+          {# #} is a comment that is stripped at compile time.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#twig-language-references"
+
+      - id: "TWIG-SYNTAX-02"
+        question: "What does {{ 7 // 2 }} output in Twig?"
+        type: "code"
+        difficulty: "easy"
+        subchapter: "twig/syntax"
+        concepts: ["operators", "floor-division", "math"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "3"
+            correct: true
+          - value: "3.5"
+            correct: false
+          - value: "4"
+            correct: false
+          - value: "An error"
+            correct: false
+        explanation: >-
+          // is integer (floor) division in Twig; / performs float division and
+          would return 3.5.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#math"
+
+      - id: "TWIG-SYNTAX-03"
+        question: "What is the result of {{ \"a\" ~ 1 + 1 }}?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/syntax"
+        concepts: ["operator-precedence", "concatenation", "tilde"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "\"a2\""
+            correct: true
+          - value: "\"a11\""
+            correct: false
+          - value: "2"
+            correct: false
+          - value: "An error"
+            correct: false
+        explanation: >-
+          + binds tighter than ~, so it evaluates as "a" ~ (1 + 1) => "a" ~ 2 =>
+          "a2". ~ is string concatenation, not addition.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#other-operators"
+
+      - id: "TWIG-SYNTAX-04"
+        question: "How do you strip whitespace between HTML tags in Twig up to 3.22?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/syntax"
+        concepts: ["spaceless", "whitespace-control", "removed-feature"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "{% apply spaceless %}...{% endapply %}"
+            correct: true
+          - value: "{% spaceless %}...{% endspaceless %}"
+            correct: false
+          - value: "{{ strip }}"
+            correct: false
+          - value: "{% trim %}...{% endtrim %}"
+            correct: false
+        explanation: >-
+          The {% spaceless %} tag was removed in Twig 3; use the spaceless filter
+          via {% apply spaceless %} (or the {{- -}} whitespace modifiers).
+        documentation: "https://twig.symfony.com/doc/3.x/filters/spaceless.html"
+
+      - id: "TWIG-SYNTAX-05"
+        question: "For {{ user.name }}, in which order does Twig try to resolve the attribute?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/syntax"
+        concepts: ["attribute-access", "getattr", "magic-getter"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "$user['name'], then $user->name, then $user->name(), getName(), isName(), hasName()"
+            correct: true
+          - value: "getName() first, then the public property, then array access"
+            correct: false
+          - value: "Only $user->getName() is ever tried"
+            correct: false
+          - value: "Only array access $user['name']"
+            correct: false
+        explanation: >-
+          Twig's attribute resolver tries array/index access first, then a public
+          property, then method calls name(), getName(), isName() and hasName().
+          Force pure array access with user['name'] and dynamic names with
+          attribute(user, key). A missing attribute yields null unless
+          strict_variables is on.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#variables"
+
+      - id: "TWIG-SYNTAX-06"
+        question: "What does {{ -5|abs }} produce, given filters bind tighter than any operator?"
+        type: "code"
+        difficulty: "hard"
+        subchapter: "twig/syntax"
+        concepts: ["filter-precedence", "operators", "unary-minus"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "-5, because it parses as -(5|abs)"
+            correct: true
+          - value: "5, because abs is applied to -5"
+            correct: false
+          - value: "An error about applying a filter to a negative literal"
+            correct: false
+          - value: "0"
+            correct: false
+        explanation: >-
+          The pipe binds tighter than the unary minus, so the expression is
+          -(5|abs) = -(5) = -5, not (-5)|abs. Wrap in parentheses — (-5)|abs — to
+          get 5. This tight binding of filters is a recurring exam trap.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#math"
+
+      - id: "TWIG-SYNTAX-07"
+        question: "How is a Twig template turned into something executable, and what is cached?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "twig/syntax"
+        concepts: ["compiler", "lex-parse-compile", "cache"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "It is lexed, parsed and compiled to a PHP class extending Twig\\Template, cached under var/cache"
+            correct: true
+          - value: "It is interpreted line by line on every request, nothing is cached"
+            correct: false
+          - value: "It is transpiled to JavaScript and cached in the browser"
+            correct: false
+          - value: "It is stored as a serialized AST and re-parsed each request"
+            correct: false
+        explanation: >-
+          Twig is a compiler: Environment::render() runs lex -> parse -> compile,
+          emitting a PHP class extending Twig\Template whose doDisplay() contains
+          echo statements. It is written once to var/cache/<env>/twig via
+          FilesystemCache and reused, so runtime parsing cost is zero after the
+          first compile.
+        documentation: "https://twig.symfony.com/doc/3.x/api.html"
+
+      - id: "TWIG-SYNTAX-08"
+        question: "With strict_variables enabled, what happens when you print an undefined variable {{ missing }}?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/syntax"
+        concepts: ["strict_variables", "null-behavior", "undefined"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "It throws a RuntimeError; without strict_variables it would silently print empty"
+            correct: true
+          - value: "It always prints the string 'null'"
+            correct: false
+          - value: "It prints empty regardless of strict_variables"
+            correct: false
+          - value: "It throws only in the prod environment"
+            correct: false
+        explanation: >-
+          With strict_variables on (recommended in dev), an undefined variable
+          throws so typos surface early. In lenient mode (the default) it prints an
+          empty string. Note a variable that resolves to null still prints empty
+          even under strict_variables — strict_variables catches undefined, not null.
+        documentation: "https://twig.symfony.com/doc/3.x/api.html#environment-options"
+
+      - id: "TWIG-SYNTAX-09"
+        question: "True or false: {# ... #} comments are removed at compile time and never reach the browser."
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "twig/syntax"
+        concepts: ["comments", "delimiters"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        answers:
+          - value: "True"
+            correct: true
+          - value: "False"
+            correct: false
+        explanation: >-
+          Twig {# #} comments are stripped during compilation and produce no output,
+          unlike HTML <!-- --> comments which are sent to the client. Use {# #} for
+          template notes you do not want leaking to users.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#twig-language-references"
+
+      # =====================================================================
+      # auto-escaping.md
+      # =====================================================================
+      - id: "TWIG-ESCAPE-01"
+        question: "In Symfony, how is the default auto-escaping strategy chosen for a template?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "twig/auto-escaping"
+        concepts: ["autoescape", "file-extension", "strategy"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "Guessed from the template file extension (e.g. .html.twig => html)"
+            correct: true
+          - value: "It is always 'html'"
+            correct: false
+          - value: "From the HTTP Accept header"
+            correct: false
+          - value: "Auto-escaping is disabled by default"
+            correct: false
+        explanation: >-
+          TwigBundle configures autoescape to 'name', using
+          FileExtensionEscapingStrategy::guess() so .html.twig escapes as html,
+          .js.twig as js, .txt.twig not at all.
+        documentation: "https://symfony.com/doc/8.0/templates.html#output-escaping"
+
+      - id: "TWIG-ESCAPE-02"
+        question: "A value is placed inside <script>const x = \"...\";</script>. Which escape filter is correct?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/auto-escaping"
+        concepts: ["escape-context", "js", "xss"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "|e('js')"
+            correct: true
+          - value: "|e('html')"
+            correct: false
+          - value: "|e('html_attr')"
+            correct: false
+          - value: "|raw"
+            correct: false
+        explanation: >-
+          A JavaScript string context requires the 'js' strategy; HTML escaping
+          does not neutralise the characters dangerous in JS.
+        documentation: "https://twig.symfony.com/doc/3.x/filters/escape.html"
+
+      - id: "TWIG-ESCAPE-03"
+        question: "What does {% autoescape false %} ... {% endautoescape %} do?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/auto-escaping"
+        concepts: ["autoescape", "raw", "trusted-content"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "Disables auto-escaping inside the block (use for trusted content only)"
+            correct: true
+          - value: "Escapes the content as plain text"
+            correct: false
+          - value: "Escapes the content as a URL"
+            correct: false
+          - value: "Throws an exception"
+            correct: false
+        explanation: >-
+          It turns escaping off within the block, exactly like piping every value
+          through |raw. Only use it for trusted/sanitised content.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/autoescape.html"
+
+      - id: "TWIG-ESCAPE-04"
+        question: "Which escaping filter is required for a value used inside an HTML attribute?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/auto-escaping"
+        concepts: ["escape-context", "html_attr", "xss"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "|e('html_attr')"
+            correct: true
+          - value: "|e('html')"
+            correct: false
+          - value: "|e('url')"
+            correct: false
+          - value: "|e('css')"
+            correct: false
+        explanation: >-
+          Attribute context needs the stricter html_attr encoder, which escapes
+          spaces, =, backticks and other characters that html escaping leaves
+          untouched.
+        documentation: "https://twig.symfony.com/doc/3.x/filters/escape.html"
+
+      - id: "TWIG-ESCAPE-05"
+        question: "How much of a .txt.twig template's {{ }} output is auto-escaped by Symfony's default strategy?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/auto-escaping"
+        concepts: ["file-extension", "txt", "strategy"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "None — the .txt.twig extension maps to no escaping (false)"
+            correct: true
+          - value: "All values are html-escaped like any other template"
+            correct: false
+          - value: "Values are escaped as URLs"
+            correct: false
+          - value: "Twig throws because .txt.twig has no strategy"
+            correct: false
+        explanation: >-
+          FileExtensionEscapingStrategy::guess() maps .txt.twig to false (no
+          escaping), which is correct because plain-text output has no HTML context.
+          The trap is assuming escaping is always html — it is chosen per extension,
+          and .txt.twig escapes nothing.
+        documentation: "https://symfony.com/doc/8.0/templates.html#output-escaping"
+
+      - id: "TWIG-ESCAPE-06"
+        question: "A template renders user-submitted comment HTML with {{ comment|raw }}. What is the risk?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/auto-escaping"
+        concepts: ["raw", "xss", "sanitization"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "Stored XSS: |raw disables escaping, so untrusted markup/scripts run unfiltered"
+            correct: true
+          - value: "Nothing — |raw still escapes script tags"
+            correct: false
+          - value: "It only affects performance, not security"
+            correct: false
+          - value: "Twig sanitizes |raw output automatically in prod"
+            correct: false
+        explanation: >-
+          |raw marks the value safe and skips auto-escaping, so any <script> in a
+          user comment executes — a classic stored XSS hole. Only use |raw on HTML
+          you generated or ran through the HtmlSanitizer component; never on raw
+          user input.
+        documentation: "https://symfony.com/doc/8.0/html_sanitizer.html"
+
+      - id: "TWIG-ESCAPE-07"
+        question: "At which point is auto-escaping applied to a value?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/auto-escaping"
+        concepts: ["escaper-extension", "print-time", "set"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "At print time on {{ }}, via EscaperExtension adding an implicit |escape"
+            correct: true
+          - value: "When the variable is assigned with {% set %}"
+            correct: false
+          - value: "When the controller passes the variable to the template"
+            correct: false
+          - value: "During template compilation, once, on the source string"
+            correct: false
+        explanation: >-
+          EscaperExtension inserts an implicit |escape(strategy) on every {{ }}
+          output node that is not already marked safe — escaping happens when a
+          value is printed, not when it is set. So {% set x = untrusted %} stores it
+          raw; the escaping occurs only when you later print {{ x }}.
+        documentation: "https://github.com/twigphp/Twig/blob/3.x/src/Extension/EscaperExtension.php"
+
+      - id: "TWIG-ESCAPE-08"
+        question: "Which PHP function backs Twig's default 'html' escaping strategy?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/auto-escaping"
+        concepts: ["htmlspecialchars", "ent-quotes", "escaper-runtime"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "htmlspecialchars() with ENT_QUOTES | ENT_SUBSTITUTE"
+            correct: true
+          - value: "strip_tags()"
+            correct: false
+          - value: "htmlentities() with ENT_NOQUOTES"
+            correct: false
+          - value: "addslashes()"
+            correct: false
+        explanation: >-
+          The EscaperRuntime maps 'html' to htmlspecialchars() with
+          ENT_QUOTES|ENT_SUBSTITUTE (encoding single and double quotes and
+          substituting invalid code units). html_attr uses a stricter attribute
+          encoder, js uses \\xNN hex, css uses CSS hex and url uses rawurlencode —
+          each context has its own encoder because escaping is context-specific.
+        documentation: "https://twig.symfony.com/doc/3.x/filters/escape.html"
+
+      - id: "TWIG-ESCAPE-09"
+        question: "In a .html.twig file, what does {{ '<b>hi</b>' }} render to the browser?"
+        type: "code"
+        difficulty: "easy"
+        subchapter: "twig/auto-escaping"
+        concepts: ["autoescape", "html", "output"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "&lt;b&gt;hi&lt;/b&gt; (escaped, shown as literal text)"
+            correct: true
+          - value: "Bold text 'hi'"
+            correct: false
+          - value: "An empty string"
+            correct: false
+          - value: "A RuntimeError"
+            correct: false
+        explanation: >-
+          Auto-escaping (html strategy for .html.twig) converts the angle brackets
+          to entities, so the literal markup is displayed as text rather than
+          rendered as bold. To output real markup you would need |raw (only for
+          trusted content).
+        documentation: "https://symfony.com/doc/8.0/templates.html#output-escaping"
+
+      - id: "TWIG-ESCAPE-10"
+        question: "True or false: in Symfony, Twig output escaping is enabled by default."
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "twig/auto-escaping"
+        concepts: ["autoescape", "defaults", "xss"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        answers:
+          - value: "True"
+            correct: true
+          - value: "False"
+            correct: false
+        explanation: >-
+          Auto-escaping is on by default (autoescape: name) as a baseline XSS
+          defence; every {{ }} is escaped for its context unless the value is marked
+          safe or passed through |raw. You opt out per value, not opt in.
+        documentation: "https://symfony.com/doc/8.0/templates.html#output-escaping"
+
+      # =====================================================================
+      # inheritance.md
+      # =====================================================================
+      - id: "TWIG-INHERIT-01"
+        question: "How many templates can a single template extend in Twig?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/inheritance"
+        concepts: ["extends", "single-inheritance"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        answers:
+          - value: "Exactly one"
+            correct: true
+          - value: "Up to three"
+            correct: false
+          - value: "Unlimited"
+            correct: false
+          - value: "Zero"
+            correct: false
+        explanation: >-
+          Twig uses single vertical inheritance. For reusing blocks from several
+          templates (horizontal reuse), use the {% use %} tag instead.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/extends.html"
+
+      - id: "TWIG-INHERIT-02"
+        question: "Inside an overridden block, what does {{ parent() }} render?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/inheritance"
+        concepts: ["parent", "block", "override"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        answers:
+          - value: "The parent template's version of that same block"
+            correct: true
+          - value: "The entire parent template"
+            correct: false
+          - value: "The parent controller's output"
+            correct: false
+          - value: "Nothing"
+            correct: false
+        explanation: >-
+          parent() outputs the content of the same block from the parent
+          template, letting a child extend rather than fully replace it.
+        documentation: "https://twig.symfony.com/doc/3.x/functions/parent.html"
+
+      - id: "TWIG-INHERIT-03"
+        question: "Which tag provides horizontal reuse of blocks (like a trait)?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/inheritance"
+        concepts: ["use", "horizontal-reuse", "blocks"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        answers:
+          - value: "{% use %}"
+            correct: true
+          - value: "{% extends %}"
+            correct: false
+          - value: "{% include %}"
+            correct: false
+          - value: "{% embed %}"
+            correct: false
+        explanation: >-
+          {% use %} imports block definitions from another template without
+          setting a parent, and multiple use statements are allowed.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/use.html"
+
+      - id: "TWIG-INHERIT-04"
+        question: "What is the difference between {{ parent() }} and {{ block('sidebar') }}?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/inheritance"
+        concepts: ["parent", "block-function", "override"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        answers:
+          - value: "parent() renders the parent's version of the current block; block('x') renders block x of the current hierarchy"
+            correct: true
+          - value: "They are aliases and do the same thing"
+            correct: false
+          - value: "parent() renders any named block; block('x') renders the whole parent template"
+            correct: false
+          - value: "block('x') only works in the parent template, parent() only in the child"
+            correct: false
+        explanation: >-
+          parent() is contextual — it renders the same block one level up in the
+          inheritance chain. block('name') prints a named block resolved from the
+          current template hierarchy (and block('name', 'other.html.twig') from
+          another template). Confusing the two is a common exam distractor.
+        documentation: "https://twig.symfony.com/doc/3.x/functions/block.html"
+
+      - id: "TWIG-INHERIT-05"
+        question: "Why must {% extends %} be the first tag, and what can a child template NOT do?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/inheritance"
+        concepts: ["extends", "blocks", "markup"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        answers:
+          - value: "A child that extends a parent cannot output markup outside blocks; rendering starts at the root ancestor"
+            correct: true
+          - value: "Markup outside blocks is allowed and rendered before the parent"
+            correct: false
+          - value: "extends may appear anywhere; order does not matter"
+            correct: false
+          - value: "A child can define its own <html> wrapper around the parent"
+            correct: false
+        explanation: >-
+          When a template extends another, rendering begins at the root ancestor and
+          walks down, so any top-level text a child writes outside a block is ignored
+          (or errors). extends can be a dynamic expression resolved at runtime, which
+          is why it must be resolvable first. Put all child content inside blocks.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/extends.html"
+
+      - id: "TWIG-INHERIT-06"
+        question: "How does template inheritance work at the compiled-PHP level?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/inheritance"
+        concepts: ["compilation", "method-overriding", "block-table"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        answers:
+          - value: "Each {% block %} becomes a block_<name>() method; extends makes the child class override the parent's methods"
+            correct: true
+          - value: "Blocks are stored as strings and concatenated at runtime"
+            correct: false
+          - value: "The child template is textually copied into the parent before compilation"
+            correct: false
+          - value: "Inheritance is resolved by regular expressions on the source"
+            correct: false
+        explanation: >-
+          Every template compiles to a class extending Twig\Template; a block
+          becomes a block_<name>() method and extends wires up parentage so child
+          methods override parent ones — exactly like PHP method overriding. A block
+          table ($this->blocks) lets an override anywhere in the chain win.
+        documentation: "https://github.com/twigphp/Twig/blob/3.x/src/Template.php"
+
+      - id: "TWIG-INHERIT-07"
+        question: "What does {% extends request.isXmlHttpRequest ? '_ajax.html.twig' : 'base.html.twig' %} demonstrate?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/inheritance"
+        concepts: ["dynamic-extends", "runtime", "expression"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        answers:
+          - value: "extends accepts a dynamic expression, resolved at runtime to choose the parent"
+            correct: true
+          - value: "A syntax error — extends only accepts a string literal"
+            correct: false
+          - value: "It extends both templates at once"
+            correct: false
+          - value: "It includes the ajax template rather than extending it"
+            correct: false
+        explanation: >-
+          The parent name in extends can be any expression, evaluated at runtime, so
+          you can pick a layout conditionally (e.g. a bare layout for AJAX requests).
+          This is why extends is resolved at runtime rather than purely at compile
+          time.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/extends.html"
+
+      - id: "TWIG-INHERIT-08"
+        question: "Which statements about {% use %} are correct? (choose 2)"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "twig/inheritance"
+        concepts: ["use", "blocks-only", "no-parent"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        answers:
+          - value: "It imports block definitions only, not surrounding markup"
+            correct: true
+          - value: "Multiple use statements are allowed in one template"
+            correct: true
+          - value: "It sets the template's parent like extends"
+            correct: false
+          - value: "It can override the parent's <html> skeleton"
+            correct: false
+        explanation: >-
+          {% use %} performs horizontal reuse: it pulls in block definitions (like a
+          PHP trait) without setting a parent, and you may use several templates,
+          aliasing name clashes with 'as'. It does not import non-block markup and
+          does not establish inheritance — that is what extends is for.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/use.html"
+
+      # =====================================================================
+      # globals.md
+      # =====================================================================
+      - id: "TWIG-GLOBALS-01"
+        question: "What does app.user return when no one is authenticated?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "twig/globals"
+        concepts: ["app-global", "app.user", "anonymous"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "null"
+            correct: true
+          - value: "An empty User object"
+            correct: false
+          - value: "The string 'anonymous'"
+            correct: false
+          - value: "It throws an exception"
+            correct: false
+        explanation: >-
+          AppVariable::getUser() reads the token from the token storage and
+          returns its user, or null when there is no authenticated user.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-app-global-variable"
+
+      - id: "TWIG-GLOBALS-02"
+        question: "Which class backs the Twig `app` global in Symfony?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "twig/globals"
+        concepts: ["app-global", "AppVariable", "twigbundle"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "Symfony\\Bridge\\Twig\\AppVariable"
+            correct: true
+          - value: "Symfony\\Component\\HttpFoundation\\Request"
+            correct: false
+          - value: "Twig\\Environment"
+            correct: false
+          - value: "Symfony\\Component\\HttpKernel\\Kernel"
+            correct: false
+        explanation: >-
+          TwigBundle registers Symfony\Bridge\Twig\AppVariable as the `app`
+          global; its getters expose user, request, session, flashes, etc.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Bridge/Twig/AppVariable.php"
+
+      - id: "TWIG-GLOBALS-03"
+        question: "Which of these is NOT a member of the `app` global?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/globals"
+        concepts: ["app-global", "members", "distractor"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "app.controller"
+            correct: true
+          - value: "app.request"
+            correct: false
+          - value: "app.environment"
+            correct: false
+          - value: "app.flashes"
+            correct: false
+        explanation: >-
+          app exposes user, request, session, flashes, environment, debug, token,
+          locale, current_route and current_route_parameters. There is no
+          app.controller.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-app-global-variable"
+
+      - id: "TWIG-GLOBALS-04"
+        question: "What does app.environment return?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/globals"
+        concepts: ["app.environment", "kernel-env"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "The kernel environment string, e.g. 'dev' or 'prod'"
+            correct: true
+          - value: "The operating-system environment variables"
+            correct: false
+          - value: "The APP_ENV file path"
+            correct: false
+          - value: "A boolean debug flag"
+            correct: false
+        explanation: >-
+          app.environment is the kernel environment (dev/prod/test); app.debug is
+          the boolean debug flag. They are unrelated to OS env vars.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-app-global-variable"
+
+      - id: "TWIG-GLOBALS-05"
+        question: "How do you register a static global string in Twig?"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "twig/globals"
+        concepts: ["twig.globals", "GlobalsInterface", "configuration"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "Under twig.globals in config, or via a GlobalsInterface extension"
+            correct: true
+          - value: "With a #[AsGlobal] attribute"
+            correct: false
+          - value: "With {% global x = 'y' %}"
+            correct: false
+          - value: "It cannot be done"
+            correct: false
+        explanation: >-
+          Declare globals under twig.globals in twig.yaml, or return them from an
+          extension implementing Twig\Extension\GlobalsInterface::getGlobals().
+        documentation: "https://symfony.com/doc/8.0/templates.html#global-variables"
+
+      - id: "TWIG-GLOBALS-06"
+        question: "In Symfony 8, which expression prints the current user's identifier?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/globals"
+        concepts: ["app.user", "userIdentifier", "removed-username"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "{{ app.user.userIdentifier }}"
+            correct: true
+          - value: "{{ app.user.username }}"
+            correct: false
+          - value: "{{ app.username }}"
+            correct: false
+          - value: "{{ app.user.getUsername }}"
+            correct: false
+        explanation: >-
+          UserInterface exposes getUserIdentifier(), so the Twig accessor is
+          app.user.userIdentifier. The legacy getUsername()/username idiom is gone in
+          modern Symfony. Remember to guard app.user first — it is null for anonymous
+          requests.
+        documentation: "https://symfony.com/doc/8.0/security.html#the-user"
+
+      - id: "TWIG-GLOBALS-07"
+        question: "Which app.* accesses have a side effect? (choose 2)"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "twig/globals"
+        concepts: ["app.session", "app.flashes", "side-effects"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "app.session — accessing it can start the session"
+            correct: true
+          - value: "app.flashes — reading flash messages consumes (clears) them"
+            correct: true
+          - value: "app.environment — pure read, no side effect"
+            correct: false
+          - value: "app.debug — pure read, no side effect"
+            correct: false
+        explanation: >-
+          Accessing app.session may start the session (which can defeat HTTP caching),
+          and reading app.flashes consumes the messages so they are cleared after
+          display — both have side effects. app.environment and app.debug are plain
+          reads with no side effect.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-app-global-variable"
+
+      - id: "TWIG-GLOBALS-08"
+        question: "You need a global whose value is computed from an injected service. Which approach fits best?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/globals"
+        concepts: ["GlobalsInterface", "extension", "lazy"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "An extension implementing GlobalsInterface::getGlobals() returning the computed value"
+            correct: true
+          - value: "A {% set %} at the top of base.html.twig"
+            correct: false
+          - value: "A #[AsGlobal] attribute on the service"
+            correct: false
+          - value: "Hard-coding it in every controller's render() call"
+            correct: false
+        explanation: >-
+          GlobalsInterface::getGlobals() lets an extension inject a service and
+          return computed values, resolved lazily when the extension is
+          instantiated. A static YAML twig.globals entry (even '@service') is fine
+          for simple references, but computed/lazy values belong in a
+          GlobalsInterface extension. There is no #[AsGlobal] attribute.
+        documentation: "https://symfony.com/doc/8.0/templates.html#global-variables"
+
+      - id: "TWIG-GLOBALS-09"
+        question: "A controller passes a variable named `app` to the template. What happens?"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "twig/globals"
+        concepts: ["shadowing", "globals", "scope"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "The local variable shadows the global, so app.user etc. refer to the passed value"
+            correct: true
+          - value: "Symfony throws because 'app' is reserved"
+            correct: false
+          - value: "The global always wins and the local value is ignored"
+            correct: false
+          - value: "Both are merged into a single object"
+            correct: false
+        explanation: >-
+          Globals are merged into the render context, so a local variable of the same
+          name shadows the global. Passing your own `app` variable breaks
+          app.user/app.request access inside that template — avoid reusing reserved
+          global names.
+        documentation: "https://symfony.com/doc/8.0/templates.html#global-variables"
+
+      - id: "TWIG-GLOBALS-10"
+        question: "Which snippet safely greets an authenticated user and falls back to 'Guest'?"
+        type: "code"
+        difficulty: "easy"
+        subchapter: "twig/globals"
+        concepts: ["app.user", "guard", "ternary"]
+        syllabus: "Templating (Twig) → Global variables"
+        answers:
+          - value: "{{ app.user ? app.user.userIdentifier : 'Guest' }}"
+            correct: true
+          - value: "{{ app.user.userIdentifier }}"
+            correct: false
+          - value: "{{ app.user.userIdentifier ?? Guest }}"
+            correct: false
+          - value: "{{ app.userIdentifier|default('Guest') }}"
+            correct: false
+        explanation: >-
+          Because app.user is null for anonymous requests, you must guard it before
+          dereferencing. The ternary checks app.user first. Reading
+          app.user.userIdentifier directly throws under strict_variables (and is the
+          classic anonymous-page crash); Guest is a bareword not a string in the
+          third option; app.userIdentifier is not a member.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-app-global-variable"
+
+      # =====================================================================
+      # filters-functions.md
+      # =====================================================================
+      - id: "TWIG-FILTERS-01"
+        question: "Which attribute registers a custom Twig filter in Twig up to 3.22?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/filters-functions"
+        concepts: ["AsTwigFilter", "custom-filter", "attributes"]
+        syllabus: "Templating (Twig) → Filters and functions"
+        answers:
+          - value: "#[AsTwigFilter]"
+            correct: true
+          - value: "#[TwigFilter]"
+            correct: false
+          - value: "#[AsFilter]"
+            correct: false
+          - value: "#[Filter]"
+            correct: false
+        explanation: >-
+          Twig 3.x provides Twig\Attribute\AsTwigFilter and AsTwigFunction as an
+          attribute-based alternative to returning TwigFilter/TwigFunction from an
+          AbstractExtension.
+        documentation: "https://symfony.com/doc/8.0/templates.html#creating-a-twig-extension"
+
+      - id: "TWIG-FILTERS-02"
+        question: "A custom filter returns '<b>x</b>' but the page shows escaped text. Why?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "twig/filters-functions"
+        concepts: ["is_safe", "autoescape", "custom-filter"]
+        syllabus: "Templating (Twig) → Filters and functions"
+        answers:
+          - value: "The filter must be declared with the is_safe => ['html'] option"
+            correct: true
+          - value: "Twig never escapes filter output"
+            correct: false
+          - value: "You must call |raw on the input"
+            correct: false
+          - value: "It is a Twig bug"
+            correct: false
+        explanation: >-
+          Filter/function output is auto-escaped unless the TwigFilter/TwigFunction
+          declares is_safe for the relevant context.
+        documentation: "https://twig.symfony.com/doc/3.x/advanced.html#automatic-escaping"
+
+      - id: "TWIG-FILTERS-03"
+        question: "What does the `default` filter replace?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/filters-functions"
+        concepts: ["default", "null", "empty"]
+        syllabus: "Templating (Twig) → Filters and functions"
+        answers:
+          - value: "Undefined, null AND empty values"
+            correct: true
+          - value: "Only undefined variables"
+            correct: false
+          - value: "Only null values"
+            correct: false
+          - value: "Only empty strings"
+            correct: false
+        explanation: >-
+          default(x) substitutes x when the value is undefined, null or empty
+          (unless you pass true as the second argument to only test 'defined').
+        documentation: "https://twig.symfony.com/doc/3.x/filters/default.html"
+
+      - id: "TWIG-FILTERS-04"
+        question: "Which statement about filters vs functions is correct?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/filters-functions"
+        concepts: ["filter-vs-function", "pipe", "date"]
+        syllabus: "Templating (Twig) → Filters and functions"
+        answers:
+          - value: "A filter is applied with the pipe (value|f) and a function is called by name f(args); date exists as both"
+            correct: true
+          - value: "Filters and functions are interchangeable syntaxes for the same registration"
+            correct: false
+          - value: "Only functions can take arguments"
+            correct: false
+          - value: "path() is a filter and lower is a function"
+            correct: false
+        explanation: >-
+          value|filter transforms a piped value while function(args) is called by
+          name; they are registered as distinct TwigFilter/TwigFunction objects. A
+          name like date is registered both as a filter (now|date('Y')) and a
+          function (date()). path()/lower are function and filter respectively —
+          the reversed option is wrong.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#filters"
+
+      - id: "TWIG-FILTERS-05"
+        question: "A TwigFilter is declared with needs_environment: true. What changes about the callable?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/filters-functions"
+        concepts: ["needs_environment", "needs_context", "callable-args"]
+        syllabus: "Templating (Twig) → Filters and functions"
+        answers:
+          - value: "Twig passes the Environment as the first argument, shifting the user arguments right"
+            correct: true
+          - value: "Nothing changes; it is only documentation metadata"
+            correct: false
+          - value: "The filter can only be used inside {% apply %} blocks"
+            correct: false
+          - value: "The callable must return a Twig\\Environment"
+            correct: false
+        explanation: >-
+          needs_environment injects Twig\Environment as the first callable argument
+          (and needs_context injects the render context array), so your declared
+          parameters come after it. Forgetting this argument shift is a common cause
+          of TypeErrors when writing extensions.
+        documentation: "https://twig.symfony.com/doc/3.x/advanced.html#automatic-escaping"
+
+      - id: "TWIG-FILTERS-06"
+        question: "Which method definition correctly registers a `vat` function via attributes?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/filters-functions"
+        concepts: ["AsTwigFunction", "attributes", "custom-function"]
+        syllabus: "Templating (Twig) → Filters and functions"
+        answers:
+          - value: "#[AsTwigFunction('vat')] public function vat(float $n, float $rate = 0.20): float"
+            correct: true
+          - value: "#[TwigFunction('vat')] public function vat(float $n): float"
+            correct: false
+          - value: "#[AsFunction('vat')] public function vat(float $n): float"
+            correct: false
+          - value: "public function vat(float $n): float // auto-detected by name"
+            correct: false
+        explanation: >-
+          Twig\Attribute\AsTwigFunction('vat') on a method registers the function;
+          Symfony autoconfiguration wires the class. There is no #[TwigFunction] or
+          #[AsFunction] attribute, and functions are not auto-detected by method name
+          without an attribute or getFunctions() registration.
+        documentation: "https://symfony.com/doc/8.0/templates.html#creating-a-twig-extension"
+
+      - id: "TWIG-FILTERS-07"
+        question: "Why put a filter's heavy-dependency logic in a runtime class rather than the extension itself?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "twig/filters-functions"
+        concepts: ["runtime-extension", "lazy", "RuntimeExtensionInterface"]
+        syllabus: "Templating (Twig) → Filters and functions"
+        answers:
+          - value: "The runtime is lazily instantiated only when the filter is actually used, so heavy services are not built every request"
+            correct: true
+          - value: "Runtimes are the only way to register a filter in Twig 3"
+            correct: false
+          - value: "Extensions cannot have a constructor"
+            correct: false
+          - value: "Runtime classes bypass auto-escaping"
+            correct: false
+        explanation: >-
+          An AbstractExtension is instantiated on every request, so injecting a
+          costly dependency into it slows all requests. Moving the logic to a runtime
+          (RuntimeExtensionInterface / the attribute style) makes it lazy — built
+          only when the filter is invoked. Auto-escaping is unaffected by this choice.
+        documentation: "https://twig.symfony.com/doc/3.x/advanced.html#lazy-loading-nodes"
+
+      - id: "TWIG-FILTERS-08"
+        question: "Given an empty string, what do {{ ''|default('x') }} and {{ '' ?? 'x' }} produce?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/filters-functions"
+        concepts: ["default", "null-coalescing", "empty"]
+        syllabus: "Templating (Twig) → Filters and functions"
+        answers:
+          - value: "'x' and '' — default replaces empty values, ?? only replaces null/undefined"
+            correct: true
+          - value: "'x' and 'x' — both replace empty strings"
+            correct: false
+          - value: "'' and '' — neither treats empty as replaceable"
+            correct: false
+          - value: "'' and 'x' — default keeps empty, ?? replaces it"
+            correct: false
+        explanation: >-
+          The default filter substitutes for undefined, null AND empty values
+          ('', [], false), so ''|default('x') yields 'x'. The ?? operator only
+          replaces null/undefined, so '' ?? 'x' keeps the empty string. This
+          difference is a frequent exam trap.
+        documentation: "https://twig.symfony.com/doc/3.x/filters/default.html"
+
+      # =====================================================================
+      # includes.md
+      # =====================================================================
+      - id: "TWIG-INCLUDES-01"
+        question: "What does the `only` keyword do on an include?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/includes"
+        concepts: ["include", "only", "scope"]
+        syllabus: "Templating (Twig) → Template includes"
+        answers:
+          - value: "Restricts the included template's scope to just the `with` variables"
+            correct: true
+          - value: "Includes the template only once"
+            correct: false
+          - value: "Makes the variables read-only"
+            correct: false
+          - value: "Ignores a missing template"
+            correct: false
+        explanation: >-
+          By default an include inherits the parent context; adding `only`
+          isolates it so it sees only the variables passed via `with` (plus the
+          app global).
+        documentation: "https://twig.symfony.com/doc/3.x/tags/include.html"
+
+      - id: "TWIG-INCLUDES-02"
+        question: "Which construct includes a template AND lets you override its blocks?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/includes"
+        concepts: ["embed", "blocks", "include"]
+        syllabus: "Templating (Twig) → Template includes"
+        answers:
+          - value: "{% embed %}"
+            correct: true
+          - value: "{% include %}"
+            correct: false
+          - value: "{% use %}"
+            correct: false
+          - value: "{% extends %}"
+            correct: false
+        explanation: >-
+          embed combines include with extends-style block overriding, ideal for
+          configurable components with slots.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/embed.html"
+
+      - id: "TWIG-INCLUDES-03"
+        question: "What does {% include ['a.html.twig', 'b.html.twig'] %} render?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/includes"
+        concepts: ["include", "template-list", "fallback"]
+        syllabus: "Templating (Twig) → Template includes"
+        answers:
+          - value: "The first template in the list that exists"
+            correct: true
+          - value: "Both templates concatenated"
+            correct: false
+          - value: "The last template"
+            correct: false
+          - value: "An error"
+            correct: false
+        explanation: >-
+          Passing an array of names renders the first template that can be loaded,
+          which is handy for theme overrides.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/include.html"
+
+      - id: "TWIG-INCLUDES-04"
+        question: "With {% include '_card.html.twig' with { title: t } only %}, is the app global still available inside the partial?"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "twig/includes"
+        concepts: ["only", "app-global", "scope"]
+        syllabus: "Templating (Twig) → Template includes"
+        answers:
+          - value: "Yes — only isolates the parent's local variables but globals like app remain available"
+            correct: true
+          - value: "No — only removes everything including globals"
+            correct: false
+          - value: "Only if you also pass app in the with hash"
+            correct: false
+          - value: "Globals are never available inside an include"
+            correct: false
+        explanation: >-
+          only restricts the include to just the with variables from the caller's
+          local scope, but Twig globals (such as app) are merged into every
+          template's context independently, so app.user etc. still work. Assuming
+          only strips globals is a common misconception.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/include.html"
+
+      - id: "TWIG-INCLUDES-05"
+        question: "A template exists but throws inside itself. Does `ignore missing` on the include suppress that error?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/includes"
+        concepts: ["ignore-missing", "LoaderError", "error-handling"]
+        syllabus: "Templating (Twig) → Template includes"
+        answers:
+          - value: "No — ignore missing only suppresses LoaderError for a missing template, not errors thrown while rendering an existing one"
+            correct: true
+          - value: "Yes — ignore missing swallows any error inside the include"
+            correct: false
+          - value: "Yes, but only in prod"
+            correct: false
+          - value: "It converts the error into an empty string always"
+            correct: false
+        explanation: >-
+          ignore missing guards only against the template not being found
+          (LoaderError). Once a template is loaded, any runtime/compile error inside
+          it still propagates. Treating ignore missing as a catch-all is a trap that
+          hides real bugs.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/include.html"
+
+      - id: "TWIG-INCLUDES-06"
+        question: "What does {{ include('_card.html.twig', { title: t }, with_context = false) }} do?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/includes"
+        concepts: ["include-function", "with_context", "isolation"]
+        syllabus: "Templating (Twig) → Template includes"
+        answers:
+          - value: "Renders the partial with only { title: t } (no parent context) and returns it as a string usable in an expression"
+            correct: true
+          - value: "Includes the template inline but keeps the full parent context"
+            correct: false
+          - value: "Throws because the function form does not accept with_context"
+            correct: false
+          - value: "Renders it only if the template is missing"
+            correct: false
+        explanation: >-
+          The include() function returns a string (so it composes in expressions)
+          and takes named options; with_context = false is the function-form
+          equivalent of the only keyword, isolating the partial to the passed
+          variables. Globals remain available.
+        documentation: "https://twig.symfony.com/doc/3.x/functions/include.html"
+
+      - id: "TWIG-INCLUDES-07"
+        question: "How is an included template handled by Twig internally?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/includes"
+        concepts: ["compilation", "FilesystemLoader", "not-inlined"]
+        syllabus: "Templating (Twig) → Template includes"
+        answers:
+          - value: "It is a separate compiled class, loaded via the loader and invoked at runtime — not textually inlined"
+            correct: true
+          - value: "Its source is pasted into the parent before compilation"
+            correct: false
+          - value: "It is re-parsed from disk on every render with no caching"
+            correct: false
+          - value: "It is merged into the parent's single block table"
+            correct: false
+        explanation: >-
+          The include tag compiles to a call to Twig\Template::display()/render() on
+          the sub-template, which the FilesystemLoader resolves and which is compiled
+          and cached like any other template. Includes are separate compiled classes
+          invoked at runtime, not inlined text.
+        documentation: "https://github.com/twigphp/Twig/blob/3.x/src/Loader/FilesystemLoader.php"
+
+      # =====================================================================
+      # loops-conditions.md
+      # =====================================================================
+      - id: "TWIG-LOOPS-01"
+        question: "What is loop.index on the first iteration of a for loop?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/loops-conditions"
+        concepts: ["loop-variable", "index", "for"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "1"
+            correct: true
+          - value: "0"
+            correct: false
+          - value: "null"
+            correct: false
+          - value: "-1"
+            correct: false
+        explanation: >-
+          loop.index is 1-based; loop.index0 is the 0-based counterpart.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/for.html#the-loop-variable"
+
+      - id: "TWIG-LOOPS-02"
+        question: "When does the `else` clause of a for loop execute?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/loops-conditions"
+        concepts: ["for-else", "empty", "iteration"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "When the collection is empty (zero iterations)"
+            correct: true
+          - value: "On the last item"
+            correct: false
+          - value: "On every iteration"
+            correct: false
+          - value: "When an error occurs"
+            correct: false
+        explanation: >-
+          {% for ... else ... endfor %} renders the else block only when the loop
+          produced no iterations.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/for.html#the-else-clause"
+
+      - id: "TWIG-LOOPS-03"
+        question: "How do you skip iterations in a Twig for loop?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/loops-conditions"
+        concepts: ["no-break-continue", "filter", "for-if"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "Filter the source, e.g. {% for x in items if x.active %}"
+            correct: true
+          - value: "Use {% continue %}"
+            correct: false
+          - value: "Use {% break %}"
+            correct: false
+          - value: "Call loop.skip()"
+            correct: false
+        explanation: >-
+          Twig has no break/continue by design; filter the iterable inline or use
+          an if inside the body.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/for.html"
+
+      - id: "TWIG-LOOPS-04"
+        question: "Why might loop.length and loop.last be unavailable inside a for loop?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/loops-conditions"
+        concepts: ["loop-variable", "countable", "generator"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "The iterable is not countable (e.g. a bare Generator), so Twig cannot know the total up front"
+            correct: true
+          - value: "They are only available under strict_variables"
+            correct: false
+          - value: "They never work in nested loops"
+            correct: false
+          - value: "They require the collection to be an array of objects"
+            correct: false
+        explanation: >-
+          loop.length, loop.last and loop.revindex require a countable iterable
+          (array or Countable/Traversable Twig can count). For a non-countable
+          Generator, Twig cannot determine the total without buffering, so those
+          members may be omitted; loop.index and loop.first are always available.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/for.html#the-loop-variable"
+
+      - id: "TWIG-LOOPS-05"
+        question: "Inside a nested loop, how do you access the outer loop's current index?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/loops-conditions"
+        concepts: ["loop.parent", "nested-loops", "index"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "loop.parent.loop.index"
+            correct: true
+          - value: "loop.outer.index"
+            correct: false
+          - value: "parent.loop.index"
+            correct: false
+          - value: "loop.index.parent"
+            correct: false
+        explanation: >-
+          loop.parent gives the enclosing loop's context, so loop.parent.loop.index
+          is the outer loop's 1-based index. A bare loop.index inside the inner loop
+          refers to the inner loop only.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/for.html#the-loop-variable"
+
+      - id: "TWIG-LOOPS-06"
+        question: "Which is true about the tests `is null`, `is empty`, and `is defined`?"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "twig/loops-conditions"
+        concepts: ["tests", "is-empty", "is-null"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "is empty is broadest — true for null, false, 0, '' and []; is null is only for null; is defined checks existence"
+            correct: true
+          - value: "All three are equivalent"
+            correct: false
+          - value: "is empty is true only for '' (empty string)"
+            correct: false
+          - value: "is defined is true only when the value is not null"
+            correct: false
+        explanation: >-
+          is defined tests whether the variable exists at all (undefined is not the
+          same as null); is null tests exact null; is empty is the broadest — true
+          for null, false, 0, '' and []. Use is null when you must distinguish "no
+          value" from "empty list", and combine with is defined for maybe-missing
+          variables.
+        documentation: "https://twig.symfony.com/doc/3.x/tests/empty.html"
+
+      - id: "TWIG-LOOPS-07"
+        question: "What happens with {% for x in items %}...{% else %}Empty{% endfor %} when items is null?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/loops-conditions"
+        concepts: ["null-iteration", "for-else", "null-behavior"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "Zero iterations run and the else block renders 'Empty' (no error in lenient mode)"
+            correct: true
+          - value: "A RuntimeError because you cannot iterate null"
+            correct: false
+          - value: "The loop body runs once with x = null"
+            correct: false
+          - value: "Nothing at all is rendered"
+            correct: false
+        explanation: >-
+          Iterating null in lenient mode is safe — it produces zero iterations and
+          falls through to the for...else block. That makes for...else the natural
+          guard for a possibly-null collection, so you rarely need a wrapping
+          {% if items %}.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/for.html#the-else-clause"
+
+      - id: "TWIG-LOOPS-08"
+        question: "Which loop iterates a hash by key and value?"
+        type: "code"
+        difficulty: "easy"
+        subchapter: "twig/loops-conditions"
+        concepts: ["for", "key-value", "map"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "{% for key, value in map %}"
+            correct: true
+          - value: "{% for value, key in map %} always"
+            correct: false
+          - value: "{% foreach key => value in map %}"
+            correct: false
+          - value: "{% for map as key, value %}"
+            correct: false
+        explanation: >-
+          Twig's key/value form is {% for key, value in map %} (key first). There is
+          no foreach tag and no PHP-style => or 'as' syntax in Twig loops.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/for.html"
+
+      - id: "TWIG-LOOPS-09"
+        question: "True or false: Twig provides a {% break %} tag to exit a loop early."
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "twig/loops-conditions"
+        concepts: ["no-break-continue", "for"]
+        syllabus: "Templating (Twig) → Loops and conditions"
+        answers:
+          - value: "False"
+            correct: true
+          - value: "True"
+            correct: false
+        explanation: >-
+          Twig deliberately has no break or continue tag to keep templates
+          declarative. Filter the iterable (for x in items if ...) or slice it
+          (items|slice(0, n)) to limit iterations instead.
+        documentation: "https://twig.symfony.com/doc/3.x/tags/for.html"
+
+      # =====================================================================
+      # urls.md
+      # =====================================================================
+      - id: "TWIG-URLS-01"
+        question: "What is the difference between path() and url() in Twig?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/urls"
+        concepts: ["path", "url", "relative-absolute"]
+        syllabus: "Templating (Twig) → URLs generation"
+        answers:
+          - value: "path() returns a relative URL, url() returns an absolute URL"
+            correct: true
+          - value: "url() is relative, path() is absolute"
+            correct: false
+          - value: "They are identical"
+            correct: false
+          - value: "path() only works inside controllers"
+            correct: false
+        explanation: >-
+          Both use UrlGeneratorInterface via RoutingExtension; path() uses
+          ABSOLUTE_PATH (relative) and url() uses ABSOLUTE_URL (scheme + host).
+        documentation: "https://symfony.com/doc/8.0/templates.html#linking-to-pages"
+
+      - id: "TWIG-URLS-02"
+        question: "Given route 'search' => /search, what does path('search', {q: 'x', page: 2}) produce?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/urls"
+        concepts: ["query-string", "extra-params", "path"]
+        syllabus: "Templating (Twig) → URLs generation"
+        answers:
+          - value: "/search?q=x&page=2"
+            correct: true
+          - value: "/search/x/2"
+            correct: false
+          - value: "/search (extra params are dropped)"
+            correct: false
+          - value: "An error"
+            correct: false
+        explanation: >-
+          Parameters not consumed by the route pattern are appended as the query
+          string.
+        documentation: "https://symfony.com/doc/8.0/routing.html#generating-urls"
+
+      - id: "TWIG-URLS-03"
+        question: "Which Twig extension provides path() and url()?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "twig/urls"
+        concepts: ["RoutingExtension", "UrlGenerator", "bridge"]
+        syllabus: "Templating (Twig) → URLs generation"
+        answers:
+          - value: "Symfony\\Bridge\\Twig\\Extension\\RoutingExtension"
+            correct: true
+          - value: "Twig\\Extension\\CoreExtension"
+            correct: false
+          - value: "Symfony\\Bridge\\Twig\\Extension\\AssetExtension"
+            correct: false
+          - value: "Symfony\\Bridge\\Twig\\Extension\\HttpKernelExtension"
+            correct: false
+        explanation: >-
+          RoutingExtension wraps the UrlGeneratorInterface and reads the
+          RequestContext to build relative and absolute URLs.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Bridge/Twig/Extension/RoutingExtension.php"
+
+      - id: "TWIG-URLS-04"
+        question: "You are building an HTML email template with a link back to the site. Which function should you use?"
+        type: "scenario"
+        difficulty: "medium"
+        subchapter: "twig/urls"
+        concepts: ["url", "absolute", "email"]
+        syllabus: "Templating (Twig) → URLs generation"
+        answers:
+          - value: "url() — an email needs an absolute URL (scheme + host); path() yields a relative link that breaks in mail clients"
+            correct: true
+          - value: "path() — it is shorter and mail clients resolve it against the site"
+            correct: false
+          - value: "asset() — it produces the right host for emails"
+            correct: false
+          - value: "Either works identically in an email"
+            correct: false
+        explanation: >-
+          When a link leaves the page (emails, RSS, canonical tags, redirects
+          consumed elsewhere) it must be absolute, so use url(). A relative path()
+          link has no host and breaks once opened in a mail client. asset() is for
+          static files, not routes.
+        documentation: "https://symfony.com/doc/8.0/templates.html#linking-to-pages"
+
+      - id: "TWIG-URLS-05"
+        question: "path('article_show') is called but the route requires a {slug}. What happens at render time?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "twig/urls"
+        concepts: ["MissingMandatoryParametersException", "required-params", "error"]
+        syllabus: "Templating (Twig) → URLs generation"
+        answers:
+          - value: "A MissingMandatoryParametersException is thrown"
+            correct: true
+          - value: "The slug defaults to an empty string and the URL renders"
+            correct: false
+          - value: "The link is silently omitted"
+            correct: false
+          - value: "It returns /article_show as a literal"
+            correct: false
+        explanation: >-
+          The generator throws MissingMandatoryParametersException when a required
+          route parameter is not supplied. (An unknown route name instead throws
+          RouteNotFoundException.) Both surface at render time, not silently.
+        documentation: "https://symfony.com/doc/8.0/routing.html#generating-urls"
+
+      - id: "TWIG-URLS-06"
+        question: "Which UrlGenerator reference types back path() and url() respectively?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/urls"
+        concepts: ["reference-type", "ABSOLUTE_PATH", "ABSOLUTE_URL"]
+        syllabus: "Templating (Twig) → URLs generation"
+        answers:
+          - value: "path() => ABSOLUTE_PATH; url() => ABSOLUTE_URL"
+            correct: true
+          - value: "path() => RELATIVE_PATH; url() => NETWORK_PATH"
+            correct: false
+          - value: "Both use ABSOLUTE_URL, differing only in caching"
+            correct: false
+          - value: "path() => ABSOLUTE_URL; url() => ABSOLUTE_PATH"
+            correct: false
+        explanation: >-
+          RoutingExtension calls UrlGenerator::generate() with ABSOLUTE_PATH for
+          path() (a root-relative /path) and ABSOLUTE_URL for url() (scheme + host +
+          path). The generator reads the RequestContext to build the host for
+          absolute URLs.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Bridge/Twig/Extension/RoutingExtension.php"
+
+      - id: "TWIG-URLS-07"
+        question: "Which snippet builds a 'next page' link for the current route, incrementing page?"
+        type: "code"
+        difficulty: "hard"
+        subchapter: "twig/urls"
+        concepts: ["current_route", "merge", "app-global"]
+        syllabus: "Templating (Twig) → URLs generation"
+        answers:
+          - value: "path(app.current_route, app.current_route_parameters|merge({ page: page + 1 }))"
+            correct: true
+          - value: "path(app.request.uri, { page: page + 1 })"
+            correct: false
+          - value: "url(app.route, { page: page + 1 })"
+            correct: false
+          - value: "path('current', app.params + { page: page + 1 })"
+            correct: false
+        explanation: >-
+          app.current_route and app.current_route_parameters expose the active route
+          and its params; merging a new page value onto them and passing to path()
+          rebuilds the current URL with one changed parameter. app.route/app.params
+          are not real members, and + does not merge hashes (~ /merge do).
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-app-global-variable"
+
+      # =====================================================================
+      # controller-rendering.md
+      # =====================================================================
+      - id: "TWIG-RENDER-01"
+        question: "How does render(controller('C::m')) execute the controller?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "twig/controller-rendering"
+        concepts: ["inline-fragment", "sub-request", "httpkernel"]
+        syllabus: "Templating (Twig) → Controller rendering"
+        answers:
+          - value: "As a sub-request through HttpKernel (inline fragment)"
+            correct: true
+          - value: "As a plain static method call with no request"
+            correct: false
+          - value: "As an HTTP redirect"
+            correct: false
+          - value: "As a console command"
+            correct: false
+        explanation: >-
+          The InlineFragmentRenderer issues a real HttpKernel sub-request, so the
+          kernel events run again for the fragment.
+        documentation: "https://symfony.com/doc/8.0/templates.html#embedding-controllers"
+
+      - id: "TWIG-RENDER-03"
+        question: "Which service selects the fragment renderer for render()/render_esi()?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/controller-rendering"
+        concepts: ["FragmentHandler", "FragmentRenderer", "strategy"]
+        syllabus: "Templating (Twig) → Controller rendering"
+        answers:
+          - value: "Symfony\\Component\\HttpKernel\\Fragment\\FragmentHandler"
+            correct: true
+          - value: "Symfony\\Component\\Routing\\Generator\\UrlGenerator"
+            correct: false
+          - value: "Twig\\Extension\\EscaperExtension"
+            correct: false
+          - value: "Symfony\\Bridge\\Twig\\AppVariable"
+            correct: false
+        explanation: >-
+          HttpKernelExtension delegates to FragmentHandler, which picks a
+          FragmentRendererInterface (inline, esi, hinclude) by strategy name.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpKernel/Fragment/FragmentHandler.php"
+
+      - id: "TWIG-RENDER-04"
+        question: "A sidebar just needs variables the parent already has. include or render(controller())?"
+        type: "scenario"
+        difficulty: "medium"
+        subchapter: "twig/controller-rendering"
+        concepts: ["include-vs-render", "performance", "sub-request"]
+        syllabus: "Templating (Twig) → Controller rendering"
+        answers:
+          - value: "include — it is the cheapest option when no extra logic/data is needed"
+            correct: true
+          - value: "render(controller()) — always prefer embedding controllers"
+            correct: false
+          - value: "render_esi — fragments should always be cached separately"
+            correct: false
+          - value: "render_hinclude — load everything asynchronously by default"
+            correct: false
+        explanation: >-
+          Each inline embed is a real sub-request with its own overhead. If the
+          fragment only needs data you already have, a plain include is far cheaper.
+          Reserve render(controller()) for fragments that need their own
+          services/data/cache.
+        documentation: "https://symfony.com/doc/8.0/templates.html#embedding-controllers"
+
+      - id: "TWIG-RENDER-05"
+        question: "What does render_hinclude() do differently from inline rendering?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "twig/controller-rendering"
+        concepts: ["hinclude", "async", "javascript"]
+        syllabus: "Templating (Twig) → Controller rendering"
+        answers:
+          - value: "It emits a placeholder that the browser resolves asynchronously via JavaScript"
+            correct: true
+          - value: "It renders the fragment inline but caches it in the profiler"
+            correct: false
+          - value: "It always requires a reverse proxy"
+            correct: false
+          - value: "It renders nothing until the page reloads"
+            correct: false
+        explanation: >-
+          HIncludeFragmentRenderer outputs a placeholder tag resolved by the browser
+          with JavaScript, so the main page renders immediately and the fragment
+          loads asynchronously afterwards. Inline instead blocks on a synchronous
+          sub-request.
+        documentation: "https://symfony.com/doc/8.0/http_cache/esi.html"
+
+      - id: "TWIG-RENDER-06"
+        question: "What is true about kernel events when an inline fragment is rendered?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/controller-rendering"
+        concepts: ["sub-request", "kernel-events", "lifecycle"]
+        syllabus: "Templating (Twig) → Controller rendering"
+        answers:
+          - value: "The full request lifecycle runs again for the sub-request (kernel.request, kernel.controller, kernel.response, etc.)"
+            correct: true
+          - value: "No events fire because it is an internal call"
+            correct: false
+          - value: "Only kernel.response fires for the fragment"
+            correct: false
+          - value: "The parent request's events are re-dispatched for the fragment"
+            correct: false
+        explanation: >-
+          Inline rendering calls HttpKernel::handle(..., SUB_REQUEST), so the whole
+          listener chain (request, controller, response) runs independently for the
+          fragment. The sub-request has its own Request object; parent attributes are
+          not automatically shared.
+        documentation: "https://symfony.com/doc/8.0/components/http_kernel.html#handling-requests"
+
+      - id: "TWIG-RENDER-08"
+        question: "By default, can a browser hit an embedded controller's fragment URL directly?"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "twig/controller-rendering"
+        concepts: ["fragments", "signed-url", "security"]
+        syllabus: "Templating (Twig) → Controller rendering"
+        answers:
+          - value: "No — embedded controllers are exposed to direct URLs only when fragments are enabled, and the URL is signed"
+            correct: true
+          - value: "Yes — every embedded controller has a public URL automatically"
+            correct: false
+          - value: "Yes, but only in dev"
+            correct: false
+          - value: "No, direct fragment URLs are impossible in Symfony"
+            correct: false
+        explanation: >-
+          Inline embedding uses internal sub-requests, not public URLs. Direct
+          fragment access requires enabling framework.fragments, and Symfony signs
+          the fragment URL (URI signer) so attackers cannot forge arbitrary
+          controller calls. Assuming embeds are publicly routable is a security trap.
+        documentation: "https://symfony.com/doc/8.0/http_cache/esi.html"
+
+      # =====================================================================
+      # translations.md
+      # =====================================================================
+      - id: "TWIG-TRANS-01"
+        question: "What is the argument order of the `trans` filter?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "twig/translations"
+        concepts: ["trans", "signature", "domain"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        answers:
+          - value: "(parameters, domain, locale)"
+            correct: true
+          - value: "(domain, parameters, locale)"
+            correct: false
+          - value: "(locale, domain, parameters)"
+            correct: false
+          - value: "(parameters, locale, domain)"
+            correct: false
+        explanation: >-
+          The signature is message|trans(parameters = {}, domain = 'messages',
+          locale = null).
+        documentation: "https://symfony.com/doc/8.0/translation.html#translations-in-templates"
+
+      - id: "TWIG-TRANS-02"
+        question: "How do you pluralize a message in Symfony 8 templates?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/translations"
+        concepts: ["ICU", "plural", "transchoice-removed"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        answers:
+          - value: "Use ICU MessageFormat {count, plural, ...} in a +intl-icu domain"
+            correct: true
+          - value: "Use the removed transchoice() function"
+            correct: false
+          - value: "Use the |plural filter"
+            correct: false
+          - value: "Use a {% pluralize %} tag"
+            correct: false
+        explanation: >-
+          transchoice was removed; pluralization uses ICU MessageFormat, which is
+          applied to catalogues whose domain ends with +intl-icu.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html"
+
+      - id: "TWIG-TRANS-03"
+        question: "A translation key has no entry for the current locale and no fallback. What is rendered?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/translations"
+        concepts: ["missing-key", "fallback", "translator"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        answers:
+          - value: "The key string itself"
+            correct: true
+          - value: "An empty string"
+            correct: false
+          - value: "A 500 error"
+            correct: false
+          - value: "null"
+            correct: false
+        explanation: >-
+          The translator returns the untranslated message id when no translation
+          is found.
+        documentation: "https://symfony.com/doc/8.0/translation.html"
+
+      - id: "TWIG-TRANS-04"
+        question: "What replaced the removed transchoice() for count-based messages?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/translations"
+        concepts: ["transchoice-removed", "ICU", "plural"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        answers:
+          - value: "ICU MessageFormat plural syntax in a +intl-icu domain"
+            correct: true
+          - value: "The |transchoice filter, which is still available"
+            correct: false
+          - value: "The trans filter's fourth 'count' argument"
+            correct: false
+          - value: "A dedicated Pluralizer service you call in the controller"
+            correct: false
+        explanation: >-
+          Both transchoice() and the |transchoice filter were removed. Pluralization
+          is now expressed with ICU MessageFormat ({count, plural, one{...}
+          other{...}}) in a +intl-icu domain. trans has no separate count argument —
+          you pass count as an ICU parameter.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html"
+
+      - id: "TWIG-TRANS-05"
+        question: "Which catalogue file name enables ICU MessageFormat parsing for English?"
+        type: "config"
+        difficulty: "hard"
+        subchapter: "twig/translations"
+        concepts: ["intl-icu", "domain-suffix", "catalogue"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        answers:
+          - value: "messages+intl-icu.en.yaml"
+            correct: true
+          - value: "messages.icu.en.yaml"
+            correct: false
+          - value: "messages.en.icu.yaml"
+            correct: false
+          - value: "icu-messages.en.yaml"
+            correct: false
+        explanation: >-
+          A domain suffixed +intl-icu (e.g. messages+intl-icu.en.yaml) is parsed with
+          the IntlFormatter, unlocking plural/select and locale-aware formatting.
+          Putting ICU syntax in a plain messages.en.yaml file makes the braces render
+          literally.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html"
+
+      - id: "TWIG-TRANS-06"
+        question: "After {% trans_default_domain 'admin' %}, what does {{ 'dashboard.title'|trans }} use?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/translations"
+        concepts: ["trans_default_domain", "domain", "filter"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        answers:
+          - value: "The 'admin' domain, because trans_default_domain sets it for the rest of the template"
+            correct: true
+          - value: "The 'messages' domain, since the filter did not name one"
+            correct: false
+          - value: "It errors because a domain is required"
+            correct: false
+          - value: "The 'dashboard' domain, inferred from the key prefix"
+            correct: false
+        explanation: >-
+          {% trans_default_domain 'admin' %} changes the default domain for the
+          remainder of the template, so a trans call without an explicit domain uses
+          'admin'. Domains are never inferred from the key's dotted prefix.
+        documentation: "https://symfony.com/doc/8.0/translation.html#translations-in-templates"
+
+      - id: "TWIG-TRANS-07"
+        question: "For the ICU message '{count, plural, =0 {none} one {# item} other {# items}}', what does count=1 render?"
+        type: "code"
+        difficulty: "hard"
+        subchapter: "twig/translations"
+        concepts: ["ICU", "plural", "cldr-categories"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        answers:
+          - value: "1 item"
+            correct: true
+          - value: "# item"
+            correct: false
+          - value: "one item"
+            correct: false
+          - value: "none"
+            correct: false
+        explanation: >-
+          count=1 matches the CLDR 'one' category in English, and # inside the branch
+          is replaced by the number, giving '1 item'. # prints the value (not a
+          literal hash), 'one' is a category label not output, and =0 only matches the
+          exact value 0.
+        documentation: "https://symfony.com/doc/8.0/reference/formats/message_format.html"
+
+      - id: "TWIG-TRANS-08"
+        question: "Which service does the Twig trans filter ultimately call?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/translations"
+        concepts: ["TranslationExtension", "TranslatorInterface", "catalogue"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        answers:
+          - value: "Symfony\\Contracts\\Translation\\TranslatorInterface::trans() (via TranslationExtension)"
+            correct: true
+          - value: "Twig\\Extension\\CoreExtension::translate()"
+            correct: false
+          - value: "Symfony\\Component\\Intl\\Locale directly"
+            correct: false
+          - value: "Symfony\\Bridge\\Twig\\AppVariable::trans()"
+            correct: false
+        explanation: >-
+          TranslationExtension provides the trans filter/tag and delegates to
+          TranslatorInterface::trans(), which loads catalogues, resolves the message,
+          substitutes parameters, and runs ICU messages through the IntlFormatter.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Bridge/Twig/Extension/TranslationExtension.php"
+
+      # =====================================================================
+      # interpolation.md
+      # =====================================================================
+      - id: "TWIG-INTERP-01"
+        question: "Where does #{...} string interpolation work in Twig?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/interpolation"
+        concepts: ["interpolation", "double-quotes", "lexer"]
+        syllabus: "Templating (Twig) → String interpolation"
+        answers:
+          - value: "Only inside double-quoted strings"
+            correct: true
+          - value: "Inside any string literal"
+            correct: false
+          - value: "Only inside single-quoted strings"
+            correct: false
+          - value: "Only inside {% %} tags"
+            correct: false
+        explanation: >-
+          The lexer only interpolates #{...} within double-quoted strings; single
+          quotes render the text literally.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#string-interpolation"
+
+      - id: "TWIG-INTERP-02"
+        question: "What is the result of {{ 1 + 2 ~ 3 }}?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/interpolation"
+        concepts: ["precedence", "concatenation", "tilde"]
+        syllabus: "Templating (Twig) → String interpolation"
+        answers:
+          - value: "\"33\""
+            correct: true
+          - value: "\"123\""
+            correct: false
+          - value: "6"
+            correct: false
+          - value: "\"15\""
+            correct: false
+        explanation: >-
+          + binds tighter than ~, so (1 + 2) ~ 3 => 3 ~ 3 => the string "33".
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#other-operators"
+
+      - id: "TWIG-INTERP-03"
+        question: "Which filter applies sprintf-style formatting in Twig?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/interpolation"
+        concepts: ["format", "sprintf", "filter"]
+        syllabus: "Templating (Twig) → String interpolation"
+        answers:
+          - value: "format"
+            correct: true
+          - value: "sprintf"
+            correct: false
+          - value: "printf"
+            correct: false
+          - value: "interpolate"
+            correct: false
+        explanation: >-
+          The format filter wraps vsprintf, e.g. \"%s scored %d\"|format(a, b).
+        documentation: "https://twig.symfony.com/doc/3.x/filters/format.html"
+
+      - id: "TWIG-INTERP-04"
+        question: "Given {% set name = 'Ada' %}, what does {{ 'Hi #{name}' }} render?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/interpolation"
+        concepts: ["single-quotes", "literal", "interpolation"]
+        syllabus: "Templating (Twig) → String interpolation"
+        answers:
+          - value: "Hi #{name} — single quotes are literal, so no interpolation happens"
+            correct: true
+          - value: "Hi Ada — interpolation works in any string"
+            correct: false
+          - value: "An error about #{ in a single-quoted string"
+            correct: false
+          - value: "Hi  — the #{name} is stripped"
+            correct: false
+        explanation: >-
+          Interpolation with #{...} works only in double-quoted strings. In a
+          single-quoted literal the sequence is printed verbatim, so you get the raw
+          text 'Hi #{name}'. Use double quotes ("Hi #{name}") for interpolation.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#string-interpolation"
+
+      - id: "TWIG-INTERP-05"
+        question: "What are the results of {{ \"1\" + \"2\" }} and {{ \"1\" ~ \"2\" }}?"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "twig/interpolation"
+        concepts: ["plus-vs-tilde", "concatenation", "addition"]
+        syllabus: "Templating (Twig) → String interpolation"
+        answers:
+          - value: "3 and \"12\" — + is numeric addition, ~ is string concatenation"
+            correct: true
+          - value: "\"12\" and \"12\" — both concatenate"
+            correct: false
+          - value: "3 and 3 — both add numerically"
+            correct: false
+          - value: "An error, because + cannot be used on strings"
+            correct: false
+        explanation: >-
+          In Twig, + is arithmetic addition (numeric strings are coerced), so
+          "1" + "2" is 3. ~ concatenates after casting operands to string, so
+          "1" ~ "2" is "12". Using + to "join" strings is a classic mistake.
+        documentation: "https://twig.symfony.com/doc/3.x/templates.html#other-operators"
+
+      - id: "TWIG-INTERP-06"
+        question: "How does Twig implement #{...} interpolation internally?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/interpolation"
+        concepts: ["lexer", "compile-to-concat", "expression"]
+        syllabus: "Templating (Twig) → String interpolation"
+        answers:
+          - value: "It is a lexer feature: #{expr} in a double-quoted string is tokenised and compiled into ~ concatenation"
+            correct: true
+          - value: "It is a runtime str_replace over the rendered output"
+            correct: false
+          - value: "It calls PHP's built-in string interpolation on the template"
+            correct: false
+          - value: "It is a filter applied after escaping"
+            correct: false
+        explanation: >-
+          Inside a "..." string the lexer detects #{, tokenises the embedded
+          expression, and the parser compiles the whole literal into a ~ (string
+          concatenation) chain — so "a #{x} b" becomes 'a ' ~ x ~ ' b'. It has
+          nothing to do with PHP's own interpolation.
+        documentation: "https://github.com/twigphp/Twig/blob/3.x/src/Lexer.php"
+
+      - id: "TWIG-INTERP-07"
+        question: "Which filter performs keyed placeholder substitution like {{ '%who%'|replace({'%who%': name}) }}?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/interpolation"
+        concepts: ["replace", "substitution", "filter"]
+        syllabus: "Templating (Twig) → String interpolation"
+        answers:
+          - value: "replace"
+            correct: true
+          - value: "format"
+            correct: false
+          - value: "substitute"
+            correct: false
+          - value: "translate"
+            correct: false
+        explanation: >-
+          The replace filter takes a hash of search => replacement pairs and does
+          keyed substitution, unlike format which uses positional sprintf
+          placeholders. Translation strings commonly use this %name% placeholder
+          style.
+        documentation: "https://twig.symfony.com/doc/3.x/filters/replace.html"
+
+      # =====================================================================
+      # assets.md
+      # =====================================================================
+      - id: "TWIG-ASSETS-01"
+        question: "What does asset('css/app.css') return?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/assets"
+        concepts: ["asset", "public-path", "versioning"]
+        syllabus: "Templating (Twig) → Assets management"
+        answers:
+          - value: "A public URL/path (relative to public/) with base path and version applied"
+            correct: true
+          - value: "A route-generated URL"
+            correct: false
+          - value: "The file's contents"
+            correct: false
+          - value: "An absolute filesystem path"
+            correct: false
+        explanation: >-
+          asset() resolves a path relative to public/ through the
+          Symfony\Component\Asset\Packages service, applying base path and
+          versioning.
+        documentation: "https://symfony.com/doc/8.0/templates.html#linking-to-css-and-javascript-assets"
+
+      - id: "TWIG-ASSETS-02"
+        question: "What is the purpose of asset versioning?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/assets"
+        concepts: ["versioning", "cache-busting"]
+        syllabus: "Templating (Twig) → Assets management"
+        answers:
+          - value: "Cache busting so browsers refetch changed files"
+            correct: true
+          - value: "Access control for static files"
+            correct: false
+          - value: "Minifying assets"
+            correct: false
+          - value: "Matching routes"
+            correct: false
+        explanation: >-
+          Versioning changes the URL when a file changes (static version or a JSON
+          manifest of content hashes) so clients do not serve a stale cached copy.
+        documentation: "https://symfony.com/doc/8.0/frontend.html"
+
+      - id: "TWIG-ASSETS-03"
+        question: "Which build tools are OUT of scope when only using asset()?"
+        type: "trap"
+        difficulty: "easy"
+        subchapter: "twig/assets"
+        concepts: ["scope", "assetmapper", "encore"]
+        syllabus: "Templating (Twig) → Assets management"
+        answers:
+          - value: "AssetMapper and Webpack Encore"
+            correct: true
+          - value: "The Routing component"
+            correct: false
+          - value: "The Translation component"
+            correct: false
+          - value: "The Twig EscaperExtension"
+            correct: false
+        explanation: >-
+          asset() only resolves the final public path/version. Bundling and
+          hashing are done by AssetMapper or Webpack Encore, which are not covered
+          here.
+        documentation: "https://symfony.com/doc/8.0/components/asset.html"
+
+      - id: "TWIG-ASSETS-04"
+        question: "Which service does the Twig asset() function delegate to?"
+        type: "internals"
+        difficulty: "medium"
+        subchapter: "twig/assets"
+        concepts: ["AssetExtension", "Packages", "version-strategy"]
+        syllabus: "Templating (Twig) → Assets management"
+        answers:
+          - value: "Symfony\\Component\\Asset\\Packages"
+            correct: true
+          - value: "Symfony\\Component\\Routing\\Generator\\UrlGenerator"
+            correct: false
+          - value: "Symfony\\Contracts\\Translation\\TranslatorInterface"
+            correct: false
+          - value: "Symfony\\Component\\HttpKernel\\Fragment\\FragmentHandler"
+            correct: false
+        explanation: >-
+          AssetExtension wraps the Packages service. Each package pairs a base
+          path/URL with a VersionStrategyInterface (Empty, Static, or
+          JsonManifest), and Packages::getUrl() applies the version.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/Asset/Packages.php"
+
+      - id: "TWIG-ASSETS-05"
+        question: "How do you point image assets at a CDN while CSS stays local?"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "twig/assets"
+        concepts: ["named-packages", "cdn", "base_urls"]
+        syllabus: "Templating (Twig) → Assets management"
+        answers:
+          - value: "Define a named package with base_urls and call asset('img/x.png', 'cdn')"
+            correct: true
+          - value: "Hard-code the CDN URL in the template"
+            correct: false
+          - value: "Use url('cdn', {path: 'img/x.png'})"
+            correct: false
+          - value: "Set framework.assets.cdn: true"
+            correct: false
+        explanation: >-
+          framework.assets.packages lets you declare a named package (e.g. cdn with
+          base_urls). asset('img/x.png', 'cdn') uses that package while the default
+          package still serves CSS locally. There is no framework.assets.cdn flag.
+        documentation: "https://symfony.com/doc/8.0/components/asset.html"
+
+      - id: "TWIG-ASSETS-06"
+        question: "With a JSON manifest configured, what does asset('app.css') resolve to?"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "twig/assets"
+        concepts: ["JsonManifestVersionStrategy", "hashed-name", "manifest"]
+        syllabus: "Templating (Twig) → Assets management"
+        answers:
+          - value: "The content-hashed name looked up in manifest.json (e.g. app.7f3c.css), not the literal path"
+            correct: true
+          - value: "The literal /app.css path with ?v appended"
+            correct: false
+          - value: "An error if app.css is not physically present"
+            correct: false
+          - value: "The manifest.json file itself"
+            correct: false
+        explanation: >-
+          JsonManifestVersionStrategy maps the logical name to its hashed filename
+          from manifest.json, so asset('app.css') returns the resolved hashed path.
+          Expecting the literal path with a ?v query (that is StaticVersionStrategy)
+          is the trap.
+        documentation: "https://symfony.com/doc/8.0/components/asset.html"
+
+      - id: "TWIG-ASSETS-07"
+        question: "True or false: you should use asset() to generate a link to a route-controlled page."
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/assets"
+        concepts: ["asset-vs-path", "routes", "static-files"]
+        syllabus: "Templating (Twig) → Assets management"
+        answers:
+          - value: "False — asset() is for static files under public/; use path()/url() for routes"
+            correct: true
+          - value: "True — asset() works for both routes and files"
+            correct: false
+        explanation: >-
+          asset() only resolves a public file path (with base path + version); it
+          does not know about routes. Route-controlled URLs come from path()/url()
+          via the RoutingExtension. Swapping the two is a common confusion.
+        documentation: "https://symfony.com/doc/8.0/templates.html#linking-to-css-and-javascript-assets"
+
+      # =====================================================================
+      # debugging.md
+      # =====================================================================
+      - id: "TWIG-DEBUG-01"
+        question: "What does {{ dump() }} with no arguments do?"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "twig/debugging"
+        concepts: ["dump", "context", "vardumper"]
+        syllabus: "Templating (Twig) → Debugging variables"
+        answers:
+          - value: "Dumps all variables available in the current template context"
+            correct: true
+          - value: "Dumps nothing"
+            correct: false
+          - value: "Throws an exception"
+            correct: false
+          - value: "Dumps only the app global"
+            correct: false
+        explanation: >-
+          Called with no arguments, dump() outputs the entire render context (all
+          passed variables plus globals).
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-dump-twig-utilities"
+
+      - id: "TWIG-DEBUG-02"
+        question: "Why does dump() error in the prod environment?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "twig/debugging"
+        concepts: ["dump", "debug-mode", "DumpExtension"]
+        syllabus: "Templating (Twig) → Debugging variables"
+        answers:
+          - value: "The DumpExtension is only registered in debug mode"
+            correct: true
+          - value: "It is a syntax error"
+            correct: false
+          - value: "VarDumper is never installed"
+            correct: false
+          - value: "It has been deprecated"
+            correct: false
+        explanation: >-
+          The dump function/tag come from the debug-only DumpExtension (backed by
+          VarDumper); in prod the function is undefined, so leftover dumps throw.
+        documentation: "https://symfony.com/doc/8.0/components/var_dumper.html"
+
+      - id: "TWIG-DEBUG-03"
+        question: "What is the difference between {{ dump(x) }} and {% dump x %}?"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "twig/debugging"
+        concepts: ["dump-function", "dump-tag", "collector"]
+        syllabus: "Templating (Twig) → Debugging variables"
+        answers:
+          - value: "The function prints inline; the tag sends data to the collector without injecting markup"
+            correct: true
+          - value: "They are identical"
+            correct: false
+          - value: "The tag works in prod, the function does not"
+            correct: false
+          - value: "The function only works in prod"
+            correct: false
+        explanation: >-
+          The dump() function outputs where called; the {% dump %} tag routes the
+          data to the profiler/toolbar without adding markup to the page.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-dump-twig-utilities"
+
+      - id: "TWIG-DEBUG-04"
+        question: "What gives Symfony's dump() its rich, collapsible HTML output rather than plain var_dump?"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "twig/debugging"
+        concepts: ["DumpExtension", "VarDumper", "VarCloner"]
+        syllabus: "Templating (Twig) → Debugging variables"
+        answers:
+          - value: "Symfony's DumpExtension backed by VarDumper (VarCloner + HtmlDumper), replacing Twig's plain DebugExtension"
+            correct: true
+          - value: "Twig's core DebugExtension already produces collapsible HTML"
+            correct: false
+          - value: "PHP's native var_dump() with an ini setting"
+            correct: false
+          - value: "The Profiler rewrites var_dump output"
+            correct: false
+        explanation: >-
+          Twig core ships DebugExtension with a plain var_dump-based dump(). Symfony
+          augments it with DumpExtension wired to VarDumper (VarCloner clones the
+          variable, HtmlDumper renders collapsible, syntax-highlighted output and
+          routes dumps to the toolbar). Cloning first also makes dumping large graphs
+          safe (depth-limited).
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Bridge/Twig/Extension/DumpExtension.php"
+
+      - id: "TWIG-DEBUG-05"
+        question: "You add {% dump items %} but see nothing in the page HTML. Why?"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "twig/debugging"
+        concepts: ["dump-tag", "no-markup", "toolbar"]
+        syllabus: "Templating (Twig) → Debugging variables"
+        answers:
+          - value: "The tag form intentionally injects no page markup; it sends data to the collector/toolbar"
+            correct: true
+          - value: "The tag only works in prod"
+            correct: false
+          - value: "items must be a scalar for {% dump %} to work"
+            correct: false
+          - value: "{% dump %} was removed; only dump() exists"
+            correct: false
+        explanation: >-
+          Unlike the dump() function, the {% dump %} tag does not print inline — by
+          design it routes the data to the dump destination (profiler/toolbar) so it
+          does not pollute the page. Look in the web debug toolbar, not the page
+          source.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-dump-twig-utilities"
+
+      - id: "TWIG-DEBUG-06"
+        question: "A deploy fails with 'Unknown \"dump\" function' on a page. What is the cause and fix?"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "twig/debugging"
+        concepts: ["dump", "prod", "leftover-debug"]
+        syllabus: "Templating (Twig) → Debugging variables"
+        answers:
+          - value: "A stray {{ dump() }} left in a template; dump is undefined in prod, so remove it"
+            correct: true
+          - value: "VarDumper is missing from require-dev; move it to require"
+            correct: false
+          - value: "The Twig cache is stale; clear it and dump will work in prod"
+            correct: false
+          - value: "dump was renamed in Symfony 8; use var_dump instead"
+            correct: false
+        explanation: >-
+          dump tooling is registered only in debug mode, so a leftover dump() in a
+          committed template throws 'Unknown "dump" function' in prod. The fix is to
+          remove debug dumps before deploy (use logging/profiler in non-prod envs) —
+          not to enable the extension in production.
+        documentation: "https://symfony.com/doc/8.0/components/var_dumper.html"
+
+  - name: "Twig — Multiple Choice Drills"
+    questions:
+      - id: "TWIG-MC-01"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "twig/syntax"
+        concepts: ["delimiters", "floor-division", "filter-precedence"]
+        syllabus: "Templating (Twig) → Twig syntax"
+        question: "Which of the following statements are true about Twig syntax? (select all that apply)"
+        answers:
+          - value: "{{ }} prints (and escapes) a value, {% %} executes logic without printing, {# #} is a comment"
+            correct: true
+          - value: "// performs floor division, so {{ 7 // 2 }} outputs 3"
+            correct: true
+          - value: "Filters bind tighter than arithmetic: {{ 1 + 2|abs }} is evaluated as 1 + (2|abs)"
+            correct: true
+          - value: "{% %} statements also print their result into the output"
+            correct: false
+          - value: "{% spaceless %} is still the recommended tag for stripping whitespace"
+            correct: false
+        explanation: >-
+          The three delimiters split cleanly into print/do/comment: only {{ }}
+          produces (escaped) output while {% %} never prints. // is floor division
+          (7 // 2 gives 3, unlike / which yields a float), and filters have higher
+          precedence than arithmetic operators, so 1 + 2|abs applies abs to 2 first.
+          The standalone {% spaceless %} tag no longer exists — the modern form is
+          {% apply spaceless %}.
+        documentation: "https://symfony.com/doc/8.0/templates.html#twig-templating-language"
+
+      - id: "TWIG-MC-02"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "twig/auto-escaping"
+        concepts: ["escaping-strategy", "file-extension", "raw", "print-time"]
+        syllabus: "Templating (Twig) → Auto escaping"
+        question: "Which statements about Twig output escaping in Symfony are correct? (select all that apply)"
+        answers:
+          - value: "The default escaping strategy is chosen from the template file extension, so a .txt.twig template escapes nothing"
+            correct: true
+          - value: "Escaping is applied when a value is printed with {{ }}, not when it is assigned with {% set %}"
+            correct: true
+          - value: "|raw and {% autoescape false %} disable protection, so they must only wrap trusted content"
+            correct: true
+          - value: "The html_attr strategy is just an alias of html and produces identical output"
+            correct: false
+          - value: "All templates always use the html strategy regardless of their extension"
+            correct: false
+        explanation: >-
+          The auto-escaping context is derived from the file extension (html, js,
+          css, url, html_attr are available), which is why a .txt.twig template gets
+          no escaping at all — it is not a fixed html default. Escaping happens at
+          print time via the escaper, and |raw / {% autoescape false %} switch the
+          protection off entirely, making them XSS holes for untrusted data. The
+          html_attr strategy is a stricter encoder than html, not an alias.
+        documentation: "https://symfony.com/doc/8.0/templates.html#output-escaping"
+
+      - id: "TWIG-MC-03"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "twig/inheritance"
+        concepts: ["extends", "use", "parent"]
+        syllabus: "Templating (Twig) → Template inheritance"
+        question: "Which statements about Twig template inheritance are true? (select all that apply)"
+        answers:
+          - value: "A template can extend exactly one parent, but can pull in blocks from many templates with {% use %}"
+            correct: true
+          - value: "A child template that extends a parent cannot output markup outside of blocks"
+            correct: true
+          - value: "parent() inside a block renders the parent template's version of that block"
+            correct: true
+          - value: "A template may list several parents in a single {% extends %} tag to combine layouts"
+            correct: false
+          - value: "{% use %} sets the referenced template as an additional parent for the hierarchy"
+            correct: false
+        explanation: >-
+          Inheritance is single and vertical: one parent per template, with blocks as
+          the overridable holes, and any child markup outside blocks is invalid.
+          parent() extends rather than replaces a block by rendering the parent's
+          version. {% use %} is horizontal reuse — it imports blocks only and does
+          not set a parent, and {% extends %} accepts a single parent, never several
+          to combine.
+        documentation: "https://symfony.com/doc/8.0/templates.html#template-inheritance-and-layouts"
+
+      - id: "TWIG-MC-04"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "twig/includes"
+        concepts: ["include-context", "only", "ignore-missing"]
+        syllabus: "Templating (Twig) → Template includes"
+        question: "Which statements about {{ include() }} in Twig are correct? (select all that apply)"
+        answers:
+          - value: "Without the only keyword, the included template inherits the whole context of the parent template"
+            correct: true
+          - value: "With only, the local context is isolated, but the app global variable is still available"
+            correct: true
+          - value: "ignore missing skips a missing template but does not swallow errors raised inside an existing template"
+            correct: true
+          - value: "include can override blocks defined in the included template"
+            correct: false
+          - value: "Passing a list of templates renders every template in the list that exists"
+            correct: false
+        explanation: >-
+          By default the full parent context is merged into the include; only
+          isolates the local variables while globals such as app remain accessible.
+          ignore missing only prevents the error for a template that does not exist —
+          exceptions thrown inside the included template still propagate. Overriding
+          blocks is the job of {% embed %}, not include, and a template list renders
+          only the first template that exists.
+        documentation: "https://symfony.com/doc/8.0/templates.html#including-templates"
+
+      - id: "TWIG-MC-05"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "twig/globals"
+        concepts: ["app-variable", "app.user", "flashes", "session"]
+        syllabus: "Templating (Twig) → Global variables"
+        question: "Which statements about the app global variable are true? (select all that apply)"
+        answers:
+          - value: "app.user is null for anonymous/unauthenticated requests, so templates must not assume it exists"
+            correct: true
+          - value: "Reading app.flashes consumes the flash messages, so they are gone after being displayed"
+            correct: true
+          - value: "Accessing app.session can start the session as a side effect"
+            correct: true
+          - value: "app.environment exposes the operating-system environment variables"
+            correct: false
+          - value: "The app global can never be shadowed by a local template variable"
+            correct: false
+        explanation: >-
+          app is an AppVariable instance: app.user is null when nobody is
+          authenticated, app.flashes consumes messages when read, and app.session
+          starts the session on access (which can defeat HTTP caching). The
+          distractors are wrong because app.environment is the kernel environment
+          (dev/prod), not OS variables, and defining a local variable named app
+          shadows the global.
+        documentation: "https://symfony.com/doc/8.0/templates.html#the-app-global-variable"
+
+      - id: "TWIG-MC-06"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "twig/urls"
+        concepts: ["path", "url", "query-string", "RouteNotFoundException"]
+        syllabus: "Templating (Twig) → URLs generation"
+        question: "Which statements about generating URLs in Twig are correct? (select all that apply)"
+        answers:
+          - value: "path() generates a relative URL while url() generates an absolute URL, both from route names"
+            correct: true
+          - value: "Parameters that are not part of the route definition are appended to the URL as a query string"
+            correct: true
+          - value: "Using an unknown route name throws a RouteNotFoundException when the template is rendered"
+            correct: true
+          - value: "Extra parameters not defined in the route are silently dropped from the generated URL"
+            correct: false
+          - value: "path() is the right choice for links inside emails since mail clients resolve relative URLs"
+            correct: false
+        explanation: >-
+          path() and url() both take a route name (plus parameters): path() yields a
+          relative URL, url() an absolute one, and any parameter the route does not
+          declare ends up in the query string rather than being dropped. An unknown
+          route name fails at render time with RouteNotFoundException. Email bodies,
+          canonical links and feeds leave the page context, so they need url() —
+          relative links from path() break in mail clients.
+        documentation: "https://symfony.com/doc/8.0/templates.html#linking-to-pages"
+
+      - id: "TWIG-MC-07"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "twig/translations"
+        concepts: ["trans-arguments", "missing-key", "intl-icu"]
+        syllabus: "Templating (Twig) → Translations and pluralization"
+        question: "Which statements about translations in Twig are correct? (select all that apply)"
+        answers:
+          - value: "The trans filter arguments are ordered (parameters, domain, locale)"
+            correct: true
+          - value: "A missing translation key does not throw; the key string itself is returned"
+            correct: true
+          - value: "ICU MessageFormat pluralization is only parsed for catalogues in domains with the +intl-icu suffix"
+            correct: true
+          - value: "transchoice is the recommended filter for pluralization in current Symfony versions"
+            correct: false
+          - value: "Requesting a missing translation key raises an exception at render time"
+            correct: false
+        explanation: >-
+          The trans filter signature is message|trans(parameters, domain, locale) —
+          passing the domain first is a classic mistake. Missing keys fall back to
+          returning the key itself instead of erroring, and ICU {n, plural, ...}
+          syntax is only interpreted for domains suffixed with +intl-icu. The
+          transchoice filter was removed; ICU MessageFormat is the modern way to
+          pluralize.
+        documentation: "https://symfony.com/doc/8.0/translation.html"

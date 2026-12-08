@@ -61,6 +61,15 @@ final class QuizSetupParserTest extends TestCase
         self::assertContains('Tick at least one certificationy category.', $result->errors);
     }
 
+    public function testAllBanksNeedNoCategory(): void
+    {
+        $result = $this->parse(['source' => 'all', 'scope' => 'symfony', 'mode' => 'training']);
+
+        self::assertSame([], $result->errors);
+        self::assertSame(AttemptSource::All, $result->setup?->source);
+        self::assertSame([], $result->setup->categoryKeys);
+    }
+
     public function testRefusesUnknownValues(): void
     {
         $result = $this->parse(['source' => 'other', 'mode' => 'drill', 'length' => '201']);
@@ -75,7 +84,7 @@ final class QuizSetupParserTest extends TestCase
 
         self::assertSame([], $result->errors);
         self::assertSame(AttemptMode::TimedExam, $result->setup?->mode);
-        self::assertSame(AttemptSource::Simulator, $result->setup->source);
+        self::assertSame(AttemptSource::All, $result->setup->source);
         self::assertSame(AttemptScope::Mixed, $result->setup->scope);
         self::assertSame([], $result->setup->categoryKeys);
         self::assertSame(75, $result->setup->length);

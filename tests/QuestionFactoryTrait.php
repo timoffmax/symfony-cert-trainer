@@ -32,6 +32,7 @@ trait QuestionFactoryTrait
         ?string $text = null,
         bool $shuffleAnswers = true,
         ExamTopic $examTopic = ExamTopic::Forms,
+        ?string $explanation = null,
     ): Question {
         $answers = [];
 
@@ -59,6 +60,7 @@ trait QuestionFactoryTrait
             $docUrl,
             null,
             hash('sha256', $textKey),
+            $explanation,
         );
 
         return new Question($imported);

@@ -143,7 +143,7 @@ final class DeployFilesTest extends TestCase
                 "ExecStartPre={$console} cache:warmup",
                 "ExecStartPre={$console} app:db:backup --pre-start",
                 "ExecStartPre={$console} doctrine:migrations:migrate --no-interaction --allow-no-migration",
-                "ExecStartPre={$console} app:bank:import --if-changed",
+                "ExecStartPre=-{$console} app:bank:import --if-changed",
             ],
             $starts,
         );

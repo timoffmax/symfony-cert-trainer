@@ -30,6 +30,7 @@ final readonly class ImportedQuestion
      * @param string|null $docUrl
      * @param string|null $help
      * @param string $contentHash
+     * @param string|null $explanation
      */
     public function __construct(
         public string $stableKey,
@@ -45,6 +46,7 @@ final readonly class ImportedQuestion
         public ?string $docUrl,
         public ?string $help,
         public string $contentHash,
+        public ?string $explanation = null,
     ) {
     }
 }

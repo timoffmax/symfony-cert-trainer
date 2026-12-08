@@ -9,7 +9,8 @@
 #                                         real rsync (--chown=0:0), install.sh --units, then a restart
 #   bin/deploy --apply --allow-deleting   the same, but the deletions that the dry run listed go through
 #
-# The real rsync never follows a dry run by itself: only --apply starts it. Uncommitted changes are not deployed.
+# The real rsync never follows a dry run by itself: only --apply starts it. Uncommitted changes are not deployed;
+# the one exception is banks-private/ (git-ignored private packs), which deploy/copy-private-banks copies in.
 # Synced: app/ (the build) and bin/frankenphp (the FrankenPHP binary for SERVER_ARCH, sha256 checked against
 # deploy/frankenphp.sha256sums; tools/frankenphp when it is that binary, else tools/fetch-frankenphp downloads it).
 # --delete works inside app/ and bin/ only: data/, credentials/, etc/ and log/ on the server are never touched.
@@ -109,6 +110,9 @@ build() {
   for excluded in "${BUILD_EXCLUDED[@]}"; do
     rm -rf "${APP_BUILD:?}/$excluded"
   done
+
+  # The private packs are git-ignored: they come from the working copy, not from the tree.
+  "$PROJECT_DIR/deploy/copy-private-banks" "$PROJECT_DIR" "$APP_BUILD"
 
   # No scripts: the cache is built on the server (cert-trainer.service ExecStartPre), never in the build.
   "$PROJECT_DIR/tools/composer" install --working-dir="$APP_BUILD" --no-dev --no-scripts --no-progress \

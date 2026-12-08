@@ -49,7 +49,7 @@ final class QuestionControllerTest extends WebTestCase
             'form' => $this->makeQuestion('form', text: 'Which class builds a form?'),
             'percent' => $this->makeQuestion('percent', text: 'What does 100% coverage mean?'),
             'cache' => $this->makeQuestion('cache', bank: Bank::Certificationy, category: 'HTTP Cache', relevance: Relevance::Legacy, text: 'Which header caches?'),
-            'php' => $this->makeQuestion('php', track: Track::Php, text: 'What is a closure?'),
+            'php' => $this->makeQuestion('php', track: Track::Php, text: 'What is a closure?', explanation: 'A `Closure` object <b>binds</b> scope.'),
         ];
 
         foreach ($this->questions as $question) {
@@ -173,6 +173,37 @@ final class QuestionControllerTest extends WebTestCase
         self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM question_fix'));
         $this->client->request('GET', "/questions/{$this->id('form')}/fix");
         self::assertResponseStatusCodeSame(Response::HTTP_METHOD_NOT_ALLOWED);
+    }
+
+    public function testQuestionPageShowsTheEscapedExplanation(): void
+    {
+        $crawler = $this->client->request('GET', "/questions/{$this->id('php')}");
+
+        self::assertResponseIsSuccessful();
+        self::assertSame('Closure', $crawler->filter('.explanation code')->text());
+        self::assertStringContainsString('&lt;b&gt;binds&lt;/b&gt;', (string)$this->client->getResponse()->getContent());
+        $this->client->request('GET', "/questions/{$this->id('form')}");
+        self::assertSelectorNotExists('.explanation');
+    }
+
+    public function testOverriddenQuestionLabelsTheBanksOriginalExplanationAlsoWhenStale(): void
+    {
+        $crawler = $this->client->request('GET', "/questions/{$this->id('php')}");
+
+        self::assertSame('Explanation', $crawler->filter('.explanation-title')->text());
+        self::assertSelectorNotExists('.explanation-original');
+
+        $this->storeFix('php', FixStatus::Overridden, ['php-b']);
+        $crawler = $this->client->request('GET', "/questions/{$this->id('php')}");
+
+        self::assertSame("The bank's original explanation", $crawler->filter('.explanation-title')->text());
+        self::assertSelectorTextContains('.explanation-original', 'may not match your correction');
+        self::assertSame('Closure', $crawler->filter('.explanation code')->text());
+
+        $this->connection->executeStatement("UPDATE question_fix SET based_on_hash = 'old' WHERE question_id = ?", [$this->id('php')]);
+        $crawler = $this->client->request('GET', "/questions/{$this->id('php')}");
+
+        self::assertSame("The bank's original explanation", $crawler->filter('.explanation-title')->text());
     }
 
     public function testUnknownQuestionIsNotFound(): void

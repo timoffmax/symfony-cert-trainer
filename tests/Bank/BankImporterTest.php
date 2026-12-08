@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Bank;
 
+use App\Bank\BankFolders;
 use App\Bank\BankImporter;
 use App\Bank\ImportReport;
 use App\Entity\Question;
@@ -36,6 +37,8 @@ final class BankImporterTest extends KernelTestCase
 
     private const string REAL_BANKS = __DIR__ . '/../../banks';
 
+    private const string NO_PRIVATE_BANKS = __DIR__ . '/../Fixtures/no-private-banks';
+
     private const string NOW = '2026-12-07 10:00:00';
 
     private Connection $connection;
@@ -65,10 +68,22 @@ final class BankImporterTest extends KernelTestCase
         self::assertSame(671, $reports[Pack::Simulator->value]->insertedCount);
         self::assertSame(233, $reports[Pack::CertificationySymfony->value]->insertedCount);
         self::assertSame(87, $reports[Pack::CertificationyPhp->value]->insertedCount);
+        self::assertSame(1268, $reports[Pack::Sf8->value]->insertedCount);
+        self::assertSame(24, $reports[Pack::Sf8->value]->outOfScopeCount);
+        self::assertSame(421, $reports[Pack::Manonlamarre->value]->insertedCount);
+        self::assertSame(0, $reports[Pack::Manonlamarre->value]->duplicateCount);
+        self::assertSame(2, $reports[Pack::Manonlamarre->value]->invalidCount);
+        self::assertSame(134, $reports[Pack::Merlin->value]->insertedCount);
+        self::assertSame(1, $reports[Pack::Merlin->value]->invalidCount);
+        self::assertSame(313, $reports[Pack::CertTrainer->value]->insertedCount);
+        self::assertArrayNotHasKey(Pack::Private->value, $reports);
         self::assertSame(402, $this->countRows(Bank::Simulator, Track::Symfony));
         self::assertSame(269, $this->countRows(Bank::Simulator, Track::Php));
         self::assertSame(320, $this->countRows(Bank::Certificationy, Track::Symfony) + $this->countRows(Bank::Certificationy, Track::Php));
-        self::assertSame(3, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM bank_import'));
+        self::assertSame(7, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM bank_import'));
+        $explained = $this->fetchInt($this->connection, "SELECT COUNT(*) FROM question WHERE bank = 'sf8' AND explanation IS NOT NULL");
+        self::assertSame(1268, $explained);
+        self::assertSame(1, $this->fetchInt($this->connection, "SELECT COUNT(*) FROM question WHERE stable_key = 'sf8:ROUT-CONFIG-01'"));
     }
 
     public function testSecondImportOfTheSameFilesChangesNothing(): void
@@ -103,7 +118,8 @@ final class BankImporterTest extends KernelTestCase
 
     public function testDryRunWritesNothing(): void
     {
-        $report = self::getContainer()->get(BankImporter::class)->import(Pack::Simulator, self::REAL_BANKS, ifChanged: false, dryRun: true);
+        $reports = self::getContainer()->get(BankImporter::class)->import([Pack::Simulator], $this->folders(self::REAL_BANKS), ifChanged: false, dryRun: true);
+        $report = $reports[0];
 
         self::assertTrue($report->isDryRun);
         self::assertSame(671, $report->insertedCount);
@@ -304,11 +320,11 @@ final class BankImporterTest extends KernelTestCase
      */
     private function importRealBanks(): array
     {
-        $importer = self::getContainer()->get(BankImporter::class);
+        $reports = self::getContainer()->get(BankImporter::class)->import(Pack::cases(), $this->folders(self::REAL_BANKS), ifChanged: false, dryRun: false);
         $result = [];
 
-        foreach (Pack::cases() as $pack) {
-            $result[$pack->value] = $importer->import($pack, self::REAL_BANKS, ifChanged: false, dryRun: false);
+        foreach ($reports as $report) {
+            $result[$report->pack->value] = $report;
         }
 
         return $result;
@@ -318,12 +334,19 @@ final class BankImporterTest extends KernelTestCase
     {
         $this->entityManager()->clear();
 
-        return self::getContainer()->get(BankImporter::class)->import(
-            Pack::CertificationySymfony,
-            $this->fixtureBanks,
+        $reports = self::getContainer()->get(BankImporter::class)->import(
+            [Pack::CertificationySymfony],
+            $this->folders($this->fixtureBanks),
             ifChanged: $ifChanged,
             dryRun: false,
         );
+
+        return $reports[0];
+    }
+
+    private function folders(string $publicDirectory): BankFolders
+    {
+        return new BankFolders($publicDirectory, self::NO_PRIVATE_BANKS);
     }
 
     /**

@@ -14,7 +14,7 @@ use App\Repository\QuestionRepository;
  */
 final readonly class QuestionPool
 {
-    /** Training runs keep the legacy simulator questions; exam runs keep only current ones. */
+    /** Training runs keep the legacy questions of the banks picked by track; exam runs keep only current ones. */
     private const array TRAINING_SIMULATOR_RELEVANCES = [Relevance::Current, Relevance::Legacy];
 
     private const array EXAM_RELEVANCES = [Relevance::Current];
@@ -45,6 +45,7 @@ final readonly class QuestionPool
     {
         $result = [];
         $isExamRun = $setup->mode->isExamRun();
+        $trackBanks = $setup->source->trackBanks();
         $simulatorTracks = $setup->scope?->tracks() ?? [];
         $simulatorRelevances = match ($isExamRun) {
             true => self::EXAM_RELEVANCES,
@@ -55,6 +56,7 @@ final readonly class QuestionPool
             false => self::TRAINING_CERTIFICATIONY_RELEVANCES,
         };
         $questions = $this->questionRepository->findPool(
+            $trackBanks,
             $simulatorTracks,
             $simulatorRelevances,
             $setup->categoryKeys,

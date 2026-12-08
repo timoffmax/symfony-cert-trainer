@@ -278,6 +278,27 @@ button.danger {
     font-weight: 500;
 }
 
+.explanation {
+    margin: 0.75rem 0;
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid var(--line);
+}
+
+.explanation-title {
+    margin: 0 0 0.25rem;
+    font-size: 0.95rem;
+    color: var(--muted);
+}
+
+.explanation p {
+    margin: 0.25rem 0;
+}
+
+.explanation code {
+    font-family: ui-monospace, monospace;
+    font-size: 0.9em;
+}
+
 .answers {
     margin: 0 0 1rem;
     border: 0;

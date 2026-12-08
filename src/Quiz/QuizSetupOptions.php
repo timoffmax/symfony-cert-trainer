@@ -70,7 +70,7 @@ final readonly class QuizSetupOptions
         }
 
         $result = [
-            QuizSetupParser::FIELD_SOURCE => AttemptSource::Simulator->value,
+            QuizSetupParser::FIELD_SOURCE => AttemptSource::All->value,
             QuizSetupParser::FIELD_SCOPE => AttemptScope::Symfony->value,
             QuizSetupParser::FIELD_MODE => AttemptMode::Training->value,
             QuizSetupParser::FIELD_CATEGORIES => $tickedKeys,

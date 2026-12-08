@@ -1,0 +1,6 @@
+repo https://github.com/Manonlamarre/certification-symfony
+version 2024-05-13
+commit 374182a786c5669310c372795ec4adbc3dd2a8a1
+license MIT
+authors Louis-Arnaud (2023)
+files data/<topic>/<sub-topic>.yaml, copied without the data/ folder

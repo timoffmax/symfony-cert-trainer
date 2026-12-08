@@ -1,0 +1,1801 @@
+categories:
+  - name: "HTTP — Client/Server Interaction"
+    questions:
+      - id: "HTTP-CLIENTSERVER-01"
+        question: "Which component decides whether a request is served over HTTP/2? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/client-server"
+        concepts: ["http-version", "alpn", "reverse-proxy"]
+        syllabus: "HTTP → Client/server interaction"
+        answers:
+          - value: "The web server / reverse proxy via ALPN negotiation"
+            correct: true
+          - value: "The Symfony Request object"
+            correct: false
+          - value: "public/index.php"
+            correct: false
+          - value: "The PHP engine"
+            correct: false
+        explanation: >-
+          Protocol negotiation happens at the TLS/web-server layer (ALPN). PHP only
+          observes the negotiated version via $request->getProtocolVersion().
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview"
+      - id: "HTTP-CLIENTSERVER-02"
+        question: "HTTP is best described as: (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/client-server"
+        concepts: ["http", "stateless", "application-layer"]
+        syllabus: "HTTP → Client/server interaction"
+        answers:
+          - value: "A stateless, application-layer request/response protocol"
+            correct: true
+          - value: "A stateful transport-layer protocol"
+            correct: false
+          - value: "A protocol that always requires TLS"
+            correct: false
+          - value: "A binary-only protocol since HTTP/1.1"
+            correct: false
+        explanation: >-
+          HTTP is a stateless application-layer protocol; state is layered on with
+          cookies/sessions, and TLS is optional (HTTPS).
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview"
+      - id: "HTTP-CLIENTSERVER-03"
+        question: "Which Request method returns the negotiated HTTP protocol version (e.g. HTTP/2)? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/client-server"
+        concepts: ["protocol-version", "scheme", "request"]
+        syllabus: "HTTP → Client/server interaction"
+        answers:
+          - value: "getProtocolVersion()"
+            correct: true
+          - value: "getScheme()"
+            correct: false
+          - value: "getMethod()"
+            correct: false
+          - value: "getContentTypeFormat()"
+            correct: false
+        explanation: >-
+          getScheme() returns http/https; getProtocolVersion() returns the version
+          string from SERVER_PROTOCOL.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html"
+      - id: "HTTP-CLIENTSERVER-04"
+        question: "In a Symfony 8 app, HTTP/2 server push is the recommended way to preload sub-resources and 103 Early Hints should be avoided. True or false?"
+        type: "true-false"
+        difficulty: "medium"
+        subchapter: "http/client-server"
+        concepts: ["http2", "server-push", "early-hints"]
+        syllabus: "HTTP → Client/server interaction"
+        answers:
+          - value: "False"
+            correct: true
+          - value: "True"
+            correct: false
+        explanation: >-
+          It is the reverse. HTTP/2 server push is effectively dead — browsers have
+          dropped support — and the modern replacement for hinting sub-resources is
+          the 103 Early Hints informational response. The claim also mislocates the
+          decision: push/version selection is a web-server concern, not a PHP one.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/103"
+      - id: "HTTP-CLIENTSERVER-05"
+        question: "At the front controller, which call builds the Request object from PHP's superglobals? (choose one)"
+        type: "internals"
+        difficulty: "easy"
+        subchapter: "http/client-server"
+        concepts: ["front-controller", "createFromGlobals", "request"]
+        syllabus: "HTTP → Client/server interaction"
+        answers:
+          - value: "Request::createFromGlobals()"
+            correct: true
+          - value: "Request::create()"
+            correct: false
+          - value: "new Request($_SERVER)"
+            correct: false
+          - value: "Request::createFromRequest()"
+            correct: false
+        explanation: >-
+          public/index.php calls Request::createFromGlobals(), which reads $_GET,
+          $_POST, $_SERVER, $_COOKIE and $_FILES once into the typed bags. Request::create()
+          builds a synthetic request from explicit arguments (used in tests/sub-requests),
+          and there is no createFromRequest() factory for this purpose.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html"
+      - id: "HTTP-CLIENTSERVER-06"
+        question: "An app sits behind a TLS-terminating reverse proxy that forwards X-Forwarded-Proto: https, yet $request->isSecure() returns false. What is the most likely cause? (choose one)"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "http/client-server"
+        concepts: ["trusted-proxies", "isSecure", "x-forwarded-proto"]
+        syllabus: "HTTP → Client/server interaction"
+        answers:
+          - value: "Trusted proxies were not declared, so Symfony ignores X-Forwarded-* headers"
+            correct: true
+          - value: "isSecure() only reads getScheme(), which is always http"
+            correct: false
+          - value: "isSecure() requires HTTP/2 to return true"
+            correct: false
+          - value: "PHP terminated TLS but did not tell Symfony"
+            correct: false
+        explanation: >-
+          For security, Symfony trusts X-Forwarded-* (including -Proto) only from
+          proxies registered via Request::setTrustedProxies() (or framework.trusted_proxies).
+          Until then isSecure() reflects the direct connection (plain HTTP from the proxy)
+          and returns false. PHP never terminates TLS; the edge does.
+        documentation: "https://symfony.com/doc/8.0/deployment/proxies.html"
+      - id: "HTTP-CLIENTSERVER-07"
+        question: "On a keep-alive connection, why is the first request typically slower than the ones that follow it? (choose one)"
+        type: "scenario"
+        difficulty: "medium"
+        subchapter: "http/client-server"
+        concepts: ["dns", "tcp-handshake", "tls-handshake"]
+        syllabus: "HTTP → Client/server interaction"
+        answers:
+          - value: "It pays for DNS resolution plus the TCP and TLS handshakes before any HTTP byte flows; later requests reuse the warm connection"
+            correct: true
+          - value: "PHP compiles the controller only on the first request"
+            correct: false
+          - value: "The first request always uses HTTP/1.1 and later ones upgrade to HTTP/2"
+            correct: false
+          - value: "The server caches the response body after the first hit"
+            correct: false
+        explanation: >-
+          The first exchange must complete DNS → TCP 3-way handshake → TLS handshake
+          before the HTTP request is even sent. Subsequent requests on the same
+          keep-alive (HTTP/1.1) or multiplexed (HTTP/2/3) connection skip that setup.
+          The HTTP version is fixed for the life of the connection, and body caching
+          is a separate concern.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview"
+
+  - name: "HTTP — Status Codes"
+    questions:
+      - id: "HTTP-STATUS-01"
+        question: "A POST must be redirected while preserving its method and body. Which status code? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/status-codes"
+        concepts: ["redirect", "307", "method-preservation"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "307 Temporary Redirect"
+            correct: true
+          - value: "301 Moved Permanently"
+            correct: false
+          - value: "302 Found"
+            correct: false
+          - value: "303 See Other"
+            correct: false
+        explanation: >-
+          307 (temporary) and 308 (permanent) preserve method and body; 301/302 may
+          switch to GET, and 303 forces GET.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/307"
+      - id: "HTTP-STATUS-02"
+        question: "The user is authenticated but lacks permission for a resource. Which status? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/status-codes"
+        concepts: ["401", "403", "authorization"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "403 Forbidden"
+            correct: true
+          - value: "401 Unauthorized"
+            correct: false
+          - value: "400 Bad Request"
+            correct: false
+          - value: "422 Unprocessable Content"
+            correct: false
+        explanation: >-
+          401 means unauthenticated (send WWW-Authenticate); 403 means authenticated
+          but not authorized — re-authenticating will not help.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
+      - id: "HTTP-STATUS-03"
+        question: "Response::HTTP_UNPROCESSABLE_ENTITY corresponds to which numeric code? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/status-codes"
+        concepts: ["422", "validation", "constants"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "422"
+            correct: true
+          - value: "400"
+            correct: false
+          - value: "409"
+            correct: false
+          - value: "429"
+            correct: false
+        explanation: >-
+          The constant keeps the RFC 4918 name 'Unprocessable Entity' but is code
+          422, the correct code for validation errors on a well-formed body.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Response.php"
+      - id: "HTTP-STATUS-04"
+        question: "A rate limit is exceeded. Which status code and companion header are correct? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/status-codes"
+        concepts: ["429", "retry-after", "rate-limit"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "429 Too Many Requests with Retry-After"
+            correct: true
+          - value: "403 Forbidden with WWW-Authenticate"
+            correct: false
+          - value: "503 Service Unavailable with Allow"
+            correct: false
+          - value: "409 Conflict with Location"
+            correct: false
+        explanation: >-
+          429 signals rate limiting; Retry-After advertises when the client may try
+          again.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429"
+      - id: "HTTP-STATUS-05"
+        question: "You issue a 302 (instead of 303) after a successful POST. What is the real-world risk? (choose one)"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "http/status-codes"
+        concepts: ["302", "303", "post-redirect-get"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "Some clients may re-issue the request as POST, causing a duplicate submission"
+            correct: true
+          - value: "The browser will refuse the redirect entirely"
+            correct: false
+          - value: "The body is always stripped, so nothing can go wrong"
+            correct: false
+          - value: "The response becomes uncacheable"
+            correct: false
+        explanation: >-
+          302's method-handling is historically ambiguous, so a client may repeat the
+          POST on the redirect. 303 See Other is unambiguous: it forces a GET to the
+          target, implementing Post/Redirect/Get and preventing resubmission on refresh.
+          307 would also preserve POST — the opposite of what you want here.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/303"
+      - id: "HTTP-STATUS-06"
+        question: "Which status codes preserve the original request method and body when redirecting? (choose 2)"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "http/status-codes"
+        concepts: ["307", "308", "redirect"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "307 Temporary Redirect"
+            correct: true
+          - value: "308 Permanent Redirect"
+            correct: true
+          - value: "302 Found"
+            correct: false
+          - value: "303 See Other"
+            correct: false
+        explanation: >-
+          307 (temporary) and 308 (permanent) are the method-and-body-preserving
+          redirects. 302 may be downgraded to GET by clients and 303 always forces
+          GET, so neither is safe when a non-GET method must survive the redirect.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/308"
+      - id: "HTTP-STATUS-07"
+        question: "You call new Response('', Response::HTTP_CREATED) without a reason phrase. How does Symfony fill the reason phrase? (choose one)"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "http/status-codes"
+        concepts: ["statusTexts", "reason-phrase", "response"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "setStatusCode() looks the code up in the public static Response::$statusTexts map"
+            correct: true
+          - value: "It queries the web server for the canonical phrase"
+            correct: false
+          - value: "It always leaves the reason phrase empty"
+            correct: false
+          - value: "It reads the phrase from the HTTP_* constant name"
+            correct: false
+        explanation: >-
+          Response::$statusTexts is a public static array mapping each known code to
+          its reason phrase; setStatusCode() consults it when no explicit text is
+          supplied. An unknown code simply yields an empty phrase (still valid). The
+          HTTP_* constants are plain integers and carry no text themselves.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Response.php"
+      - id: "HTTP-STATUS-08"
+        question: "What happens when you call $response->setStatusCode(600)? (choose one)"
+        type: "code"
+        difficulty: "hard"
+        subchapter: "http/status-codes"
+        concepts: ["setStatusCode", "range", "exception"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "It throws \\InvalidArgumentException because the code is outside 100–599"
+            correct: true
+          - value: "It silently clamps the value to 599"
+            correct: false
+          - value: "It stores 600 with an empty reason phrase"
+            correct: false
+          - value: "It returns false"
+            correct: false
+        explanation: >-
+          setStatusCode() validates that the code is within the HTTP range 100–599 and
+          throws \\InvalidArgumentException otherwise — a common gotcha when a code is
+          computed dynamically. It neither clamps nor stores out-of-range values.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Response.php"
+      - id: "HTTP-STATUS-09"
+        question: "401 Unauthorized means the user is authenticated but lacks permission. True or false?"
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "http/status-codes"
+        concepts: ["401", "403", "authentication"]
+        syllabus: "HTTP → Status codes"
+        answers:
+          - value: "False"
+            correct: true
+          - value: "True"
+            correct: false
+        explanation: >-
+          401 actually means *not authenticated* — credentials are missing or invalid,
+          and the server must send a WWW-Authenticate header. The 'authenticated but not
+          allowed' case is 403 Forbidden, where re-authenticating will not help. The name
+          'Unauthorized' is a long-standing misnomer.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/401"
+
+  - name: "HTTP — The HTTP Request"
+    questions:
+      - id: "HTTP-REQUEST-01"
+        question: "Where does the Router place matched route parameters on the Request? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/request"
+        concepts: ["attributes", "route-params", "parameterbag"]
+        syllabus: "HTTP → The HTTP request"
+        answers:
+          - value: "$request->attributes"
+            correct: true
+          - value: "$request->query"
+            correct: false
+          - value: "$request->request"
+            correct: false
+          - value: "$request->server"
+            correct: false
+        explanation: >-
+          The attributes bag (ParameterBag) holds framework/route data such as
+          _route, _controller and path parameters — not the query string.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html"
+      - id: "HTTP-REQUEST-02"
+        question: "Which class backs $request->query, $request->request and $request->cookies? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/request"
+        concepts: ["inputbag", "bags", "scalars"]
+        syllabus: "HTTP → The HTTP request"
+        answers:
+          - value: "InputBag"
+            correct: true
+          - value: "ParameterBag"
+            correct: false
+          - value: "HeaderBag"
+            correct: false
+          - value: "ServerBag"
+            correct: false
+        explanation: >-
+          query, request and cookies are InputBag (scalar-restricted); attributes is
+          a plain ParameterBag, server is ServerBag, headers is HeaderBag.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/InputBag.php"
+      - id: "HTTP-REQUEST-03"
+        question: "Which method reads the submitted body regardless of JSON vs form content type? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/request"
+        concepts: ["getPayload", "body", "json"]
+        syllabus: "HTTP → The HTTP request"
+        answers:
+          - value: "$request->getPayload()"
+            correct: true
+          - value: "$request->getContent()"
+            correct: false
+          - value: "$request->query->all()"
+            correct: false
+          - value: "$request->getContentTypeFormat()"
+            correct: false
+        explanation: >-
+          getPayload() returns an InputBag from the parsed body (decoding JSON or
+          reading form data); getContent() returns the raw unparsed body string.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#accessing-request-data"
+      - id: "HTTP-REQUEST-04"
+        question: "Which method reports the request format derived from the body's Content-Type header in Symfony 8? (choose one)"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "http/request"
+        concepts: ["getContentTypeFormat", "removed-api", "format"]
+        syllabus: "HTTP → The HTTP request"
+        answers:
+          - value: "getContentTypeFormat()"
+            correct: true
+          - value: "getContentType()"
+            correct: false
+          - value: "getRequestFormat()"
+            correct: false
+          - value: "getPreferredFormat()"
+            correct: false
+        explanation: >-
+          getContentType() was removed; the current method is getContentTypeFormat(),
+          which maps the incoming Content-Type to a Symfony format (e.g. 'json').
+          getRequestFormat() reads the _format attribute, and getPreferredFormat()
+          negotiates from the client's Accept header — different concerns entirely.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Request.php"
+      - id: "HTTP-REQUEST-05"
+        question: "Why does InputBag (query/request/cookies) reject reading an array where a scalar is expected? (choose one)"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "http/request"
+        concepts: ["inputbag", "hardening", "bad-request"]
+        syllabus: "HTTP → The HTTP request"
+        answers:
+          - value: "InputBag restricts values to scalars/arrays-of-scalars/null and throws BadRequestException on a type mismatch, hardening against malicious nested input"
+            correct: true
+          - value: "PHP forbids arrays in $_GET"
+            correct: false
+          - value: "ParameterBag also throws in the same case"
+            correct: false
+          - value: "It silently casts the array to its first element"
+            correct: false
+        explanation: >-
+          InputBag extends ParameterBag but narrows the contract to user-supplied data:
+          get() accepts only scalars/null and raises a BadRequestException (HTTP 400)
+          when handed an unexpected array, blocking parameter-pollution style attacks.
+          A plain ParameterBag (used by attributes) imposes no such restriction. Use
+          all('key') to intentionally read array values.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/InputBag.php"
+      - id: "HTTP-REQUEST-06"
+        question: "Route parameters such as {id} are read from $request->query. True or false?"
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "http/request"
+        concepts: ["attributes", "query", "route-params"]
+        syllabus: "HTTP → The HTTP request"
+        answers:
+          - value: "False"
+            correct: true
+          - value: "True"
+            correct: false
+        explanation: >-
+          Route parameters live in $request->attributes (a ParameterBag), written by
+          the Router — not in $request->query, which mirrors $_GET (the URL query
+          string). Reading {id} via query returns null; use
+          $request->attributes->get('id').
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html"
+      - id: "HTTP-REQUEST-07"
+        question: "A request handler crashes with a TypeError only when the X-Trace-Id header is absent, on the line strtoupper($request->headers->get('X-Trace-Id')). What is the cause and fix? (choose one)"
+        type: "debug"
+        difficulty: "hard"
+        subchapter: "http/request"
+        concepts: ["headerbag", "null", "default"]
+        syllabus: "HTTP → The HTTP request"
+        answers:
+          - value: "HeaderBag::get() returns null for a missing key; guard with ?? or supply a default before calling a string function"
+            correct: true
+          - value: "get() throws when the header is missing; wrap it in try/catch"
+            correct: false
+          - value: "Headers are only readable via $_SERVER; the bag is empty"
+            correct: false
+          - value: "get() returns an empty array, breaking strtoupper()"
+            correct: false
+        explanation: >-
+          HeaderBag::get(string $key, mixed $default = null) returns null when the key
+          is absent — a normal lookup miss, not an error. Passing null to strtoupper()
+          triggers the TypeError. Guard with $request->headers->get('X-Trace-Id') ?? ''
+          or pass a default. Typed InputBag getters (getString etc.) coalesce to a zero
+          value, but HeaderBag::get() is nullable.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/HeaderBag.php"
+
+  - name: "HTTP — The HTTP Response"
+    questions:
+      - id: "HTTP-RESPONSE-01"
+        question: "Which Response class streams an on-disk file and supports HTTP range requests? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/response"
+        concepts: ["binaryfileresponse", "streaming", "range"]
+        syllabus: "HTTP → The HTTP response"
+        answers:
+          - value: "BinaryFileResponse"
+            correct: true
+          - value: "Response"
+            correct: false
+          - value: "JsonResponse"
+            correct: false
+          - value: "RedirectResponse"
+            correct: false
+        explanation: >-
+          BinaryFileResponse streams a file without buffering it in memory and
+          supports Range requests and X-Sendfile.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#serving-files"
+      - id: "HTTP-RESPONSE-02"
+        question: "What does Response::prepare() do? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/response"
+        concepts: ["prepare", "compliance", "lifecycle"]
+        syllabus: "HTTP → The HTTP response"
+        answers:
+          - value: "Makes the response compliant with the request (charset, body for HEAD/304, protocol version)"
+            correct: true
+          - value: "Sends the headers and body to the client"
+            correct: false
+          - value: "Validates that the status code is in range"
+            correct: false
+          - value: "JSON-encodes the content"
+            correct: false
+        explanation: >-
+          prepare() normalises the response against the incoming Request; send()
+          (sendHeaders + sendContent) actually transmits it.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Response.php"
+      - id: "HTTP-RESPONSE-03"
+        question: "$response->headers is an instance of which class? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/response"
+        concepts: ["responseheaderbag", "cookies", "cache-control"]
+        syllabus: "HTTP → The HTTP response"
+        answers:
+          - value: "ResponseHeaderBag"
+            correct: true
+          - value: "HeaderBag"
+            correct: false
+          - value: "ParameterBag"
+            correct: false
+          - value: "InputBag"
+            correct: false
+        explanation: >-
+          ResponseHeaderBag extends HeaderBag and adds cookie management plus
+          Cache-Control normalisation.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/ResponseHeaderBag.php"
+      - id: "HTTP-RESPONSE-04"
+        question: "You create new Response('hi') and set no cache headers. What Cache-Control does ResponseHeaderBag emit by default? (choose one)"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "http/response"
+        concepts: ["cache-control", "responseheaderbag", "defaults"]
+        syllabus: "HTTP → The HTTP response"
+        answers:
+          - value: "no-cache, private"
+            correct: true
+          - value: "public, max-age=0"
+            correct: false
+          - value: "no-store"
+            correct: false
+          - value: "no header is sent at all"
+            correct: false
+        explanation: >-
+          When you set no cache directives, ResponseHeaderBag computes a sensible
+          default of 'no-cache, private', so a bare response is never stored by shared
+          caches. Calling setPublic()/setMaxAge()/setSharedMaxAge() changes this. It is
+          not 'no-store', and a Cache-Control header is always present.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/ResponseHeaderBag.php"
+      - id: "HTTP-RESPONSE-05"
+        question: "In Symfony 8, where does the makeDisposition() helper for a Content-Disposition header live? (choose one)"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "http/response"
+        concepts: ["makeDisposition", "headerutils", "removed-api"]
+        syllabus: "HTTP → The HTTP response"
+        answers:
+          - value: "Symfony\\Component\\HttpFoundation\\HeaderUtils::makeDisposition()"
+            correct: true
+          - value: "ResponseHeaderBag::makeDisposition()"
+            correct: false
+          - value: "Response::makeDisposition()"
+            correct: false
+          - value: "BinaryFileResponse::makeDisposition()"
+            correct: false
+        explanation: >-
+          makeDisposition() now lives on HeaderUtils; the old
+          ResponseHeaderBag::makeDisposition() was removed. For file responses you can
+          also use BinaryFileResponse::setContentDisposition(), which delegates to the
+          same logic — but the static helper itself is on HeaderUtils.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#serving-files"
+      - id: "HTTP-RESPONSE-06"
+        question: "You must serve a 2 GB file for download without exhausting memory. Which approach is correct? (choose one)"
+        type: "scenario"
+        difficulty: "medium"
+        subchapter: "http/response"
+        concepts: ["binaryfileresponse", "streaming", "memory"]
+        syllabus: "HTTP → The HTTP response"
+        answers:
+          - value: "Return a BinaryFileResponse (or StreamedResponse) so the bytes are streamed, not buffered"
+            correct: true
+          - value: "Return new Response(file_get_contents($path))"
+            correct: false
+          - value: "Base64-encode the file into a JsonResponse"
+            correct: false
+          - value: "Increase memory_limit and use a plain Response"
+            correct: false
+        explanation: >-
+          new Response(file_get_contents(...)) loads the whole file into memory and will
+          exhaust it. BinaryFileResponse streams a file already on disk (and adds Range
+          and X-Sendfile support), while StreamedResponse streams generated output. Both
+          keep memory flat regardless of size.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#serving-files"
+      - id: "HTTP-RESPONSE-07"
+        question: "Response::prepare() transmits the status line, headers and body to the client. True or false?"
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "http/response"
+        concepts: ["prepare", "send", "lifecycle"]
+        syllabus: "HTTP → The HTTP response"
+        answers:
+          - value: "False"
+            correct: true
+          - value: "True"
+            correct: false
+        explanation: >-
+          prepare() only normalises the response against the request (charset,
+          Content-Type/Length, stripping the body for HEAD/204/304, aligning the
+          protocol). Transmission is done by send(), which calls sendHeaders() then
+          sendContent(). The kernel calls prepare() automatically before send().
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Response.php"
+
+  - name: "HTTP — HTTP Methods"
+    questions:
+      - id: "HTTP-METHODS-01"
+        question: "Which set contains only idempotent methods? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/methods"
+        concepts: ["idempotent", "get", "put", "delete"]
+        syllabus: "HTTP → HTTP methods"
+        answers:
+          - value: "GET, PUT, DELETE"
+            correct: true
+          - value: "GET, POST, PUT"
+            correct: false
+          - value: "POST, PATCH, DELETE"
+            correct: false
+          - value: "POST, PUT, PATCH"
+            correct: false
+        explanation: >-
+          GET, PUT and DELETE are idempotent (repeating yields the same state);
+          POST and PATCH are not.
+        documentation: "https://developer.mozilla.org/en-US/docs/Glossary/Idempotent"
+      - id: "HTTP-METHODS-02"
+        question: "By default in Symfony 8, is the _method parameter honoured? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/methods"
+        concepts: ["method-override", "http_method_override", "defaults"]
+        syllabus: "HTTP → HTTP methods"
+        answers:
+          - value: "No — http_method_override defaults to false and must be enabled"
+            correct: true
+          - value: "Yes, always"
+            correct: false
+          - value: "Only for GET requests"
+            correct: false
+          - value: "Only for JSON requests"
+            correct: false
+        explanation: >-
+          You must enable framework.http_method_override (or call
+          Request::enableHttpMethodParameterOverride()); it applies to POST only.
+        documentation: "https://symfony.com/doc/8.0/routing.html"
+      - id: "HTTP-METHODS-03"
+        question: "Which method is both safe and idempotent? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/methods"
+        concepts: ["safe", "idempotent", "get"]
+        syllabus: "HTTP → HTTP methods"
+        answers:
+          - value: "GET"
+            correct: true
+          - value: "POST"
+            correct: false
+          - value: "PUT"
+            correct: false
+          - value: "PATCH"
+            correct: false
+        explanation: >-
+          GET reads with no side effects (safe) and repeats identically
+          (idempotent); PUT is idempotent but not safe.
+        documentation: "https://developer.mozilla.org/en-US/docs/Glossary/Safe/HTTP"
+      - id: "HTTP-METHODS-04"
+        question: "After a successful method override, what does getRealMethod() return for a POST+_method=PUT request? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/methods"
+        concepts: ["getMethod", "getRealMethod", "override"]
+        syllabus: "HTTP → HTTP methods"
+        answers:
+          - value: "POST"
+            correct: true
+          - value: "PUT"
+            correct: false
+          - value: "GET"
+            correct: false
+          - value: "An empty string"
+            correct: false
+        explanation: >-
+          getMethod() returns the overridden verb (PUT) while getRealMethod()
+          returns the raw transport method (POST).
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Request.php"
+      - id: "HTTP-METHODS-05"
+        question: "A candidate claims PATCH is always idempotent like PUT. Why is this wrong? (choose one)"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "http/methods"
+        concepts: ["patch", "idempotent", "put"]
+        syllabus: "HTTP → HTTP methods"
+        answers:
+          - value: "PATCH applies a partial change that may differ when repeated (e.g. an increment delta), so it is generally not idempotent"
+            correct: true
+          - value: "PATCH is safe, so idempotency is irrelevant"
+            correct: false
+          - value: "PATCH is never allowed to have a body"
+            correct: false
+          - value: "PATCH and PUT are identical in every respect"
+            correct: false
+        explanation: >-
+          PUT replaces a resource wholesale, so sending the same body twice leaves the
+          same state (idempotent). PATCH describes a partial modification; a delta such
+          as 'add 1' applied twice yields a different result, so PATCH is generally not
+          idempotent. Neither PATCH nor PUT is safe — both change state.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/PATCH"
+      - id: "HTTP-METHODS-06"
+        question: "Which configuration enables the _method override on POST forms? (choose one)"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "http/methods"
+        concepts: ["http_method_override", "framework-config", "override"]
+        syllabus: "HTTP → HTTP methods"
+        answers:
+          - value: "framework:\n    http_method_override: true"
+            correct: true
+          - value: "framework:\n    method_override: true"
+            correct: false
+          - value: "framework:\n    router:\n        method_override: true"
+            correct: false
+          - value: "framework:\n    request:\n        enable_method: true"
+            correct: false
+        explanation: >-
+          The key is framework.http_method_override (default false). It makes Symfony
+          honour a _method field (or X-HTTP-Method-Override header) on POST requests,
+          rewriting the method to PUT/PATCH/DELETE. The other keys do not exist.
+        documentation: "https://symfony.com/doc/8.0/reference/configuration/framework.html#http-method-override"
+      - id: "HTTP-METHODS-07"
+        question: "Which HTTP methods are considered safe? (choose 3)"
+        type: "multiple"
+        difficulty: "easy"
+        subchapter: "http/methods"
+        concepts: ["safe", "get", "head", "options"]
+        syllabus: "HTTP → HTTP methods"
+        answers:
+          - value: "GET"
+            correct: true
+          - value: "HEAD"
+            correct: true
+          - value: "OPTIONS"
+            correct: true
+          - value: "POST"
+            correct: false
+        explanation: >-
+          Safe methods do not change server state: GET, HEAD, OPTIONS (and TRACE).
+          POST is neither safe nor idempotent. All safe methods are idempotent, but the
+          converse is false — PUT and DELETE are idempotent yet not safe.
+        documentation: "https://developer.mozilla.org/en-US/docs/Glossary/Safe/HTTP"
+      - id: "HTTP-METHODS-08"
+        question: "What are the exact conditions under which Symfony applies the method override? (choose one)"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "http/methods"
+        concepts: ["override", "post-only", "internals"]
+        syllabus: "HTTP → HTTP methods"
+        answers:
+          - value: "Only on a POST request, only when enabled, and only to the values PUT, PATCH or DELETE"
+            correct: true
+          - value: "On any request whenever a _method field is present"
+            correct: false
+          - value: "On GET and POST, to any value including GET"
+            correct: false
+          - value: "Automatically for all JSON requests"
+            correct: false
+        explanation: >-
+          The override fires only when http_method_override is enabled, only on a POST
+          transport request, and rewrites the method solely to PUT/PATCH/DELETE. Other
+          transports are never rewritten, which is why getRealMethod() still reports POST.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Request.php"
+
+  - name: "HTTP — Cookies"
+    questions:
+      - id: "HTTP-COOKIES-01"
+        question: "SameSite=None is only accepted by browsers when the cookie is also: (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/cookies"
+        concepts: ["samesite", "secure", "cross-site"]
+        syllabus: "HTTP → Cookies"
+        answers:
+          - value: "Secure"
+            correct: true
+          - value: "HttpOnly"
+            correct: false
+          - value: "Domain-scoped"
+            correct: false
+          - value: "a session cookie"
+            correct: false
+        explanation: >-
+          SameSite=None requires the Secure attribute; otherwise browsers reject
+          the cookie.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#samesitesamesite-value"
+      - id: "HTTP-COOKIES-02"
+        question: "Which attribute prevents JavaScript from reading a cookie? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/cookies"
+        concepts: ["httponly", "xss", "security"]
+        syllabus: "HTTP → Cookies"
+        answers:
+          - value: "HttpOnly"
+            correct: true
+          - value: "Secure"
+            correct: false
+          - value: "SameSite"
+            correct: false
+          - value: "Path"
+            correct: false
+        explanation: >-
+          HttpOnly hides the cookie from document.cookie, mitigating XSS token
+          theft.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie"
+      - id: "HTTP-COOKIES-03"
+        question: "A cookie with neither Expires nor Max-Age is: (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/cookies"
+        concepts: ["session-cookie", "expires", "max-age"]
+        syllabus: "HTTP → Cookies"
+        answers:
+          - value: "a session cookie deleted when the browser closes"
+            correct: true
+          - value: "permanent"
+            correct: false
+          - value: "rejected by the browser"
+            correct: false
+          - value: "valid for exactly 24 hours"
+            correct: false
+        explanation: >-
+          With no lifetime attribute a cookie is a session cookie, removed when the
+          browser session ends.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie"
+      - id: "HTTP-COOKIES-04"
+        question: "The Symfony Cookie object is immutable. What does Cookie::create('a')->withValue('b') require? (choose one)"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "http/cookies"
+        concepts: ["immutable", "with-methods", "cookie"]
+        syllabus: "HTTP → Cookies"
+        answers:
+          - value: "Using the returned instance — with* returns a new Cookie"
+            correct: true
+          - value: "Nothing; it mutates the original in place"
+            correct: false
+          - value: "Calling save() afterwards"
+            correct: false
+          - value: "Passing the value to the constructor only"
+            correct: false
+        explanation: >-
+          Cookie is immutable; every with* method returns a new instance, so the
+          result must be captured or the change is lost.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Cookie.php"
+      - id: "HTTP-COOKIES-05"
+        question: "A cookie set with Path=/app and Domain=.example.com is not deleted by $response->headers->clearCookie('session'). Why? (choose one)"
+        type: "debug"
+        difficulty: "hard"
+        subchapter: "http/cookies"
+        concepts: ["clearcookie", "path", "domain"]
+        syllabus: "HTTP → Cookies"
+        answers:
+          - value: "clearCookie() defaults to path '/' and no domain, so the expiry targets a different scope and the original survives"
+            correct: true
+          - value: "clearCookie() cannot delete HttpOnly cookies"
+            correct: false
+          - value: "Cookies can only be deleted client-side via JavaScript"
+            correct: false
+          - value: "You must call setCookie() with an empty value instead"
+            correct: false
+        explanation: >-
+          A browser keys cookies by name plus path plus domain. clearCookie() emits a
+          past-dated Set-Cookie, but with its default path '/' and no domain it does not
+          match the original (Path=/app, Domain=.example.com), so the browser expires a
+          non-existent cookie and keeps the real one. Fix:
+          clearCookie('session', '/app', '.example.com').
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/ResponseHeaderBag.php"
+      - id: "HTTP-COOKIES-06"
+        question: "Which framework configuration sets the session cookie's SameSite policy to Lax and hides it from JavaScript? (choose one)"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "http/cookies"
+        concepts: ["session", "cookie_samesite", "cookie_httponly"]
+        syllabus: "HTTP → Cookies"
+        answers:
+          - value: "framework:\n    session:\n        cookie_samesite: lax\n        cookie_httponly: true"
+            correct: true
+          - value: "framework:\n    cookie:\n        samesite: lax\n        httponly: true"
+            correct: false
+          - value: "framework:\n    session:\n        samesite: lax\n        httponly: true"
+            correct: false
+          - value: "framework:\n    session:\n        cookie: { samesite: lax }"
+            correct: false
+        explanation: >-
+          Session cookie behaviour is configured under framework.session with the
+          cookie_* keys: cookie_samesite (strict|lax|none), cookie_httponly, and
+          cookie_secure (often 'auto'). Symfony's defaults are already HttpOnly: true
+          and SameSite: lax. The other key shapes do not exist.
+        documentation: "https://symfony.com/doc/8.0/reference/configuration/framework.html#cookie-samesite"
+      - id: "HTTP-COOKIES-07"
+        question: "What does the __Host- cookie name prefix force the browser to require? (choose one)"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "http/cookies"
+        concepts: ["host-prefix", "secure", "scoping"]
+        syllabus: "HTTP → Cookies"
+        answers:
+          - value: "Secure, no Domain attribute, and Path=/ — the strictest scoping the browser enforces"
+            correct: true
+          - value: "HttpOnly and SameSite=Strict only"
+            correct: false
+          - value: "A matching Domain attribute and Max-Age"
+            correct: false
+          - value: "Nothing; the prefix is purely cosmetic"
+            correct: false
+        explanation: >-
+          A cookie named __Host-... is accepted only if it is Secure, has no Domain
+          attribute (so it is locked to the exact host), and uses Path=/. This is the
+          strongest same-origin scoping the browser guarantees, preventing subdomain
+          injection. The related __Secure- prefix only requires the Secure flag.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie#cookie_prefixes"
+      - id: "HTTP-COOKIES-08"
+        question: "Symfony's session cookie defaults to HttpOnly: true and SameSite: lax. True or false?"
+        type: "true-false"
+        difficulty: "easy"
+        subchapter: "http/cookies"
+        concepts: ["session", "defaults", "samesite"]
+        syllabus: "HTTP → Cookies"
+        answers:
+          - value: "True"
+            correct: true
+          - value: "False"
+            correct: false
+        explanation: >-
+          Symfony ships secure session-cookie defaults: HttpOnly is true (JavaScript
+          cannot read the session id) and SameSite is lax (mitigating most CSRF via
+          cookies while still allowing top-level GET navigations). cookie_secure
+          typically defaults to 'auto' (Secure when the request is HTTPS).
+        documentation: "https://symfony.com/doc/8.0/reference/configuration/framework.html#cookie-httponly"
+
+  - name: "HTTP — Caching Overview"
+    questions:
+      - id: "HTTP-CACHING-01"
+        question: "Which caching model can avoid contacting the server entirely? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/caching"
+        concepts: ["freshness", "expiration", "max-age"]
+        syllabus: "HTTP → Caching (overview)"
+        answers:
+          - value: "Expiration (freshness)"
+            correct: true
+          - value: "Validation"
+            correct: false
+          - value: "Both always"
+            correct: false
+          - value: "Neither"
+            correct: false
+        explanation: >-
+          While a copy is fresh (within max-age), the cache serves it with no
+          request; validation always sends a conditional request.
+        documentation: "https://symfony.com/doc/8.0/http_cache.html"
+      - id: "HTTP-CACHING-02"
+        question: "The s-maxage directive applies to: (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/caching"
+        concepts: ["s-maxage", "shared-cache", "cdn"]
+        syllabus: "HTTP → Caching (overview)"
+        answers:
+          - value: "shared caches (proxies/CDN) only"
+            correct: true
+          - value: "the browser cache only"
+            correct: false
+          - value: "both equally"
+            correct: false
+          - value: "nothing unless ESI is enabled"
+            correct: false
+        explanation: >-
+          s-maxage is honoured only by shared caches and overrides max-age there.
+        documentation: "https://symfony.com/doc/8.0/http_cache/expiration.html"
+      - id: "HTTP-CACHING-03"
+        question: "What does Response::isNotModified($request) do on a validator match? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/caching"
+        concepts: ["isNotModified", "304", "validation"]
+        syllabus: "HTTP → Caching (overview)"
+        answers:
+          - value: "Returns true and turns the response into a bodyless 304"
+            correct: true
+          - value: "Returns a full 200 response"
+            correct: false
+          - value: "Returns a 412 Precondition Failed"
+            correct: false
+          - value: "Only reads headers without changing the response"
+            correct: false
+        explanation: >-
+          It compares the request's conditional headers and, on a match, sets the
+          status to 304 and removes the body.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Response.php"
+      - id: "HTTP-CACHING-04"
+        question: "Which statement correctly contrasts freshness and validation caching? (choose one)"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "http/caching"
+        concepts: ["freshness", "validation", "conditional-get"]
+        syllabus: "HTTP → Caching (overview)"
+        answers:
+          - value: "Freshness (max-age) can serve with no request; validation (ETag/Last-Modified) always sends a conditional request that may return 304"
+            correct: true
+          - value: "Validation avoids the request while fresh; freshness always revalidates"
+            correct: false
+          - value: "Both always contact the server on every request"
+            correct: false
+          - value: "ETag is a freshness header and max-age is a validation header"
+            correct: false
+        explanation: >-
+          Freshness uses Cache-Control: max-age/s-maxage (and Expires); while fresh the
+          cache answers with zero round-trips. Validation uses ETag/If-None-Match and
+          Last-Modified/If-Modified-Since — it always asks, but the server can reply 304
+          Not Modified with no body. The models are complementary, not interchangeable.
+        documentation: "https://symfony.com/doc/8.0/http_cache/validation.html"
+      - id: "HTTP-CACHING-05"
+        question: "Which attribute declaratively marks a controller's response public and cacheable for one hour in shared and private caches? (choose one)"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "http/caching"
+        concepts: ["cache-attribute", "maxage", "smaxage"]
+        syllabus: "HTTP → Caching (overview)"
+        answers:
+          - value: "#[Cache(public: true, maxage: 3600, smaxage: 3600)]"
+            correct: true
+          - value: "#[HttpCache(ttl: 3600)]"
+            correct: false
+          - value: "#[Cacheable(3600)]"
+            correct: false
+          - value: "#[Route(cache: 3600)]"
+            correct: false
+        explanation: >-
+          Symfony\\Component\\HttpKernel\\Attribute\\Cache exposes public, maxage,
+          smaxage, expires, etag and lastModified. #[Cache(public: true, maxage: 3600,
+          smaxage: 3600)] sets Cache-Control: public, max-age=3600, s-maxage=3600. The
+          other attributes do not exist.
+        documentation: "https://symfony.com/doc/8.0/http_cache.html#introducing-http-caching"
+      - id: "HTTP-CACHING-06"
+        question: "To cache a public page in a CDN for 10 minutes without letting the browser cache it long-term, which setter do you use? (choose one)"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "http/caching"
+        concepts: ["setSharedMaxAge", "s-maxage", "setPublic"]
+        syllabus: "HTTP → Caching (overview)"
+        answers:
+          - value: "setSharedMaxAge(600) (plus setPublic()), which emits s-maxage honoured only by shared caches"
+            correct: true
+          - value: "setMaxAge(600), which targets shared caches only"
+            correct: false
+          - value: "setPrivate(), which enables CDN caching"
+            correct: false
+          - value: "setExpires(), which only affects the browser"
+            correct: false
+        explanation: >-
+          setSharedMaxAge() writes s-maxage, obeyed only by shared caches (CDN/proxy)
+          and it implies public. setMaxAge() targets any cache including the browser, so
+          it is the wrong tool here. setPrivate() would forbid shared caching entirely.
+        documentation: "https://symfony.com/doc/8.0/http_cache/expiration.html"
+      - id: "HTTP-CACHING-07"
+        question: "A default Symfony Response is storable by a shared cache (CDN/proxy) out of the box. True or false?"
+        type: "true-false"
+        difficulty: "medium"
+        subchapter: "http/caching"
+        concepts: ["private", "public", "defaults"]
+        syllabus: "HTTP → Caching (overview)"
+        answers:
+          - value: "False"
+            correct: true
+          - value: "True"
+            correct: false
+        explanation: >-
+          A default response carries Cache-Control: no-cache, private, so shared caches
+          will not store it. You must opt in with setPublic()/setSharedMaxAge() (or
+          #[Cache(public: true)]). Marking user-specific responses public would leak data
+          across users.
+        documentation: "https://symfony.com/doc/8.0/http_cache.html"
+
+  - name: "HTTP — Content Negotiation"
+    questions:
+      - id: "HTTP-CONTENTNEG-01"
+        question: "getPreferredLanguage(['en','de']) returns: (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/content-negotiation"
+        concepts: ["getPreferredLanguage", "whitelist", "accept-language"]
+        syllabus: "HTTP → Content negotiation"
+        answers:
+          - value: "the best of en/de for this client"
+            correct: true
+          - value: "the client's overall top language"
+            correct: false
+          - value: "always en"
+            correct: false
+          - value: "all acceptable languages"
+            correct: false
+        explanation: >-
+          With a whitelist it intersects the client's ordered languages with your
+          supported list and returns the best match.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html"
+      - id: "HTTP-CONTENTNEG-02"
+        question: "What does getAcceptableContentTypes() return? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/content-negotiation"
+        concepts: ["getAcceptableContentTypes", "mime", "accept"]
+        syllabus: "HTTP → Content negotiation"
+        answers:
+          - value: "MIME types ordered by client preference"
+            correct: true
+          - value: "Symfony format names"
+            correct: false
+          - value: "locales"
+            correct: false
+          - value: "content encodings"
+            correct: false
+        explanation: >-
+          It returns raw MIME types best-first; getPreferredFormat() returns Symfony
+          format names.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Request.php"
+      - id: "HTTP-CONTENTNEG-03"
+        question: "In an Accept header, what does q=0 mean for an option? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/content-negotiation"
+        concepts: ["quality-value", "q0", "accept"]
+        syllabus: "HTTP → Content negotiation"
+        answers:
+          - value: "Not acceptable (rejected)"
+            correct: true
+          - value: "Highest priority"
+            correct: false
+          - value: "The default weight"
+            correct: false
+          - value: "A wildcard match"
+            correct: false
+        explanation: >-
+          A quality value of 0 explicitly marks that media type or language as
+          unacceptable.
+        documentation: "https://developer.mozilla.org/en-US/docs/Glossary/Quality_values"
+      - id: "HTTP-CONTENTNEG-04"
+        question: "Which response header ensures a shared cache stores one entry per representation? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/content-negotiation"
+        concepts: ["vary", "shared-cache", "representation"]
+        syllabus: "HTTP → Content negotiation"
+        answers:
+          - value: "Vary"
+            correct: true
+          - value: "Content-Type"
+            correct: false
+          - value: "Cache-Control: private"
+            correct: false
+          - value: "Accept"
+            correct: false
+        explanation: >-
+          Vary lists the request headers that change the response, so caches key
+          each variant separately.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Vary"
+      - id: "HTTP-CONTENTNEG-05"
+        question: "What is the key difference between getPreferredFormat() and getAcceptableContentTypes()? (choose one)"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "http/content-negotiation"
+        concepts: ["getPreferredFormat", "getAcceptableContentTypes", "format-vs-mime"]
+        syllabus: "HTTP → Content negotiation"
+        answers:
+          - value: "getPreferredFormat() returns a Symfony format name (e.g. 'json'); getAcceptableContentTypes() returns raw MIME types"
+            correct: true
+          - value: "They are aliases returning the same value"
+            correct: false
+          - value: "getPreferredFormat() returns MIME types; getAcceptableContentTypes() returns formats"
+            correct: false
+          - value: "getPreferredFormat() reads Accept-Language, not Accept"
+            correct: false
+        explanation: >-
+          getPreferredFormat() maps the client's Accept header to a short Symfony format
+          (html, json, xml, csv...), best for a match expression. getAcceptableContentTypes()
+          returns the raw MIME strings ordered by preference. Confusing format names with
+          MIME types is a classic trap.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/Request.php"
+      - id: "HTTP-CONTENTNEG-06"
+        question: "Given AcceptHeader::fromString('text/html;q=0.9, application/json;q=1.0'), what does $accept->first()?->getQuality() return? (choose one)"
+        type: "code"
+        difficulty: "hard"
+        subchapter: "http/content-negotiation"
+        concepts: ["acceptheader", "acceptheaderitem", "quality"]
+        syllabus: "HTTP → Content negotiation"
+        answers:
+          - value: "1.0 — first() returns the highest-quality item (application/json)"
+            correct: true
+          - value: "0.9 — items are returned in string order"
+            correct: false
+          - value: "null — first() only works on a single-value header"
+            correct: false
+          - value: "true — first() returns a boolean like has()"
+            correct: false
+        explanation: >-
+          AcceptHeader parses and sorts items by quality (descending), so first()
+          returns the AcceptHeaderItem for application/json (q=1.0) and getQuality()
+          gives 1.0. The nullsafe operator guards the empty-header case where first()
+          would return null.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpFoundation/AcceptHeader.php"
+      - id: "HTTP-CONTENTNEG-07"
+        question: "A proxy sometimes serves the JSON representation of /articles/7 to a browser expecting HTML. What is the most likely fix? (choose one)"
+        type: "debug"
+        difficulty: "medium"
+        subchapter: "http/content-negotiation"
+        concepts: ["vary", "accept", "shared-cache"]
+        syllabus: "HTTP → Content negotiation"
+        answers:
+          - value: "Add Vary: Accept (via $response->setVary(['Accept'])) so the cache keys each representation separately"
+            correct: true
+          - value: "Set Cache-Control: private so the proxy never caches"
+            correct: false
+          - value: "Send the Accept header on the response"
+            correct: false
+          - value: "Switch to getRequestFormat() in the controller"
+            correct: false
+        explanation: >-
+          Without Vary, a shared cache stores one entry for the URL and may replay the
+          wrong representation. setVary(['Accept']) tells caches the response varies by
+          the Accept header, so each variant is stored separately. Marking it private
+          would just disable caching; Accept is a request header, not a response one.
+        documentation: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Vary"
+      - id: "HTTP-CONTENTNEG-08"
+        question: "How does getRequestFormat() differ from getPreferredFormat()? (choose one)"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "http/content-negotiation"
+        concepts: ["getRequestFormat", "getPreferredFormat", "_format"]
+        syllabus: "HTTP → Content negotiation"
+        answers:
+          - value: "getRequestFormat() returns the format from the _format attribute (e.g. a route suffix); getPreferredFormat() negotiates from the client's Accept header"
+            correct: true
+          - value: "They both read the Accept header"
+            correct: false
+          - value: "getRequestFormat() reads Accept; getPreferredFormat() reads _format"
+            correct: false
+          - value: "getRequestFormat() returns a MIME type, getPreferredFormat() a locale"
+            correct: false
+        explanation: >-
+          getRequestFormat(?string $default = 'html') returns the format stored in the
+          _format request attribute (set e.g. by a /path.{_format} route), while
+          getPreferredFormat() computes the best format from the client's Accept header.
+          Mixing the two is a common mistake.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html"
+
+  - name: "HTTP — Language Detection"
+    questions:
+      - id: "HTTP-LANG-01"
+        question: "What is the safe way to pick a locale from the browser's Accept-Language? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/language-detection"
+        concepts: ["getPreferredLanguage", "whitelist", "locale"]
+        syllabus: "HTTP → Language detection"
+        answers:
+          - value: "getPreferredLanguage(['en','fr']) with a whitelist"
+            correct: true
+          - value: "getLocale()"
+            correct: false
+          - value: "getLanguages()[0]"
+            correct: false
+          - value: "reading $_SERVER['HTTP_ACCEPT_LANGUAGE']"
+            correct: false
+        explanation: >-
+          The whitelist form guarantees a supported locale; the others may return
+          one you do not support.
+        documentation: "https://symfony.com/doc/8.0/translation.html#the-locale-used-in-translations"
+      - id: "HTTP-LANG-02"
+        question: "What sets the request locale when a route defines {_locale}? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/language-detection"
+        concepts: ["localelistener", "setLocale", "kernel.request"]
+        syllabus: "HTTP → Language detection"
+        answers:
+          - value: "LocaleListener calls Request::setLocale() on kernel.request"
+            correct: true
+          - value: "The Router sets it directly"
+            correct: false
+          - value: "Twig sets it during rendering"
+            correct: false
+          - value: "The Translator sets it"
+            correct: false
+        explanation: >-
+          LocaleListener reads the _locale attribute and calls setLocale();
+          LocaleAwareListener then propagates it to LocaleAware services.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpKernel/EventListener/LocaleListener.php"
+      - id: "HTTP-LANG-03"
+        question: "What does framework.enabled_locales configure? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/language-detection"
+        concepts: ["enabled_locales", "whitelist", "default_locale"]
+        syllabus: "HTTP → Language detection"
+        answers:
+          - value: "The whitelist of locales the application accepts and generates"
+            correct: true
+          - value: "The single default locale"
+            correct: false
+          - value: "Whether the Translator is enabled"
+            correct: false
+          - value: "Whether content negotiation is on"
+            correct: false
+        explanation: >-
+          enabled_locales restricts valid locales (routing _locale, translation
+          compilation); default_locale sets the fallback.
+        documentation: "https://symfony.com/doc/8.0/translation.html"
+      - id: "HTTP-LANG-04"
+        question: "Which configuration makes Symfony guess the request locale from Accept-Language automatically, bounded to en and fr, with no custom listener? (choose one)"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "http/language-detection"
+        concepts: ["set_locale_from_accept_language", "enabled_locales", "config"]
+        syllabus: "HTTP → Language detection"
+        answers:
+          - value: "framework:\n    enabled_locales: ['en', 'fr']\n    set_locale_from_accept_language: true"
+            correct: true
+          - value: "framework:\n    default_locale: en|fr\n    detect_locale: true"
+            correct: false
+          - value: "framework:\n    translator:\n        accept_language: true"
+            correct: false
+          - value: "framework:\n    locale_from_header: true"
+            correct: false
+        explanation: >-
+          set_locale_from_accept_language: true tells Symfony to set the request locale
+          from Accept-Language when no _locale is present, constrained to enabled_locales.
+          No custom kernel.request listener is needed. The other keys do not exist.
+        documentation: "https://symfony.com/doc/8.0/reference/configuration/framework.html#set-locale-from-accept-language"
+      - id: "HTTP-LANG-05"
+        question: "The browser sends Accept-Language: es, en;q=0.8 and the app supports only ['en','fr']. What does getPreferredLanguage(['en','fr']) return? (choose one)"
+        type: "scenario"
+        difficulty: "medium"
+        subchapter: "http/language-detection"
+        concepts: ["getPreferredLanguage", "accept-language", "fallback"]
+        syllabus: "HTTP → Language detection"
+        answers:
+          - value: "en — es is unsupported, so the next acceptable option in the whitelist (en, q=0.8) wins"
+            correct: true
+          - value: "es — the client's top choice always wins"
+            correct: false
+          - value: "fr — the first entry of the whitelist is always returned"
+            correct: false
+          - value: "null — no exact match exists"
+            correct: false
+        explanation: >-
+          getPreferredLanguage intersects the client's ordered languages with your
+          whitelist. es is not supported, so it is skipped; en (q=0.8) is the best
+          remaining acceptable option and is returned. With a whitelist it never returns
+          an unsupported locale, and it falls back to the first list entry only if none match.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html"
+      - id: "HTTP-LANG-06"
+        question: "After the request locale is set, how does it reach services like the Translator? (choose one)"
+        type: "internals"
+        difficulty: "hard"
+        subchapter: "http/language-detection"
+        concepts: ["localeawarelistener", "LocaleAwareInterface", "propagation"]
+        syllabus: "HTTP → Language detection"
+        answers:
+          - value: "LocaleAwareListener pushes it into every service implementing LocaleAwareInterface"
+            correct: true
+          - value: "Each service reads $_SERVER['HTTP_ACCEPT_LANGUAGE'] itself"
+            correct: false
+          - value: "Twig broadcasts it during template rendering"
+            correct: false
+          - value: "The Router injects it into the container parameters"
+            correct: false
+        explanation: >-
+          LocaleListener sets the request locale; LocaleAwareListener then calls
+          setLocale() on every service tagged/implementing
+          Symfony\\Contracts\\Translation\\LocaleAwareInterface (e.g. the Translator).
+          For a scoped switch you use LocaleSwitcher. Services do not read superglobals.
+        documentation: "https://github.com/symfony/symfony/blob/8.0/src/Symfony/Component/HttpKernel/EventListener/LocaleAwareListener.php"
+      - id: "HTTP-LANG-07"
+        question: "Why is calling getPreferredLanguage() with no argument risky for locale detection? (choose one)"
+        type: "trap"
+        difficulty: "medium"
+        subchapter: "http/language-detection"
+        concepts: ["getPreferredLanguage", "unsupported-locale", "whitelist"]
+        syllabus: "HTTP → Language detection"
+        answers:
+          - value: "It returns the client's top language unfiltered, which may be a locale you do not support (e.g. pt-BR)"
+            correct: true
+          - value: "It always throws when Accept-Language is present"
+            correct: false
+          - value: "It ignores the Accept-Language header entirely"
+            correct: false
+          - value: "It returns an array instead of a string"
+            correct: false
+        explanation: >-
+          Without a whitelist, getPreferredLanguage() returns the client's single
+          highest-ranked language regardless of what your app supports, so you may get an
+          unsupported locale and break translations/routing. Always pass your supported
+          list so the result is bounded.
+        documentation: "https://symfony.com/doc/8.0/translation.html#the-locale-used-in-translations"
+
+  - name: "HTTP — HttpClient Component"
+    questions:
+      - id: "HTTP-HTTPCLIENT-01"
+        question: "When is an HttpClient request actually performed? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/httpclient"
+        concepts: ["lazy", "async", "concurrency"]
+        syllabus: "HTTP → HttpClient component"
+        answers:
+          - value: "Lazily, on first read of status/headers/content"
+            correct: true
+          - value: "Immediately when request() is called"
+            correct: false
+          - value: "Only when stream() is called"
+            correct: false
+          - value: "When the kernel terminates"
+            correct: false
+        explanation: >-
+          request() returns a lazy ResponseInterface; the transfer completes on
+          first access, which enables free concurrency.
+        documentation: "https://symfony.com/doc/8.0/http_client.html"
+      - id: "HTTP-HTTPCLIENT-02"
+        question: "What does ResponseInterface::getContent() do on a 500 response by default? (choose one)"
+        type: "single"
+        difficulty: "medium"
+        subchapter: "http/httpclient"
+        concepts: ["getContent", "exceptions", "server-error"]
+        syllabus: "HTTP → HttpClient component"
+        answers:
+          - value: "Throws a ServerExceptionInterface"
+            correct: true
+          - value: "Returns the response body"
+            correct: false
+          - value: "Returns an empty string"
+            correct: false
+          - value: "Returns null"
+            correct: false
+        explanation: >-
+          By default getContent()/toArray() throw on 3xx/4xx/5xx; pass false (or the
+          throw option) to read the body without throwing. getStatusCode() never throws.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#handling-exceptions"
+      - id: "HTTP-HTTPCLIENT-03"
+        question: "Which type should you type-hint to autowire an HTTP client? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/httpclient"
+        concepts: ["HttpClientInterface", "autowiring", "contract"]
+        syllabus: "HTTP → HttpClient component"
+        answers:
+          - value: "Symfony\\Contracts\\HttpClient\\HttpClientInterface"
+            correct: true
+          - value: "Symfony\\Component\\HttpClient\\CurlHttpClient"
+            correct: false
+          - value: "Symfony\\Component\\HttpClient\\NativeHttpClient"
+            correct: false
+          - value: "Symfony\\Component\\HttpClient\\Psr18Client"
+            correct: false
+        explanation: >-
+          Depend on the HttpClientInterface contract; the framework selects the
+          concrete transport (curl or native).
+        documentation: "https://symfony.com/doc/8.0/http_client.html"
+      - id: "HTTP-HTTPCLIENT-04"
+        question: "Which class lets you test API integration code without any network traffic? (choose one)"
+        type: "single"
+        difficulty: "easy"
+        subchapter: "http/httpclient"
+        concepts: ["MockHttpClient", "MockResponse", "testing"]
+        syllabus: "HTTP → HttpClient component"
+        answers:
+          - value: "MockHttpClient with MockResponse"
+            correct: true
+          - value: "RetryableHttpClient"
+            correct: false
+          - value: "ScopingHttpClient"
+            correct: false
+          - value: "EventSourceHttpClient"
+            correct: false
+        explanation: >-
+          MockHttpClient returns canned MockResponse objects (or a callback) with no
+          real HTTP requests.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#testing"
+      - id: "HTTP-HTTPCLIENT-05"
+        question: "What does this test assert? $client = new MockHttpClient(new MockResponse('{\"id\":42}')); $data = $client->request('GET', 'https://api.test/x')->toArray(); (choose one)"
+        type: "code"
+        difficulty: "medium"
+        subchapter: "http/httpclient"
+        concepts: ["MockHttpClient", "toArray", "testing"]
+        syllabus: "HTTP → HttpClient component"
+        answers:
+          - value: "$data === ['id' => 42], produced from the canned body with no network call"
+            correct: true
+          - value: "It performs a real GET to api.test and decodes the live body"
+            correct: false
+          - value: "It throws because MockResponse needs an explicit http_code"
+            correct: false
+          - value: "$data is the raw JSON string '{\"id\":42}'"
+            correct: false
+        explanation: >-
+          MockHttpClient serves the supplied MockResponse without any network; toArray()
+          JSON-decodes the body to ['id' => 42]. MockResponse defaults to HTTP 200, so no
+          exception is thrown, and toArray() returns an array, not the raw string.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#testing"
+      - id: "HTTP-HTTPCLIENT-06"
+        question: "Which framework configuration defines a scoped client that prefixes a base URI and bearer token for one API? (choose one)"
+        type: "config"
+        difficulty: "medium"
+        subchapter: "http/httpclient"
+        concepts: ["scoped_clients", "base_uri", "auth_bearer"]
+        syllabus: "HTTP → HttpClient component"
+        answers:
+          - value: "framework:\n    http_client:\n        scoped_clients:\n            github.client:\n                base_uri: 'https://api.github.com/'\n                auth_bearer: '%env(GITHUB_TOKEN)%'"
+            correct: true
+          - value: "framework:\n    http_client:\n        clients:\n            github: { url: 'https://api.github.com/' }"
+            correct: false
+          - value: "framework:\n    clients:\n        github.client:\n            base_uri: 'https://api.github.com/'"
+            correct: false
+          - value: "services:\n    github.client:\n        base_uri: 'https://api.github.com/'"
+            correct: false
+        explanation: >-
+          Scoped clients are declared under framework.http_client.scoped_clients; each
+          named entry (e.g. github.client) applies its base_uri, headers and auth only to
+          matching URLs. The framework registers a service you autowire by variable name
+          ($githubClient). The other shapes are invalid.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#scoping-client"
+      - id: "HTTP-HTTPCLIENT-07"
+        question: "Reading each response's getContent() inside the loop that fires the requests makes the batch slow. Why? (choose one)"
+        type: "debug"
+        difficulty: "hard"
+        subchapter: "http/httpclient"
+        concepts: ["concurrency", "lazy", "blocking"]
+        syllabus: "HTTP → HttpClient component"
+        answers:
+          - value: "Reading the body blocks until that transfer completes, so requests run sequentially instead of concurrently"
+            correct: true
+          - value: "getContent() opens a second connection per call"
+            correct: false
+          - value: "request() is synchronous, so the loop cannot help"
+            correct: false
+          - value: "toArray() must be used to enable concurrency"
+            correct: false
+        explanation: >-
+          request() is lazy/async: firing them all first lets transfers overlap. But
+          calling getContent() on a response forces that transfer to finish before the
+          next request() runs, serialising the batch. Fire all requests first, then read
+          (or iterate $client->stream($responses)) to keep concurrency.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#concurrent-requests"
+      - id: "HTTP-HTTPCLIENT-08"
+        question: "You call toArray() on a 204 No Content response (empty body). What happens? (choose one)"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "http/httpclient"
+        concepts: ["toArray", "204", "json-exception"]
+        syllabus: "HTTP → HttpClient component"
+        answers:
+          - value: "It throws a JsonException because an empty string is not valid JSON — guard by checking the status/empty body first"
+            correct: true
+          - value: "It returns null for the empty body"
+            correct: false
+          - value: "It returns an empty array []"
+            correct: false
+          - value: "It returns the empty string ''"
+            correct: false
+        explanation: >-
+          getContent() on an empty body returns '' (not null), but toArray() tries to
+          JSON-decode that '' and throws JsonException. There is no silent null. Guard
+          with a 204/empty check before decoding, e.g. if (204 === $r->getStatusCode()
+          || '' === $r->getContent(false)) return [];.
+        documentation: "https://symfony.com/doc/8.0/http_client.html#processing-responses"
+  - name: "HTTP — Multiple Choice Drills"
+    questions:
+      - id: "HTTP-MC-01"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "http/methods"
+        concepts: ["safe-methods", "idempotency", "cacheable-methods", "http_method_override"]
+        syllabus: "HTTP → HTTP methods"
+        question: "Which of the following statements are true about HTTP methods? (select all that apply)"
+        answers:
+          - value: "PUT and DELETE are idempotent but not safe"
+            correct: true
+          - value: "GET and HEAD are the methods that are cacheable by default"
+            correct: true
+          - value: "The _method override only applies to POST requests and is disabled by default"
+            correct: true
+          - value: "POST is idempotent, so repeating it is always harmless"
+            correct: false
+          - value: "Request::getMethod() returns the raw method and ignores any method override"
+            correct: false
+        explanation: >-
+          Safe methods are a subset of idempotent ones: PUT/DELETE change state but repeating them
+          yields the same result, and only GET/HEAD are cacheable by default. The _method override
+          requires http_method_override to be enabled and only fires on POST. POST (like PATCH) is
+          neither safe nor idempotent, and getMethod() is the override-aware effective method —
+          getRealMethod() returns the raw one.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#identifying-a-request"
+      - id: "HTTP-MC-02"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "http/status-codes"
+        concepts: ["redirects", "307", "303", "401-vs-403", "422"]
+        syllabus: "HTTP → Status codes"
+        question: "Which of the following statements are true about HTTP status codes? (select all that apply)"
+        answers:
+          - value: "307 and 308 redirects preserve the original request method and body"
+            correct: true
+          - value: "A 303 See Other redirect always forces the follow-up request to use GET"
+            correct: true
+          - value: "401 means the user is authenticated but lacks permission for the resource"
+            correct: false
+          - value: "422 Unprocessable Entity is meant for syntactically malformed requests"
+            correct: false
+          - value: "Response::setStatusCode() accepts any integer, including 999"
+            correct: false
+        explanation: >-
+          307/308 are the method-preserving redirects (unlike 301/302, which user agents may
+          rewrite to GET), and 303 explicitly forces GET — the classic POST/redirect/GET pattern.
+          401 means unauthenticated (403 is the not-authorized case), 422 targets well-formed but
+          semantically invalid requests (malformed syntax is 400), and setStatusCode() throws for
+          codes outside 100–599.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#response"
+      - id: "HTTP-MC-03"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "http/request"
+        concepts: ["parameter-bags", "attributes", "InputBag", "getPayload"]
+        syllabus: "HTTP → The HTTP request"
+        question: "Which of the following statements are true about the Symfony Request object and its parameter bags? (select all that apply)"
+        answers:
+          - value: "Route parameters are stored in the attributes bag, not in query"
+            correct: true
+          - value: "query, request and cookies are InputBag instances, while attributes is a ParameterBag"
+            correct: true
+          - value: "getPayload() reads the request body regardless of its content type"
+            correct: true
+          - value: "$request->request contains the $_GET query-string parameters"
+            correct: false
+          - value: "getContentType() is the current method for reading the request's format"
+            correct: false
+        explanation: >-
+          Route/application data lives in attributes (a ParameterBag), while the user-input bags
+          query/request/cookies are scalar-only InputBag instances, and getPayload() is the
+          content-type-agnostic body reader. $request->request maps to the $_POST body (query maps
+          to $_GET), and getContentType() was removed in favour of getContentTypeFormat().
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#request"
+      - id: "HTTP-MC-04"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "http/response"
+        concepts: ["prepare", "send", "ResponseHeaderBag", "default-cache-control"]
+        syllabus: "HTTP → The HTTP response"
+        question: "Which of the following statements are true about the Symfony Response object? (select all that apply)"
+        answers:
+          - value: "prepare() strips the body for HEAD requests and for 204/304 responses"
+            correct: true
+          - value: "A freshly created Response gets Cache-Control: no-cache, private by default"
+            correct: true
+          - value: "send() delegates to sendHeaders() and then sendContent()"
+            correct: true
+          - value: "$response->headers is a plain HeaderBag with no special cookie handling"
+            correct: false
+          - value: "makeDisposition() is a method on ResponseHeaderBag"
+            correct: false
+        explanation: >-
+          prepare() normalises the response against the request — including removing the body for
+          HEAD/204/304 — the conservative default Cache-Control is no-cache, private, and send()
+          is sendHeaders() followed by sendContent(). $response->headers is actually a
+          ResponseHeaderBag that manages cookies and normalises Cache-Control, and
+          makeDisposition() lives on HeaderUtils.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#response"
+      - id: "HTTP-MC-05"
+        type: "multiple"
+        difficulty: "medium"
+        subchapter: "http/cookies"
+        concepts: ["SameSite", "Secure", "immutability", "session-cookie", "clearCookie"]
+        syllabus: "HTTP → Cookies"
+        question: "Which of the following statements are true about cookies in Symfony/HTTP? (select all that apply)"
+        answers:
+          - value: "A cookie with SameSite=None must also be marked Secure, or browsers drop it"
+            correct: true
+          - value: "The Symfony Cookie object is immutable — each with*() call returns a new instance"
+            correct: true
+          - value: "Omitting both Expires and Max-Age produces a session cookie deleted when the browser closes"
+            correct: true
+          - value: "clearCookie() deletes the cookie no matter which path/domain it was set with"
+            correct: false
+          - value: "Symfony session cookies default to SameSite=Strict"
+            correct: false
+        explanation: >-
+          SameSite=None is only valid together with Secure; the immutable Cookie API means
+          forgetting to reassign a with*() result is a silent no-op; and without Expires/Max-Age
+          the cookie only lives for the browser session. clearCookie() must match the original
+          path/domain or the cookie survives, and Symfony's session cookie defaults are
+          HttpOnly: true with SameSite=Lax, not Strict.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#setting-cookies"
+      - id: "HTTP-MC-06"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "http/content-negotiation"
+        concepts: ["Accept", "q-values", "getPreferredLanguage", "Vary"]
+        syllabus: "HTTP → Content negotiation"
+        question: "Which of the following statements are true about HTTP content negotiation? (select all that apply)"
+        answers:
+          - value: "A q=0 quality value in an Accept header means that representation is unacceptable"
+            correct: true
+          - value: "getPreferredLanguage($locales) returns the best match within the list you pass, not just the client's top language"
+            correct: true
+          - value: "getPreferredFormat() returns a raw MIME type string such as application/json"
+            correct: false
+          - value: "Shared caches parse the Accept header themselves, so a Vary header is unnecessary on negotiated responses"
+            correct: false
+          - value: "Response gzip compression should normally be implemented inside your PHP controllers"
+            correct: false
+        explanation: >-
+          q=0 explicitly marks a representation as unacceptable rather than merely low priority,
+          and getPreferredLanguage() intersects the client's preferences with the locale list you
+          provide. getPreferredFormat() maps Accept to a Symfony format name (json, html) — raw
+          MIME types come from getAcceptableContentTypes() — negotiated responses must send Vary
+          or shared caches will mis-serve, and gzip is typically handled by the web server/proxy.
+        documentation: "https://symfony.com/doc/8.0/components/http_foundation.html#accessing-accept-headers"
+      - id: "HTTP-MC-07"
+        type: "multiple"
+        difficulty: "hard"
+        subchapter: "http/httpclient"
+        concepts: ["lazy-responses", "getContent-throws", "MockHttpClient", "HttpClientInterface"]
+        syllabus: "HTTP → HttpClient component"
+        question: "Which of the following statements are true about the Symfony HttpClient component? (select all that apply)"
+        answers:
+          - value: "request() is lazy/asynchronous — the transfer only completes when you first read the status, headers or content"
+            correct: true
+          - value: "getContent() and toArray() throw on 3xx–5xx responses by default, while getStatusCode() never throws"
+            correct: true
+          - value: "MockHttpClient with MockResponse lets you test HTTP interactions without any network access"
+            correct: true
+          - value: "You should type-hint the concrete CurlHttpClient class in your services for best performance"
+            correct: false
+          - value: "Options defined on a scoped client apply to every request the client makes, whatever the URL"
+            correct: false
+        explanation: >-
+          Responses are lazy so firing several requests before reading gives free concurrency;
+          the content readers throw HTTP exceptions by default (pass false / throw: false to read
+          error bodies) while getStatusCode() is always safe; and MockHttpClient keeps tests
+          offline. You should depend on the HttpClientInterface contract, not a concrete
+          transport, and scoped-client options only apply to URLs matching the scope/base URI.
+        documentation: "https://symfony.com/doc/8.0/http_client.html"
+      - id: "HTTP-RFC9110-01"
+        type: "trap"
+        difficulty: "hard"
+        subchapter: "http/rfc-9110"
+        concepts: ["RFC 9110", "RFC 9111", "RFC 9112"]
+        syllabus: "HTTP → HTTP Specification (RFC 9110)"
+        question: "A teammate cites 'RFC 7231' to justify a status-code semantics decision in a Symfony 8 review. What is the accurate correction?"
+        answers:
+          - value: "RFC 7231 was obsoleted by RFC 9110, which now defines HTTP semantics (methods, status codes, headers)"
+            correct: true
+          - value: "RFC 7231 is still current; RFC 9110 only covers HTTP/2"
+            correct: false
+          - value: "RFC 7231 was replaced by RFC 9111, which covers all of HTTP semantics"
+            correct: false
+          - value: "RFC 7231 was merged into RFC 9112, the wire-format spec"
+            correct: false
+        explanation: >-
+          In 2022, RFC 9110 (HTTP Semantics) replaced RFC 7231/7232/7233/7235/7538.
+          Wire format became RFC 9112 (HTTP/1.1), and caching became its own
+          document, RFC 9111 — semantics and caching are deliberately separate
+          specs, and neither citation should still point at the 2014 RFCs.
+        documentation: "https://www.rfc-editor.org/rfc/rfc9110.html"

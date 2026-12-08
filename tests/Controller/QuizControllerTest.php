@@ -7,9 +7,11 @@ namespace App\Tests\Controller;
 use App\Entity\Attempt;
 use App\Entity\AttemptItem;
 use App\Entity\Question;
+use App\Entity\QuestionFix;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptSource;
 use App\Enum\Bank;
+use App\Enum\FixStatus;
 use App\Enum\Relevance;
 use App\Enum\Track;
 use App\Tests\MigratedDatabaseTrait;
@@ -31,6 +33,11 @@ final class QuizControllerTest extends WebTestCase
 
     private const string SHARED_TEXT = 'Which class builds a form?';
 
+    private const string EXPLANATION = "Use `<b>FormBuilder</b>` here.\n\nThe <i>old</i> way is gone.";
+
+    /** The marks test needs a question with this many correct and this many wrong answers. */
+    private const int MARKS_TEST_KEYS = 2;
+
     private const array TRAINING_SYMFONY = ['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training'];
 
     private const array EXAM_SYMFONY = ['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'exam'];
@@ -43,12 +50,13 @@ final class QuizControllerTest extends WebTestCase
         $this->logIn();
     }
 
-    public function testSetupPageOffersTheChoicesAndLeavesOutdatedCategoriesUnticked(): void
+    public function testSetupPageOffersTheChoicesSelectsAllBanksAndLeavesOutdatedCategoriesUnticked(): void
     {
         $crawler = $this->client->request('GET', '/quiz/new');
 
         self::assertResponseIsSuccessful();
-        self::assertCount(3, $crawler->filter('input[type="radio"][name="source"]'));
+        self::assertCount(4, $crawler->filter('input[type="radio"][name="source"]'));
+        self::assertCount(1, $crawler->filter('input[name="source"][value="all"][checked]'));
         self::assertCount(3, $crawler->filter('input[type="radio"][name="scope"]'));
         self::assertCount(2, $crawler->filter('input[type="radio"][name="mode"]'));
         self::assertCount(1, $crawler->filter('input[name="categories[]"][value="symfony:Forms"][checked]'));
@@ -93,10 +101,16 @@ final class QuizControllerTest extends WebTestCase
     public function testTrainingFeedbackMarksTheWrongPickTheMissedAnswerAndTheRightPick(): void
     {
         $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
-        [$picked, $missed] = $this->correctKeys(1);
-        [$wrong, $neutral] = $this->wrongKeys(1);
+        $position = $this->firstPositionWithTwoCorrectAnswers(3);
 
-        $this->answer(1, [$picked, $wrong]);
+        for ($earlier = 1; $earlier < $position; ++$earlier) {
+            $this->answer($earlier, $this->correctKeys($earlier));
+        }
+
+        [$picked, $missed] = $this->correctKeys($position);
+        [$wrong, $neutral] = $this->wrongKeys($position);
+
+        $this->answer($position, [$picked, $wrong]);
 
         $crawler = $this->client->followRedirect();
         self::assertSame('Wrong', $crawler->filter('.verdict-banner .verdict')->text());
@@ -115,6 +129,82 @@ final class QuizControllerTest extends WebTestCase
         self::assertSame('✗', $crawler->filter('.mark-picked-wrong .mark-symbol[aria-hidden="true"]')->text());
         self::assertSame('✓', $crawler->filter('.mark-missed .mark-symbol[aria-hidden="true"]')->text());
         self::assertSame('', $crawler->filter('.mark-not-picked .mark-symbol')->text());
+    }
+
+    public function testFeedbackShowsTheExplanationAsEscapedParagraphsWithCode(): void
+    {
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '1']);
+        $this->answer(1, $this->wrongKeys(1));
+
+        $crawler = $this->client->followRedirect();
+
+        self::assertCount(2, $crawler->filter('.explanation p'));
+        self::assertSame('<b>FormBuilder</b>', $crawler->filter('.explanation code')->text());
+        $html = (string)$this->client->getResponse()->getContent();
+        self::assertStringContainsString('<code>&lt;b&gt;FormBuilder&lt;/b&gt;</code>', $html);
+        self::assertStringContainsString('The &lt;i&gt;old&lt;/i&gt; way is gone.', $html);
+        self::assertStringNotContainsString('<i>old</i>', $html);
+    }
+
+    public function testFeedbackLabelsTheBanksOriginalExplanationUnderAnOverride(): void
+    {
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '1']);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $questionId = $this->fetchInt($this->connection, 'SELECT question_id FROM attempt_item WHERE position = 1');
+        $question = $entityManager->find(Question::class, $questionId);
+        self::assertInstanceOf(Question::class, $question);
+        $entityManager->persist(new QuestionFix($question, FixStatus::Overridden, $this->wrongKeys(1), null, null, new DateTimeImmutable()));
+        $entityManager->flush();
+        $this->answer(1, $this->wrongKeys(1));
+
+        $crawler = $this->client->followRedirect();
+
+        self::assertSame("The bank's original explanation", $crawler->filter('.explanation-title')->text());
+        self::assertSelectorTextContains('.explanation-original', 'may not match your correction');
+        self::assertCount(2, $crawler->filter('.explanation > p:not(.explanation-original)'));
+    }
+
+    public function testFeedbackShowsThePlainExplanationUnderAStaleOverride(): void
+    {
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '1']);
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+        $questionId = $this->fetchInt($this->connection, 'SELECT question_id FROM attempt_item WHERE position = 1');
+        $question = $entityManager->find(Question::class, $questionId);
+        self::assertInstanceOf(Question::class, $question);
+        $entityManager->persist(new QuestionFix($question, FixStatus::Overridden, $this->wrongKeys(1), null, null, new DateTimeImmutable()));
+        $entityManager->flush();
+        $this->connection->executeStatement("UPDATE question_fix SET based_on_hash = 'old' WHERE question_id = ?", [$questionId]);
+        $this->answer(1, $this->wrongKeys(1));
+
+        $crawler = $this->client->followRedirect();
+
+        self::assertSame('Explanation', $crawler->filter('.explanation-title')->text());
+        self::assertSelectorNotExists('.explanation-original');
+    }
+
+    public function testQuestionPageHidesTheExplanationUntilTheAnswer(): void
+    {
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '1']);
+
+        $crawler = $this->client->request('GET', '/quiz/q/1');
+
+        self::assertCount(0, $crawler->filter('.explanation'));
+    }
+
+    public function testAllBanksTakeEveryBankByScopeAndTheTickedCategories(): void
+    {
+        $symfony = $this->startQuiz(['source' => 'all', 'scope' => 'symfony', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '200']);
+        $banks = $this->connection->fetchFirstColumn('SELECT q.bank FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ?', [$symfony]);
+
+        self::assertCount(14 + 3 + 2, $banks);
+        self::assertCount(2, array_keys($banks, Bank::Sf8->value, strict: true));
+        self::assertCount(0, array_keys($banks, Bank::Private->value, strict: true));
+
+        $php = $this->startQuiz(['source' => 'all', 'scope' => 'php', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '200']);
+        $phpBanks = $this->connection->fetchFirstColumn('SELECT q.bank FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ?', [$php]);
+
+        self::assertCount(3 + 1 + 4, $phpBanks);
+        self::assertCount(1, array_keys($phpBanks, Bank::Private->value, strict: true));
     }
 
     public function testTrainingAnswerCannotBeChangedOnceGiven(): void
@@ -463,11 +553,11 @@ final class QuizControllerTest extends WebTestCase
 
         for ($index = 1; $index <= 12; ++$index) {
             $text = (1 === $index) ? self::SHARED_TEXT : null;
-            $questions[] = $this->makeQuestion("sf{$index}", [true, false, true, false], docUrl: self::DOC_URL, text: $text);
+            $questions[] = $this->makeQuestion("sf{$index}", [true, false, true, false], docUrl: self::DOC_URL, text: $text, explanation: self::EXPLANATION);
         }
 
         for ($index = 1; $index <= 2; ++$index) {
-            $questions[] = $this->makeQuestion("cache{$index}", category: 'HTTP Cache', relevance: Relevance::Legacy, docUrl: self::DOC_URL);
+            $questions[] = $this->makeQuestion("cache{$index}", category: 'HTTP Cache', relevance: Relevance::Legacy, docUrl: self::DOC_URL, explanation: self::EXPLANATION);
         }
 
         for ($index = 1; $index <= 3; ++$index) {
@@ -481,6 +571,12 @@ final class QuizControllerTest extends WebTestCase
         $questions[] = $this->makeQuestion('cf-shared', bank: Bank::Certificationy, text: '  which class builds a FORM? ');
 
         for ($index = 1; $index <= 2; ++$index) {
+            $questions[] = $this->makeQuestion("newer{$index}", bank: Bank::Sf8);
+        }
+
+        $questions[] = $this->makeQuestion('newer-php', bank: Bank::Private, track: Track::Php, category: 'PHP');
+
+        for ($index = 1; $index <= 2; ++$index) {
             $questions[] = $this->makeQuestion("bundle{$index}", bank: Bank::Certificationy, category: 'Bundles', relevance: Relevance::Outdated);
         }
 
@@ -489,6 +585,22 @@ final class QuizControllerTest extends WebTestCase
         }
 
         $entityManager->flush();
+    }
+
+    // The pool also holds legacy questions with one correct answer.
+    private function firstPositionWithTwoCorrectAnswers(int $length): int
+    {
+        $result = 0;
+
+        for ($position = $length; 1 <= $position; --$position) {
+            if ((self::MARKS_TEST_KEYS === count($this->correctKeys($position))) && (self::MARKS_TEST_KEYS === count($this->wrongKeys($position)))) {
+                $result = $position;
+            }
+        }
+
+        self::assertNotSame(0, $result);
+
+        return $result;
     }
 
     private function answerText(string $key): string

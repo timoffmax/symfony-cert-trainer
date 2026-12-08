@@ -8,6 +8,8 @@
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
     app.banks_dir: '%kernel.project_dir%/banks'
+    # The git-ignored private packs (one sub-folder each); the import skips the folder when it is missing.
+    app.private_banks_dir: '%kernel.project_dir%/banks-private'
     # app:db:backup writes here unless --dir names another folder.
     app.backup_dir: '%env(resolve:BACKUP_DIR)%'
     # The stats group by ISO weeks of this zone; the database stores UTC.
@@ -26,3 +28,8 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    parameters:
+        # The tests never read the private packs of the working copy.
+        app.private_banks_dir: '%kernel.project_dir%/tests/Fixtures/no-private-banks'

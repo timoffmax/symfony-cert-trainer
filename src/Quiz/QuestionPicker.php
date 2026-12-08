@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Quiz;
 
 use App\Enum\Bank;
+use App\Enum\Pack;
 use App\Enum\Track;
 use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
@@ -63,7 +64,8 @@ final readonly class QuestionPicker
     }
 
     /**
-     * Sorts the pool by id and drops each certificationy question whose text the simulator bank also holds.
+     * Sorts the pool by id and keeps a normalised text only in the first bank of pack order that holds it; a
+     * certificationy copy of a track-picked text goes, and repeats inside one bank stay.
      *
      * @param list<PickCandidate> $candidates
      *
@@ -72,23 +74,60 @@ final readonly class QuestionPicker
     private function withoutCrossBankDuplicates(array $candidates): array
     {
         $result = [];
-        $simulatorTexts = [];
         $sorted = $candidates;
         $byId = $this->compareIds(...);
         usort($sorted, $byId);
+        $firstBanks = $this->firstTrackPickedBanks($sorted);
 
         foreach ($sorted as $candidate) {
-            if (Bank::Simulator === $candidate->bank) {
-                $simulatorTexts[$candidate->textKey] = true;
+            $firstBank = $firstBanks[$candidate->textKey] ?? null;
+            $isKept = ((null === $firstBank) || ($firstBank === $candidate->bank));
+
+            if ($isKept) {
+                $result[] = $candidate;
             }
         }
 
-        foreach ($sorted as $candidate) {
-            $isDuplicate = (Bank::Certificationy === $candidate->bank) && isset($simulatorTexts[$candidate->textKey]);
+        return $result;
+    }
 
-            if (false === $isDuplicate) {
-                $result[] = $candidate;
+    /**
+     * Returns, per normalised text, the earliest track-picked bank in pack order that holds it.
+     *
+     * @param list<PickCandidate> $candidates
+     *
+     * @return array<string, Bank>
+     */
+    private function firstTrackPickedBanks(array $candidates): array
+    {
+        $result = [];
+        $packOrder = $this->bankPackOrder();
+
+        foreach ($candidates as $candidate) {
+            $known = $result[$candidate->textKey] ?? null;
+            $isEarlier = ((null === $known) || ($packOrder[$candidate->bank->value] < $packOrder[$known->value]));
+
+            if ($candidate->bank->isTrackPicked() && $isEarlier) {
+                $result[$candidate->textKey] = $candidate->bank;
             }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the position of each bank in the import order of the packs (Pack case order), keyed by bank value.
+     *
+     * @return array<string, int>
+     */
+    private function bankPackOrder(): array
+    {
+        $result = [];
+        $packs = Pack::cases();
+
+        foreach ($packs as $pack) {
+            $bank = $pack->bank();
+            $result[$bank->value] ??= count($result);
         }
 
         return $result;

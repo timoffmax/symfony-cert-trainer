@@ -117,6 +117,26 @@ class QuestionFix
     }
 
     /**
+     * Tells whether the fix replaces the bank's correct answers with the owner's.
+     *
+     * @return bool
+     */
+    public function overridesAnswers(): bool
+    {
+        return (FixStatus::Overridden === $this->status);
+    }
+
+    /**
+     * Tells whether the owner's answers grade the question now: an override that is not stale.
+     *
+     * @return bool
+     */
+    public function replacesBankAnswers(): bool
+    {
+        return $this->overridesAnswers() && (false === $this->isStale());
+    }
+
+    /**
      * Tells whether the question changed upstream after the owner wrote this fix.
      *
      * @return bool

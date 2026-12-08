@@ -1,0 +1,135 @@
+-
+    question: "Considering the following code snippet, which of the following <info>$letters</info> variable declarations will make this script generate an HTML list of the 26 alphabet letters on any PHP versions ?"
+    code_snippet: |
+        <ul>
+            <?php foreach ($letters as $letter) : ?>
+                <li><?= $letter ?></li>
+            <?php endforeach ?>
+        </ul>
+    correction_help:
+        - https://php.net/manual/en/function.range.php
+        - https://php.net/manual/en/function.explode.php
+        - https://php.net/manual/en/function.str-split.php
+    answers:
+        - {value: "$letters = str_split('ABCDEFGHIJKLMNOPQRSTUVWXYZ');", correct: true}
+        - {value: "$letters = explode('', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');", correct: true}
+        - {value: "$letters = range('A', 'Z');", correct: true}
+        - {value: "$letters = split('//', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');", correct: false}
+        - {value: "$letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';", correct: false}
+-
+    question: "Considering the following code snippet, which statement should replace the <info>????</info> placeholder in order to make this code snippet output the string <info>private</info> ?"
+    code_snippet: |
+        <?php
+
+            class Bar
+            {
+                private $foo = 'private';
+            }
+
+            function getter()
+            {
+                return function() {
+                    return $this->foo;
+                };
+            }
+
+            ????
+    correction_help:
+        - https://php.net/manual/en/class.closure.php
+    answers:
+        - {value: "echo getter()->bindTo(new Bar(), 'Bar')();", correct: true}
+        - {value: "echo getter()->bindTo(new Bar())();", correct: false}
+        - {value: "echo getter()->bindTo('Bar', 'Bar')();", correct: false}
+        - {value: "echo getter()->bindTo(new Bar(), new Bar())();", correct: true}
+        - {value: "This is not possible", correct: false}
+-
+    question: "What will be the output of the following code ?"
+    code_snippet: "echo count(explode('/', '///'));"
+    correction_help:
+        - https://php.net/manual/en/function.explode.php
+    answers:
+        - {value: "The integer <info>4</info>", correct: true}
+        - {value: "The integer <info>3</info>", correct: false}
+        - {value: "The integer <info>2</info>", correct: false}
+        - {value: "The integer <info>0</info>", correct: false}
+        - {value: "An error", correct: false}
+-
+    question: "Given the following code, what will be displayed ?"
+    code_snippet: |
+        <?php
+
+            $a = (object) ['a' => 'a'];
+            $b = (object) ['a' => 'a'];
+
+            echo $b <=> $a;
+    correction_help:
+        - https://www.php.net/manual/en/language.operators.comparison.php
+        - https://www.php.net/manual/en/types.comparisons.php
+    answers:
+        - {value: "The integer <info>-1</info>", correct: false}
+        - {value: "The integer <info>0</info>", correct: true}
+        - {value: "The integer <info>1</info>", correct: false}
+-
+    question: Consider the following PHP code snippet, what will be the outcome of executing this script with any PHP 7 versions ?
+    code_snippet: |
+        <?php
+
+        function foo($x, $x = 1, $x = 2)
+        {
+            return $x;
+        }
+
+        echo foo(1, 2, 3);
+    correction_help:
+        - https://php.net/manual/en/functions.arguments.php
+    answers:
+        - {value: "The integer : 2", correct: false}
+        - {value: "The integer : 3", correct: false}
+        - {value: "'x'", correct: false}
+        - {value: "This script will cause a PHP Fatal Error because <info>x</info> cannot be redefined", correct: true}
+-
+    question: "In PHP 7, can a generator contains a <info>return</info> statement ?"
+    code_snippet: ~
+    correction_help:
+        - https://php.net/manual/en/language.generators.syntax.php
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "Yes, but only empty", correct: false}
+        - {value: "No", correct: false}
+-
+    question: "Can interfaces inherit from other interfaces in PHP ?"
+    code_snippet: ~
+    correction_help:
+        - https://php.net/interfaces
+    answers:
+        - {value: "Yes", correct: true}
+        - {value: "No", correct: false}
+-
+    question: "Which syntax is not a valid callable syntax ?"
+    code_snippet: ~
+    correction_help:
+        - https://php.net/manual/en/language.types.callable.php
+    answers:
+        - {value: "Foo::bar", correct: false}
+        - {value: "foo->bar", correct: true}
+        - {value: "['foo', 'bar']", correct: false}
+        - {value: "function () {}", correct: false}
+        - {value: "foo", correct: false}
+-
+    question: "What are the best approaches to compare two strings in a binary safe fashion ?"
+    code_snippet: ~
+    correction_help:
+        - https://www.php.net/strings
+        - https://php.net/manual/fr/function.strcmp.php
+        - https://php.net/manual/en/language.operators.comparison.php
+        - https://php.net/manual/fr/function.strstr.php
+-
+    question: "In which year PHP has been released for the first time ?"
+    code_snippet: ~
+    correction_help:
+        - http://php.net/manual/en/history.php.php
+    answers:
+        - {value: "1987", correct: false}
+        - {value: "1995", correct: true}
+        - {value: "2001", correct: false}
+        - {value: "2005", correct: false}

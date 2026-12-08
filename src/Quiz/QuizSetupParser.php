@@ -124,7 +124,8 @@ final readonly class QuizSetupParser
 
         if ((null !== $source) && $source->includesCertificationy()) {
             $categoryKeys = $values[self::FIELD_CATEGORIES];
-            $errors = $this->withError($errors, ([] === $categoryKeys), self::ERROR_CATEGORIES);
+            $isMissing = (([] === $categoryKeys) && $source->requiresCategories());
+            $errors = $this->withError($errors, $isMissing, self::ERROR_CATEGORIES);
             $hasUnknown = $this->hasUnknownCategory($categoryKeys, $categories);
             $errors = $this->withError($errors, $hasUnknown, self::ERROR_UNKNOWN_CATEGORY);
         }

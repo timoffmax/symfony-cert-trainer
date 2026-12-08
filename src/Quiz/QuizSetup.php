@@ -13,14 +13,19 @@ use App\Enum\AttemptSource;
  */
 final readonly class QuizSetup
 {
+    /** The shortest drill the stats page accepts; the setup wizard offers only LENGTH_PRESETS. */
     public const int MIN_LENGTH = 1;
 
+    /** The longest drill the stats page accepts. */
     public const int MAX_LENGTH = 200;
 
     public const int DEFAULT_LENGTH = 10;
 
     /** The default for exam and mixed runs: the length of the real exam. */
     public const int DEFAULT_LONG_LENGTH = 75;
+
+    /** The lengths the setup wizard offers, smallest first; both defaults are among them. */
+    public const array LENGTH_PRESETS = [5, self::DEFAULT_LENGTH, 20, 40, self::DEFAULT_LONG_LENGTH];
 
     /**
      * Takes the checked values; the scope is null without the simulator, the categories empty without certificationy.
@@ -41,7 +46,7 @@ final readonly class QuizSetup
     }
 
     /**
-     * Returns the length a setup gets when the owner leaves the field empty: 10, or 75 for exam and mixed runs.
+     * Returns the length a setup gets when the owner picks none: 10, or 75 for exam and mixed runs.
      *
      * @param AttemptMode $mode
      * @param AttemptScope|null $scope
@@ -56,6 +61,25 @@ final readonly class QuizSetup
             true => self::DEFAULT_LONG_LENGTH,
             false => self::DEFAULT_LENGTH,
         };
+    }
+
+    /**
+     * Returns the preset a posted length names, or null when it names none.
+     *
+     * @param string $value
+     *
+     * @return int|null
+     */
+    public static function presetOf(string $value): ?int
+    {
+        $result = null;
+        $presetValues = array_map('strval', self::LENGTH_PRESETS);
+
+        if (in_array($value, $presetValues, strict: true)) {
+            $result = (int)$value;
+        }
+
+        return $result;
     }
 
     /**

@@ -26,7 +26,7 @@ final class UserIsolationTest extends WebTestCase
 
     private const string ACTIVE_ATTEMPT_KEY = 'quiz.active_attempt_id';
 
-    private const array TRAINING = ['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training', 'length' => '1'];
+    private const array TRAINING = ['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training', 'length' => '5'];
 
     private EntityManagerInterface $entityManager;
 

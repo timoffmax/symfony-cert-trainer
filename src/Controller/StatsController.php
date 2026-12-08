@@ -11,6 +11,7 @@ use App\Quiz\ActiveAttempt;
 use App\Quiz\ExamRules;
 use App\Quiz\QuizRunner;
 use App\Quiz\QuizSetup;
+use App\Quiz\QuizSetupOptions;
 use App\Repository\AttemptRepository;
 use App\Stats\DrillRules;
 use App\Stats\StatsBuilder;
@@ -48,8 +49,6 @@ final class StatsController extends AbstractController
     private const string TEMPLATE_WEAK = 'stats/weak.html.twig';
 
     private const string ANY_TOPIC = '';
-
-    private const string DEFAULT_LENGTH_VALUE = '';
 
     /** One to three digits; the range check follows. */
     private const string LENGTH_PATTERN = '/^\d{1,3}$/';
@@ -187,7 +186,7 @@ final class StatsController extends AbstractController
         $length = (int)$trimmed;
         $isInRange = $isNumber && (QuizSetup::MIN_LENGTH <= $length) && (QuizSetup::MAX_LENGTH >= $length);
 
-        if (self::DEFAULT_LENGTH_VALUE === $trimmed) {
+        if (QuizSetupOptions::DEFAULT_LENGTH_VALUE === $trimmed) {
             $result = DrillRules::DEFAULT_DRILL_LENGTH;
         }
 

@@ -157,8 +157,8 @@ final class QuizController extends AbstractController
     }
 
     /**
-     * Starts an attempt of the user from the posted setup, or shows the form again with its errors; a timed exam that
-     * cannot start shows its error at the timed exam and the wizard as GET /quiz/new does.
+     * Starts an attempt of the user from the posted setup, or shows the form again with its errors (a valid length that
+     * is the setup's default shows as not picked); a timed exam that cannot start shows its error as GET /quiz/new does.
      *
      * @param Request $request
      * @param User $user
@@ -193,10 +193,12 @@ final class QuizController extends AbstractController
             $this->activeAttempt->remember($attempt);
         }
 
+        $values = $this->setupOptions->postedValues($parsed->values, $errors);
+
         return match (true) {
             (null !== $attempt) => $this->redirectToQuestion(self::FIRST_POSITION),
             $isTimedExam => $this->renderLastSetup($user, $categories, $poolErrors, Response::HTTP_UNPROCESSABLE_ENTITY),
-            default => $this->renderSetup($user, $categories, $parsed->values, $errors, Response::HTTP_UNPROCESSABLE_ENTITY),
+            default => $this->renderSetup($user, $categories, $values, $errors, Response::HTTP_UNPROCESSABLE_ENTITY),
         };
     }
 
@@ -454,6 +456,8 @@ final class QuizController extends AbstractController
         $longModes = $this->setupOptions->longDefaultModes();
         $longScopes = $this->setupOptions->longDefaultScopes();
         $firstStep = $this->setupOptions->firstStep($errors, $isLastSetup);
+        $selectedLength = $this->setupOptions->selectedLength($values);
+        $isLengthPicked = (QuizSetupOptions::DEFAULT_LENGTH_VALUE !== $values[QuizSetupParser::FIELD_LENGTH]);
 
         return $this->render(
             self::TEMPLATE_NEW,
@@ -472,8 +476,9 @@ final class QuizController extends AbstractController
                 'long_default_modes' => $longModes,
                 'long_default_scopes' => $longScopes,
                 'is_last_setup' => $isLastSetup,
-                'min_length' => QuizSetup::MIN_LENGTH,
-                'max_length' => QuizSetup::MAX_LENGTH,
+                'length_presets' => QuizSetup::LENGTH_PRESETS,
+                'selected_length' => $selectedLength,
+                'is_length_picked' => $isLengthPicked,
                 'default_length' => QuizSetup::DEFAULT_LENGTH,
                 'default_long_length' => QuizSetup::DEFAULT_LONG_LENGTH,
                 'timed_exam_length' => ExamRules::TIMED_EXAM_LENGTH,

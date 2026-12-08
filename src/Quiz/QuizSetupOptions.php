@@ -45,8 +45,8 @@ final readonly class QuizSetupOptions
         QuizSetupParser::FIELD_SETUP => self::SUMMARY_STEP,
     ];
 
-    /** An empty length field: the setup takes the default length of its mode and scope. */
-    private const string DEFAULT_LENGTH_VALUE = '';
+    /** No picked length: the setup takes its default length (of its mode and scope; on the stats page the drill's). */
+    public const string DEFAULT_LENGTH_VALUE = '';
 
     /**
      * Takes the question repository.
@@ -108,7 +108,7 @@ final readonly class QuizSetupOptions
 
     /**
      * Returns the form values of the attempt's setup, or null when it is no setup of this page or needs a gone category.
-     * The length is the picked count, so only a count above the default shows: a smaller pool may have cut the run short.
+     * The length starts at the setup's default: the stored count may be a pool's cut.
      *
      * @param Attempt $attempt
      * @param list<CategoryOption> $categories
@@ -123,8 +123,6 @@ final readonly class QuizSetupOptions
         $source = $attempt->getSource();
         $scope = $attempt->getScope();
         $categoryKeys = $this->liveCategoryKeys($attempt, $categories);
-        $length = $attempt->getLength();
-        $defaultLength = QuizSetup::defaultLength($mode, $scope);
         $isOffered = in_array($mode, self::MODES, strict: true);
         $hasCategories = (([] !== $categoryKeys) || (false === $source->requiresCategories()));
 
@@ -136,14 +134,34 @@ final readonly class QuizSetupOptions
             $values[QuizSetupParser::FIELD_SCOPE] = $scope->value;
         }
 
-        if ($defaultLength < $length) {
-            $values[QuizSetupParser::FIELD_LENGTH] = (string)$length;
-        }
-
         if ($isOffered && $hasCategories) {
             $values[QuizSetupParser::FIELD_SOURCE] = $source->value;
             $values[QuizSetupParser::FIELD_MODE] = $mode->value;
             $result = $values;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the posted values to show again: a refused length stays with its error, a preset other than the posted
+     * setup's default stays picked, and any other length goes back to that default.
+     *
+     * @param array{source: string, scope: string, mode: string, categories: list<string>, length: string} $values
+     * @param array<string, list<string>> $errors
+     *
+     * @return array{source: string, scope: string, mode: string, categories: list<string>, length: string}
+     */
+    public function postedValues(array $values, array $errors): array
+    {
+        $result = $values;
+        $hasLengthError = isset($errors[QuizSetupParser::FIELD_LENGTH]);
+        $preset = QuizSetup::presetOf($values[QuizSetupParser::FIELD_LENGTH]);
+        $defaultLength = $this->defaultLengthOf($values);
+        $isPicked = ((null !== $preset) && ($defaultLength !== $preset));
+
+        if ((false === $hasLengthError) && (false === $isPicked)) {
+            $result[QuizSetupParser::FIELD_LENGTH] = self::DEFAULT_LENGTH_VALUE;
         }
 
         return $result;
@@ -174,6 +192,25 @@ final readonly class QuizSetupOptions
 
         if (([] === $steps) && $isLastSetup) {
             $result = self::SUMMARY_STEP;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the preset the length buttons start with: the posted one, the setup's default for none, else null.
+     *
+     * @param array{source: string, scope: string, mode: string, categories: list<string>, length: string} $values
+     *
+     * @return int|null
+     */
+    public function selectedLength(array $values): ?int
+    {
+        $value = $values[QuizSetupParser::FIELD_LENGTH];
+        $result = QuizSetup::presetOf($value);
+
+        if (self::DEFAULT_LENGTH_VALUE === $value) {
+            $result = $this->defaultLengthOf($values);
         }
 
         return $result;
@@ -234,6 +271,31 @@ final readonly class QuizSetupOptions
         $attemptKeys = $attempt->getCategoryKeys();
 
         return array_values(array_intersect($attemptKeys, $liveKeys));
+    }
+
+    /**
+     * Returns the default length of the form values: an unknown mode counts as training, a scope only with the simulator.
+     *
+     * @param array{source: string, scope: string, mode: string, categories: list<string>, length: string} $values
+     *
+     * @return int
+     */
+    private function defaultLengthOf(array $values): int
+    {
+        $mode = AttemptMode::Training;
+        $scope = null;
+        $postedMode = AttemptMode::tryFrom($values[QuizSetupParser::FIELD_MODE]);
+        $source = AttemptSource::tryFrom($values[QuizSetupParser::FIELD_SOURCE]);
+
+        if ((null !== $postedMode) && in_array($postedMode, self::MODES, strict: true)) {
+            $mode = $postedMode;
+        }
+
+        if ((null !== $source) && $source->includesSimulator()) {
+            $scope = AttemptScope::tryFrom($values[QuizSetupParser::FIELD_SCOPE]);
+        }
+
+        return QuizSetup::defaultLength($mode, $scope);
     }
 
     /**

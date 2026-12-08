@@ -134,13 +134,24 @@
             {% if errors.setup is defined %}
                 <p class="hint" data-wizard-setup-hint>{% if values.mode == exam_mode %}An exam leaves out legacy and outdated questions. {% endif %}Change the <a href="#setup-step-1" data-wizard-goto="1" data-wizard-return>mode</a> or the <a href="#setup-step-2" data-wizard-goto="2" data-wizard-return>banks and categories</a>.</p>
             {% endif %}
-            <fieldset class="card mb-0" data-wizard-required="{{ constant('App\\Quiz\\QuizSetupParser::ERROR_LENGTH') }}" aria-describedby="setup-length-error">
-                <legend class="visually-hidden">Length</legend>
-                {% include 'quiz/_setup_errors.html.twig' with {errors: errors, fields: ['length']} only %}
-                <p class="field-error wizard-error mb-3" id="setup-length-error" data-wizard-group-error role="alert" hidden></p>
-                <label class="mb-1.5 block font-medium" for="length">Questions ({{ min_length }}-{{ max_length }})</label>
-                <input class="sm:max-w-40" type="number" id="length" name="length" min="{{ min_length }}" max="{{ max_length }}" value="{{ values.length }}" aria-describedby="length-hint" data-wizard-length data-default-length="{{ default_length }}" data-long-default-length="{{ default_long_length }}"{% if errors.length is defined %} aria-invalid="true"{% endif %}>
-                <p class="hint mb-0" id="length-hint">Empty: the default, {{ default_long_length }} for an exam or a mixed run with the simulator, else {{ default_length }}.</p>
+            {#- The preset buttons start at the length the server keeps, else at the setup's default (selected_length); until
+                the user picks one (data-length-picked), the script moves the default along with the mode, banks and scope. -#}
+            <fieldset class="card mb-0" data-wizard-required="{{ constant('App\\Quiz\\QuizSetupParser::ERROR_LENGTH') }}" data-wizard-length data-length-picked="{{ is_length_picked ? 'true' : 'false' }}" data-default-length="{{ default_length }}" data-long-default-length="{{ default_long_length }}" aria-describedby="setup-length-error length-hint">
+                {#- A floated legend sits inside the card, not on its border; the errors and the presets clear it. -#}
+                <legend class="float-left mb-2 w-full font-medium">Questions</legend>
+                <div class="clear-both">
+                    {% include 'quiz/_setup_errors.html.twig' with {errors: errors, fields: ['length']} only %}
+                    <p class="field-error wizard-error mb-3" id="setup-length-error" data-wizard-group-error role="alert" hidden></p>
+                    <div class="length-presets">
+                        {% for preset in length_presets %}
+                            <label class="option length-preset">
+                                <input type="radio" name="length" value="{{ preset }}"{% if selected_length == preset %} checked{% endif %}{% if errors.length is defined %} aria-invalid="true"{% endif %}>
+                                <span class="option-title">{{ preset }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <p class="hint mb-0" id="length-hint">The default: {{ default_long_length }} for an exam or a mixed run with the simulator, else {{ default_length }}. It follows your choices until you pick a length.</p>
             </fieldset>
 
             <section class="wizard-only card mt-4 mb-0" aria-labelledby="setup-summary-title" data-wizard-summary>

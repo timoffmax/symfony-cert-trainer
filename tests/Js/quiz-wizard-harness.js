@@ -1,17 +1,18 @@
 // Runs assets/js/quiz-wizard.js against a small fake DOM shaped like templates/quiz/new.html.twig, then prints the
 // wizard state as JSON.
 // Usage: node quiz-wizard-harness.js SCRIPT PAGE STEPS
-// PAGE: fresh (the defaults are checked), last (fresh, as the user's last setup), empty (no radio checked),
-// server-error (empty, with server errors in the categories of step 2 and in step 4, as after a 422), length-error
-// (fresh, with the server's length error and aria-invalid on the length, as after a 422), no-first-step (fresh, with no
-// data-wizard-first-step), timed-error (fresh, with the timed exam's error below the form, as after a 422) or none (a
-// page without a wizard form). The form's data-wizard-first-step is the step the server names: 4 for last and
-// length-error, 2 for server-error, none for no-first-step, else 1.
+// PAGE: fresh (the defaults are checked, the length preset 10 not picked), last (fresh, as the user's last setup),
+// picked (fresh, with the preset 20 rendered as picked, as a 422 keeps a picked preset), empty (no radio checked, the length not picked), server-error (empty,
+// with server errors in the categories of step 2 and in step 4, as after a 422), length-error (fresh, with no preset
+// checked, the length picked, the server's length error and aria-invalid on the presets, as after a 422 for 17),
+// no-first-step (fresh, with no data-wizard-first-step), timed-error (fresh, with the timed exam's error below the
+// form, as after a 422) or none (a page without a wizard form). The form's data-wizard-first-step is the step the
+// server names: 4 for last, picked and length-error, 2 for server-error, none for no-first-step, else 1.
 // STEPS: a comma-separated list, maybe empty: next / back (a click), goto-N (a click on a summary "Change" link),
 // indicator-N (a click on the step indicator's item N), check-NAME-VALUE / uncheck-NAME-VALUE (a click on a radio or
-// checkbox: it changes and fires change), tick-TRACK-RULE (a bulk tick button), type-VALUE (types into the length
-// field; a value that is no number reads as empty with validity.badInput, as in a browser), enter-NAME (Enter in the first input of that name; when the keydown is not prevented, the browser's implicit
-// submission follows) and submit (a click on Start).
+// checkbox, a length preset too: it changes and fires change), tick-TRACK-RULE (a bulk tick button), enter-NAME (Enter
+// in the first input of that name; when the keydown is not prevented, the browser's implicit submission follows) and
+// submit (a click on Start).
 'use strict';
 
 const fs = require('fs');
@@ -21,8 +22,6 @@ const [scriptPath, page, steps] = process.argv.slice(2);
 let focused = null;
 let scrolled = null;
 let submitCount = 0;
-// What an input of type number can read as a number; any other typed text is badInput.
-const NUMBER_SYNTAX = /^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 
 const kebab = (key) => key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
@@ -37,8 +36,6 @@ class Element {
         this.textContent = '';
         this.checked = ('checked' in this.attributes);
         this.value = this.attributes.value ?? '';
-        this.placeholder = '';
-        this.validity = { badInput: false };
         const element = this;
         this.classList = {
             add: (name) => element.classes.add(name),
@@ -71,7 +68,7 @@ class Element {
             this.attributes.hidden = '';
         }
 
-        if (!isHidden) {
+        if (false === isHidden) {
             delete this.attributes.hidden;
         }
     }
@@ -84,14 +81,6 @@ class Element {
         return this.attributes.name;
     }
 
-    get min() {
-        return this.attributes.min ?? '';
-    }
-
-    get max() {
-        return this.attributes.max ?? '';
-    }
-
     get open() {
         return ('open' in this.attributes);
     }
@@ -101,7 +90,7 @@ class Element {
             this.attributes.open = '';
         }
 
-        if (!isOpen) {
+        if (false === isOpen) {
             delete this.attributes.open;
         }
     }
@@ -140,7 +129,7 @@ class Element {
         const attributes = [...selector.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)];
         const tagMatches = (null === tag) || (tag[0].toUpperCase() === this.tagName);
         const attributesMatch = attributes.every(([, name, value]) => ((name in this.attributes) && ((undefined === value) || (value === this.attributes[name]))));
-        const checkedMatches = !selector.includes(':checked') || this.checked;
+        const checkedMatches = (false === selector.includes(':checked')) || this.checked;
 
         return tagMatches && attributesMatch && checkedMatches;
     }
@@ -160,7 +149,7 @@ class Element {
     closest(selector) {
         let element = this;
 
-        while ((null !== element) && !element.matches(selector)) {
+        while ((null !== element) && (false === element.matches(selector))) {
             element = element.parent;
         }
 
@@ -169,13 +158,19 @@ class Element {
 }
 
 const el = (tagName, attributes = {}, children = []) => new Element(tagName, attributes, children);
-const isFresh = ['fresh', 'last', 'length-error', 'no-first-step', 'timed-error'].includes(page);
-const FIRST_STEPS = { last: '4', 'length-error': '4', 'server-error': '2', 'no-first-step': null };
+const isFresh = ['fresh', 'last', 'picked', 'length-error', 'no-first-step', 'timed-error'].includes(page);
+const FIRST_STEPS = { last: '4', picked: '4', 'length-error': '4', 'server-error': '2', 'no-first-step': null };
 const firstStep = (page in FIRST_STEPS) ? FIRST_STEPS[page] : '1';
 const isLengthError = ('length-error' === page);
-const LENGTH_ERROR = 'The length must be a whole number from 1 to 200, or empty for the default.';
+const LENGTH_ERROR = 'Choose one of the offered lengths.';
+const LENGTH_PRESETS = ['5', '10', '20', '40', '75'];
+// The preset the server checks: the posted one, none after a refused length, else the default of the fresh setup.
+const SERVER_LENGTHS = { picked: '20', 'length-error': null, empty: '10', 'server-error': '10' };
+const serverLength = (page in SERVER_LENGTHS) ? SERVER_LENGTHS[page] : '10';
+const isLengthPicked = ['picked', 'length-error'].includes(page);
 const checkedIf = (isChecked) => (isChecked ? { checked: '' } : {});
 const radio = (name, value, data, isChecked) => el('input', { type: 'radio', name, value, 'data-label': value, ...data, ...checkedIf(isChecked) });
+const lengthPreset = (value) => el('input', { type: 'radio', name: 'length', value, ...checkedIf(serverLength === value), ...(isLengthError ? { 'aria-invalid': 'true' } : {}) });
 const groupError = () => el('p', { 'data-wizard-group-error': '', hidden: '' });
 const heading = (number) => el('h2', { id: `heading-${number}`, 'data-wizard-heading': '' });
 const serverError = (id) => (('server-error' === page) ? [el('p', { id, 'data-wizard-server-error': '' })] : []);
@@ -237,10 +232,10 @@ const form = el('form', { 'data-wizard': '', ...((null === firstStep) ? {} : { '
     ]),
     step(4, {}, [
         ...serverError('setup-error'),
-        el('fieldset', { 'data-wizard-required': LENGTH_ERROR }, [
+        el('fieldset', { 'data-wizard-required': LENGTH_ERROR, 'data-wizard-length': '', 'data-length-picked': String(isLengthPicked), 'data-default-length': '10', 'data-long-default-length': '75' }, [
             ...(isLengthError ? [el('p', { id: 'length-error', 'data-wizard-server-error': '' })] : []),
             groupError(),
-            el('input', { type: 'number', name: 'length', id: 'length', min: '1', max: '200', 'data-wizard-length': '', 'data-default-length': '10', 'data-long-default-length': '75', ...(isLengthError ? { value: '500', 'aria-invalid': 'true' } : {}) }),
+            ...LENGTH_PRESETS.map(lengthPreset),
         ]),
         summaryRow('mode', 1),
         summaryRow('source', 2),
@@ -292,7 +287,7 @@ const input = (name, value) => form.querySelector(`input[name="${name}"][value="
 const submit = () => {
     const event = dispatch(form, 'submit');
 
-    if (!event.defaultPrevented) {
+    if (false === event.defaultPrevented) {
         submitCount += 1;
     }
 };
@@ -318,18 +313,11 @@ const actions = {
         target.checked = false;
         dispatch(target, 'change');
     },
-    type: (value) => {
-        const target = form.querySelector('[data-wizard-length]');
-        const isUnreadable = ('' !== value) && (false === NUMBER_SYNTAX.test(value));
-        target.value = (isUnreadable ? '' : value);
-        target.validity = { badInput: isUnreadable };
-        dispatch(target, 'input');
-    },
     enter: (name) => {
         const target = form.querySelector(`input[name="${name}"]`);
         const event = dispatch(target, 'keydown', { key: 'Enter' });
 
-        if (!event.defaultPrevented) {
+        if (false === event.defaultPrevented) {
             submit();
         }
     },
@@ -362,17 +350,17 @@ process.stdout.write(JSON.stringify({
     focused: (null === focused) ? null : (focused.id ?? `${focused.attributes.name}-${focused.attributes.value}`),
     scrolled,
     firstStepAttribute: form.getAttribute('data-wizard-first-step'),
-    buttons: ['back', 'next', 'start'].filter((id) => !form.querySelector(`[data-wizard-${id}]`).hidden),
+    buttons: ['back', 'next', 'start'].filter((id) => (false === form.querySelector(`[data-wizard-${id}]`).hidden)),
     nextLabel: form.querySelector('[data-wizard-next]').textContent,
-    errors: form.querySelectorAll('[data-wizard-group-error]').filter((error) => !error.hidden).map((error) => error.textContent),
-    serverErrors: form.querySelectorAll('[data-wizard-server-error]').filter((error) => !error.hidden).map((error) => error.id),
+    errors: form.querySelectorAll('[data-wizard-group-error]').filter((error) => (false === error.hidden)).map((error) => error.textContent),
+    serverErrors: form.querySelectorAll('[data-wizard-server-error]').filter((error) => (false === error.hidden)).map((error) => error.id),
     invalid: form.querySelectorAll('input[aria-invalid="true"]').length,
-    categories: !categories.hidden,
+    categories: (false === categories.hidden),
     categoriesOpen: categories.open,
     categoryCount: form.querySelector('[data-wizard-category-count]').textContent,
     ticked: form.querySelectorAll('input[name="categories[]"]:checked').map((each) => each.value),
     summary,
     poolWarning: form.querySelector('[data-wizard-pool-warning]').hidden ? null : form.querySelector('[data-wizard-pool-warning]').textContent,
-    placeholder: form.querySelector('[data-wizard-length]').placeholder,
+    length: form.querySelector('input[name="length"]:checked')?.value ?? null,
     submitted: submitCount,
 }));

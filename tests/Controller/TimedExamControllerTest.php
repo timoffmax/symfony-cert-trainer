@@ -28,7 +28,7 @@ final class TimedExamControllerTest extends WebTestCase
 
     private const array TIMED_EXAM = ['mode' => 'timed_exam'];
 
-    private const array TRAINING = ['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training', 'length' => '3'];
+    private const array TRAINING = ['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training', 'length' => '5'];
 
     private const int SYMFONY_QUESTION_COUNT = 5;
 
@@ -47,7 +47,7 @@ final class TimedExamControllerTest extends WebTestCase
 
     public function testStartTakesTheFixedSetupAndSetsTheDeadlineNinetyMinutesAhead(): void
     {
-        $attemptId = $this->startQuiz(self::TIMED_EXAM + ['source' => 'certificationy', 'length' => '3']);
+        $attemptId = $this->startQuiz(self::TIMED_EXAM + ['source' => 'certificationy', 'length' => '5']);
 
         $attempt = $this->attemptRow($attemptId);
         self::assertSame('timed_exam', $attempt['mode']);
@@ -103,7 +103,7 @@ final class TimedExamControllerTest extends WebTestCase
 
     public function testUntimedRunsHaveNoDeadlineAndNoTimer(): void
     {
-        $attemptId = $this->startQuiz(['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'exam', 'length' => '3']);
+        $attemptId = $this->startQuiz(['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'exam', 'length' => '5']);
         $this->clock->modify('+10 years');
 
         $crawler = $this->client->request('GET', '/quiz/q/1');

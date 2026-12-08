@@ -14,7 +14,7 @@ final class QuizWizardScriptTest extends TestCase
 
     private const string HARNESS = __DIR__ . '/quiz-wizard-harness.js';
 
-    private const string LENGTH_ERROR = 'The length must be a whole number from 1 to 200, or empty for the default.';
+    private const string LENGTH_ERROR = 'Choose one of the offered lengths.';
 
     private const array FRESH_SUMMARY = ['mode' => 'training', 'source' => 'all, with 1 certificationy category', 'categories' => null, 'scope' => 'symfony', 'length' => '10 (the default)'];
 
@@ -39,7 +39,7 @@ final class QuizWizardScriptTest extends TestCase
         self::assertNull($state['focused']);
         self::assertSame(0, $state['links']);
         self::assertSame(self::FRESH_SUMMARY, $state['summary']);
-        self::assertSame('Default: 10', $state['placeholder']);
+        self::assertSame('10', $state['length']);
     }
 
     public function testAPageWithoutTheWizardFormStaysAsItIs(): void
@@ -118,11 +118,11 @@ final class QuizWizardScriptTest extends TestCase
 
     public function testChoicesStayOnBackAndShowInTheSummary(): void
     {
-        $state = $this->runScript('fresh', 'check-mode-exam,next,check-source-both,check-categories[]-symfony:bundles,next,check-scope-mixed,back,back,next,next,next,type-30');
+        $state = $this->runScript('fresh', 'check-mode-exam,next,check-source-both,check-categories[]-symfony:bundles,next,check-scope-mixed,back,back,next,next,next,check-length-20');
 
         self::assertSame(4, $state['step']);
         self::assertTrue($state['categories']);
-        self::assertSame(['mode' => 'exam', 'source' => 'both', 'categories' => '2 ticked', 'scope' => 'mixed', 'length' => '30'], $state['summary']);
+        self::assertSame(['mode' => 'exam', 'source' => 'both', 'categories' => '2 ticked', 'scope' => 'mixed', 'length' => '20'], $state['summary']);
     }
 
     public function testTheDefaultLengthFollowsTheModeAndTheScope(): void
@@ -131,11 +131,52 @@ final class QuizWizardScriptTest extends TestCase
         $mixed = $this->runScript('fresh', 'check-scope-mixed');
         $mixedCertificationy = $this->runScript('fresh', 'check-scope-mixed,check-source-certificationy');
 
-        self::assertSame('Default: 75', $exam['placeholder']);
+        self::assertSame('75', $exam['length']);
         self::assertSame('75 (the default)', $this->summary($exam)['length']);
-        self::assertSame('Default: 75', $mixed['placeholder']);
-        self::assertSame('Default: 10', $mixedCertificationy['placeholder']);
+        self::assertSame('75', $mixed['length']);
+        self::assertSame('10', $mixedCertificationy['length']);
+        self::assertSame('10 (the default)', $this->summary($mixedCertificationy)['length']);
         self::assertNull($this->summary($mixedCertificationy)['scope']);
+    }
+
+    public function testTheDefaultLengthGoesBackWhenTheSetupDoes(): void
+    {
+        $state = $this->runScript('fresh', 'check-mode-exam,check-mode-training');
+
+        self::assertSame('10', $state['length']);
+    }
+
+    public function testAPickedLengthStaysWhateverTheSetup(): void
+    {
+        $state = $this->runScript('fresh', 'next,next,next,check-length-20,goto-1,check-mode-exam,next,goto-3,check-scope-mixed,next');
+
+        self::assertSame(4, $state['step']);
+        self::assertSame('20', $state['length']);
+        self::assertSame('20', $this->summary($state)['length']);
+    }
+
+    public function testAPickedDefaultStaysPickedWhenTheSetupChanges(): void
+    {
+        $state = $this->runScript('fresh', 'check-length-10,check-mode-exam');
+
+        self::assertSame('10', $state['length']);
+        self::assertSame('10', $this->summary($state)['length']);
+    }
+
+    public function testTheLastSetupLengthFollowsTheDefault(): void
+    {
+        $state = $this->runScript('last', 'goto-1,check-mode-exam,next');
+
+        self::assertSame('75', $state['length']);
+        self::assertSame('75 (the default)', $this->summary($state)['length']);
+    }
+
+    public function testALengthRenderedAsPickedStaysWhenTheSetupChanges(): void
+    {
+        $state = $this->runScript('picked', 'goto-1,check-mode-exam,next');
+
+        self::assertSame('20', $state['length']);
+        self::assertSame('20', $this->summary($state)['length']);
     }
 
     public function testTheCategoriesOpenForASourceThatNeedsThemCloseForAllBanksAndHideForTheSimulator(): void
@@ -307,70 +348,41 @@ final class QuizWizardScriptTest extends TestCase
         self::assertNull($state['scrolled']);
     }
 
-    #[DataProvider('refusedLengths')]
-    public function testStartRefusesALengthTheServerWouldRefuse(string $length): void
+    public function testAServerLengthErrorOpensTheLastStepWithNoPresetChosenAndGoesOnceOneIs(): void
     {
-        $state = $this->runScript('fresh', "next,next,next,type-{$length},submit");
+        $opened = $this->runScript('length-error', '');
+        $setupChanged = $this->runScript('length-error', 'goto-1,check-mode-exam,next');
+        $picked = $this->runScript('length-error', 'check-length-40');
+
+        self::assertSame(4, $opened['step']);
+        self::assertSame('length-error', $opened['focused']);
+        self::assertSame(5, $opened['invalid']);
+        self::assertNull($opened['length']);
+        self::assertSame('Not chosen', $this->summary($opened)['length']);
+        self::assertNull($setupChanged['length']);
+        self::assertSame(['length-error'], $setupChanged['serverErrors']);
+        self::assertSame([], $picked['serverErrors']);
+        self::assertSame(0, $picked['invalid']);
+        self::assertSame('40', $this->summary($picked)['length']);
+    }
+
+    public function testStartRefusesNoChosenLengthAndFocusesTheFirstPreset(): void
+    {
+        $state = $this->runScript('length-error', 'submit');
 
         self::assertSame(0, $state['submitted']);
         self::assertSame(4, $state['step']);
         self::assertSame([self::LENGTH_ERROR], $state['errors']);
-        self::assertSame('length', $state['focused']);
-        self::assertSame(1, $state['invalid']);
+        self::assertSame([], $state['serverErrors']);
+        self::assertSame('length-5', $state['focused']);
     }
 
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function refusedLengths(): iterable
+    public function testStartPostsAPickedPreset(): void
     {
-        yield 'zero' => ['0'];
-        yield 'above the maximum' => ['201'];
-        yield 'not whole' => ['12.5'];
-        yield 'more than three digits' => ['0010'];
-        yield 'not a number' => ['ten'];
-    }
-
-    #[DataProvider('acceptedLengths')]
-    public function testStartPostsAnEmptyOrInRangeLength(string $length): void
-    {
-        $state = $this->runScript('fresh', "next,next,next,type-{$length},submit");
+        $state = $this->runScript('fresh', 'next,next,next,check-length-5,submit');
 
         self::assertSame(1, $state['submitted']);
-        self::assertSame([], $state['errors']);
-    }
-
-    /**
-     * @return iterable<string, array{string}>
-     */
-    public static function acceptedLengths(): iterable
-    {
-        yield 'empty' => [''];
-        yield 'the minimum' => ['1'];
-        yield 'the maximum' => ['200'];
-    }
-
-    public function testAValidLengthClearsTheScriptErrorAndAriaInvalid(): void
-    {
-        $state = $this->runScript('fresh', 'next,next,next,type-500,submit,type-20');
-
-        self::assertSame([], $state['errors']);
-        self::assertSame(0, $state['invalid']);
-    }
-
-    public function testAServerLengthErrorOpensTheLastStepAndGoesOnceTheLengthIsValid(): void
-    {
-        $opened = $this->runScript('length-error', '');
-        $stillWrong = $this->runScript('length-error', 'type-300');
-        $valid = $this->runScript('length-error', 'type-20');
-
-        self::assertSame(4, $opened['step']);
-        self::assertSame('length-error', $opened['focused']);
-        self::assertSame(1, $opened['invalid']);
-        self::assertSame(['length-error'], $stillWrong['serverErrors']);
-        self::assertSame(1, $stillWrong['invalid']);
-        self::assertSame([], $valid['serverErrors']);
-        self::assertSame(0, $valid['invalid']);
+        self::assertSame('5', $state['length']);
     }
 
     /**

@@ -20,11 +20,14 @@ not open it to the internet.
   boxes filter only the certificationy questions (with "All banks", none ticked is fine).
 - The new-quiz page is a wizard of four steps: mode, banks (with the certificationy categories), scope and length,
   with a summary before Start. Certificationy alone skips the scope step. Under "All banks" the categories are a
-  closed list that still counts. A "Change" link opens its step, and Next then goes back to the summary. The page
-  opens at the summary with the setup of your newest training or exam run. Its length shows only when that run had
-  more questions than the default; a shorter run may come from a small pool, so the length stays empty. The timed
-  exam button sits below the wizard, and its error shows there. It stays one form and one POST, and the server checks
-  every value. After an error, the wizard opens at the first step that has one and focuses the message. Without
+  closed list that still counts. A "Change" link opens its step, and Next then goes back to the summary. The length
+  is a choice of preset buttons (5, 10, 20, 40 or 75 questions; no typed number). The default preset (75 for an exam
+  or a mixed run with the simulator, else 10) follows the mode, banks and scope until you pick one. The page opens at
+  the summary with the setup of your newest training or exam run: its mode, banks, scope and categories, with the
+  default length (a small pool may have cut that run short). The timed exam button sits below the wizard, and its
+  error shows there. It stays one form and one POST, and the server checks every value. After an error, the wizard
+  opens at the first step that has one and focuses the message. A refused length stays with its error, a preset
+  other than the default of the posted setup stays picked, and any other length shows that default. Without
   JavaScript, the page shows all steps as one form.
 - Explanations: when a bank explains its answer, the feedback, the attempt review and the question page show it.
   When your fix overrides the answers, it shows as the bank's original explanation.

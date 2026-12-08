@@ -94,7 +94,7 @@ The setup:
 - Source: simulator, certificationy or both. "Both" removes duplicate texts.
 - Simulator scope: Symfony, PHP or mixed. Mixed takes `php = round(n*10/75)` from the PHP track, so 75 gives 10+65 and 20 gives 3+17.
 - Certificationy: training or exam, with one or more categories. Outdated categories are unticked by default.
-- Length: 1-200. The default is 10, or 75 for exam and mixed runs.
+- Length: 1-200. The default is 10, or 75 for exam and mixed runs. (2026-12-08: the new-quiz wizard offers only the presets 5, 10, 20, 40 and 75; the drill keeps 1-200.)
 
 QuestionPicker is pure and seeded. It shuffles the answers per item and prefers unseen questions in exam runs. A question is seen when an attempt holds an answer to it; a picked question with no answer stays unseen. Every question shows checkboxes with no answer count. Scoring is all or nothing on the exact key set.
 

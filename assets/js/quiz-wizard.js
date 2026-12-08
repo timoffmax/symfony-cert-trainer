@@ -22,6 +22,7 @@
     const TICK_SELECTOR = '[data-wizard-tick]';
     const GOTO_SELECTOR = '[data-wizard-goto]';
     const LENGTH_SELECTOR = '[data-wizard-length]';
+    const LENGTH_RADIO_SELECTOR = 'input[name="length"]';
     const SUMMARY_ROW_SELECTOR = '[data-wizard-summary-row]';
     const SUMMARY_VALUE_SELECTOR = '[data-wizard-summary-value]';
     const POOL_WARNING_SELECTOR = '[data-wizard-pool-warning]';
@@ -34,7 +35,9 @@
     const SCOPE_CHECKED_SELECTOR = 'input[name="scope"]:checked';
     const SOURCE_CHECKED_SELECTOR = 'input[name="source"]:checked';
     const CATEGORY_CHECKED_SELECTOR = 'input[name="categories[]"]:checked';
+    const LENGTH_CHECKED_SELECTOR = 'input[name="length"]:checked';
     const SOURCE_NAME = 'source';
+    const LENGTH_NAME = 'length';
     const WIZARD_CLASS = 'is-wizard';
     const CURRENT_CLASS = 'is-current-step';
     const DONE_CLASS = 'is-done';
@@ -50,8 +53,7 @@
     const KEY_REQUIRES_CATEGORIES = 'requiresCategories';
     const KEY_LONG_LENGTH = 'longLength';
     const KEY_CURRENT_ONLY = 'currentOnly';
-    // QuizSetupParser::DIGITS_PATTERN: one to three digits, so 0010 is refused as on the server.
-    const DIGITS_PATTERN = /^\d{1,3}$/;
+    const KEY_LENGTH_PICKED = 'lengthPicked';
     const SCROLL_OPTIONS = { block: 'center' };
     const ENTER = 'Enter';
     const INPUT_TAG = 'INPUT';
@@ -86,7 +88,6 @@
         return ((0 === count) ? label : `${label}, with ${count} certificationy ${word}`);
     };
     const defaultLengthText = (length) => `${length} (the default)`;
-    const placeholderText = (length) => `Default: ${length}`;
     const fewerText = (count) => `At most ${count} questions match this setup, so the quiz will be shorter.`;
     const indicatorStateText = (isDone, isSkipped) => {
         const doneText = (isDone ? DONE_TEXT : '');
@@ -103,14 +104,16 @@
         const categories = form.querySelector(CATEGORIES_SELECTOR);
         const categoryGroup = categories.querySelector(REQUIRED_SELECTOR);
         const categoryCount = form.querySelector(CATEGORY_COUNT_SELECTOR);
-        const length = form.querySelector(LENGTH_SELECTOR);
-        const lengthGroup = length.closest(REQUIRED_SELECTOR);
+        const lengthGroup = form.querySelector(LENGTH_SELECTOR);
+        const lengthRadios = [...lengthGroup.querySelectorAll(LENGTH_RADIO_SELECTOR)];
         const poolWarning = form.querySelector(POOL_WARNING_SELECTOR);
         const nextLabel = next.textContent;
         const lastIndex = steps.length - 1;
         let current = 0;
         // After a summary "Change" link: Next reads "Back to summary" and returns there.
         let isReturning = false;
+        // Until the user picks a length (or the server renders one as picked), the preset follows the setup's default.
+        let isLengthPicked = (TRUE === lengthGroup.dataset[KEY_LENGTH_PICKED]);
 
         const checked = (selector) => form.querySelector(selector);
         const isTrue = (input, key) => ((null !== input) && (TRUE === input.dataset[key]));
@@ -172,14 +175,25 @@
             const hasLongScope = isTrue(scope, KEY_LONG_LENGTH) && isSourceTrue(KEY_INCLUDES_SIMULATOR);
             const isLong = isTrue(mode, KEY_LONG_LENGTH) || hasLongScope;
 
-            return (isLong ? length.dataset.longDefaultLength : length.dataset.defaultLength);
+            return (isLong ? lengthGroup.dataset.longDefaultLength : lengthGroup.dataset.defaultLength);
         };
 
+        // The chosen preset as a number, or null when none is chosen.
         const wantedLength = () => {
-            const typed = length.value.trim();
-            const value = (('' === typed) ? defaultLength() : typed);
+            const radio = checked(LENGTH_CHECKED_SELECTOR);
 
-            return Number(value);
+            return ((null === radio) ? null : Number(radio.value));
+        };
+
+        // A length the user has not picked moves to the default of the current mode, banks and scope.
+        const syncDefaultLength = () => {
+            const wanted = defaultLength();
+
+            if (false === isLengthPicked) {
+                lengthRadios.forEach((radio) => {
+                    radio.checked = (wanted === radio.value);
+                });
+            }
         };
 
         // The certificationy-only pool is known from the boxes: the questions of the ticked categories, current ones
@@ -205,7 +219,7 @@
                 result = NO_MATCH_TEXT;
             }
 
-            if ((null !== pool) && (0 < pool.size) && Number.isInteger(wanted) && (pool.size < wanted)) {
+            if ((null !== pool) && (0 < pool.size) && (null !== wanted) && (pool.size < wanted)) {
                 result = fewerText(pool.size);
             }
 
@@ -222,16 +236,15 @@
             const addsCategories = isTrue(source, KEY_REQUIRES_CATEGORIES);
             const sourceLabel = labelOf(source);
             const isAllBanks = isTrue(source, KEY_INCLUDES_CERTIFICATIONY) && (false === addsCategories);
-            const typedLength = length.value.trim();
-            const lengthDefault = defaultLength();
-            const defaultText = defaultLengthText(lengthDefault);
+            const wanted = wantedLength();
+            const pickedText = (isLengthPicked ? String(wanted) : defaultLengthText(wanted));
 
             return {
                 [ROW_MODE]: labelOf(mode),
                 [ROW_SCOPE]: (usesScope ? labelOf(scope) : null),
                 [ROW_SOURCE]: (isAllBanks ? allBanksText(sourceLabel, count) : sourceLabel),
                 [ROW_CATEGORIES]: (addsCategories ? categoriesText(count) : null),
-                [ROW_LENGTH]: (('' === typedLength) ? defaultText : typedLength),
+                [ROW_LENGTH]: ((null === wanted) ? NOT_CHOSEN : pickedText),
             };
         };
 
@@ -240,8 +253,6 @@
             const values = summaryValues();
             const rows = [...form.querySelectorAll(SUMMARY_ROW_SELECTOR)];
             const warning = poolWarningText();
-            const placeholder = defaultLength();
-            length.placeholder = placeholderText(placeholder);
             rows.forEach((row) => {
                 const value = values[row.dataset.wizardSummaryRow];
                 const cell = row.querySelector(SUMMARY_VALUE_SELECTOR);
@@ -310,31 +321,15 @@
             }
         };
 
-        // The server's length rule: empty (the default) or one to three digits within the field's min and max. A value
-        // the browser cannot read as a number (badInput) reads as empty there, so it counts as wrong.
-        const isLengthValid = () => {
-            const typed = length.value.trim();
-            const number = Number(typed);
-            const min = Number(length.min);
-            const max = Number(length.max);
-            const isUnreadable = (true === length.validity?.badInput);
-            const isInRange = DIGITS_PATTERN.test(typed) && (min <= number) && (max >= number);
-
-            return (('' === typed) && (false === isUnreadable)) || isInRange;
-        };
-
         // Only certificationy and both banks need a ticked category; the other groups always need a choice.
         const isRequired = (group) => ((group !== categoryGroup) || isSourceTrue(KEY_REQUIRES_CATEGORIES));
 
-        // A shown group that must have a choice and has none, or a length the server would refuse; a hidden group passes.
+        // A shown group that must have a choice and has none; a hidden group passes.
         const isInvalid = (group) => {
             const choices = group.querySelectorAll(CHECKED_SELECTOR);
             const hiddenAncestor = group.closest(HIDDEN_SELECTOR);
-            const isLength = (group === lengthGroup);
-            const hasNoChoice = (false === isLength) && (0 === choices.length);
-            const hasWrongLength = isLength && (false === isLengthValid());
 
-            return (null === hiddenAncestor) && isRequired(group) && (hasNoChoice || hasWrongLength);
+            return (null === hiddenAncestor) && isRequired(group) && (0 === choices.length);
         };
 
         const requiredGroups = (step) => [...step.querySelectorAll(REQUIRED_SELECTOR)];
@@ -463,6 +458,7 @@
 
         const refresh = ({ settlesOpen }) => {
             syncCategories({ settlesOpen });
+            syncDefaultLength();
             syncIndicators();
             syncSummary();
         };
@@ -504,10 +500,11 @@
         };
 
         // A new choice clears the errors of its group (and of the categories, when a new source needs none) and
-        // updates the categories, the indicator and the summary.
+        // updates the categories, the default length, the indicator and the summary. A length choice stays picked.
         const onChange = (event) => {
             const isSourceChange = (SOURCE_NAME === event.target.name);
             const group = event.target.closest(REQUIRED_SELECTOR);
+            isLengthPicked = isLengthPicked || (LENGTH_NAME === event.target.name);
             clearIfValid(group);
 
             if (isSourceChange) {
@@ -515,15 +512,6 @@
             }
 
             refresh({ settlesOpen: isSourceChange });
-        };
-
-        // Typing a length the server accepts clears its errors; every input updates the summary.
-        const onInput = (event) => {
-            if (length === event.target) {
-                clearIfValid(lengthGroup);
-            }
-
-            syncSummary();
         };
 
         // The step the server named (step 1 when it names none); after a 422 answer the focus goes to its first error,
@@ -543,12 +531,12 @@
         // The wizard checks each step itself and shows the server's messages, so the browser's own bubbles stay off.
         form.noValidate = true;
         syncCategories({ settlesOpen: true });
+        syncDefaultLength();
         openAtStart();
         back.addEventListener('click', goBack);
         next.addEventListener('click', goNext);
         form.addEventListener('click', onClick);
         form.addEventListener('change', onChange);
-        form.addEventListener('input', onInput);
         form.addEventListener('keydown', onKeyDown);
         form.addEventListener('submit', onSubmit);
         form.classList.add(WIZARD_CLASS);

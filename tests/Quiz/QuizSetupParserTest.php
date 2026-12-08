@@ -10,8 +10,10 @@ use App\Enum\AttemptSource;
 use App\Enum\Relevance;
 use App\Enum\Track;
 use App\Quiz\CategoryOption;
+use App\Quiz\QuizSetup;
 use App\Quiz\QuizSetupParser;
 use App\Quiz\QuizSetupResult;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -43,13 +45,13 @@ final class QuizSetupParserTest extends TestCase
 
     public function testCertificationyTakesTheTickedCategoriesAndNoScope(): void
     {
-        $result = $this->parse(['source' => 'certificationy', 'scope' => 'mixed', 'mode' => 'exam', 'categories' => [self::FORMS], 'length' => '12']);
+        $result = $this->parse(['source' => 'certificationy', 'scope' => 'mixed', 'mode' => 'exam', 'categories' => [self::FORMS], 'length' => '20']);
 
         self::assertSame(AttemptSource::Certificationy, $result->setup?->source);
         self::assertNull($result->setup->scope);
         self::assertSame(AttemptMode::Exam, $result->setup->mode);
         self::assertSame([self::FORMS], $result->setup->categoryKeys);
-        self::assertSame(12, $result->setup->length);
+        self::assertSame(20, $result->setup->length);
     }
 
     public function testBothBanksNeedAScopeAndACategory(): void
@@ -69,7 +71,7 @@ final class QuizSetupParserTest extends TestCase
             'mode' => ['Choose training or exam.'],
             'scope' => ['Choose a simulator scope.'],
             'categories' => ['A ticked category does not exist.'],
-            'length' => ['The length must be a whole number from 1 to 200, or empty for the default.'],
+            'length' => ['Choose one of the offered lengths.'],
         ], $result->errors);
 
         $missing = $this->parse(['mode' => 'training']);
@@ -100,7 +102,7 @@ final class QuizSetupParserTest extends TestCase
         $result = $this->parse(['source' => 'other', 'mode' => 'drill', 'length' => '201']);
 
         self::assertNull($result->setup);
-        self::assertSame(['Choose a source.', 'Choose training or exam.', 'The length must be a whole number from 1 to 200, or empty for the default.'], $result->messages());
+        self::assertSame(['Choose a source.', 'Choose training or exam.', 'Choose one of the offered lengths.'], $result->messages());
     }
 
     public function testTimedExamTakesItsFixedSetupWhateverElseIsPosted(): void
@@ -122,17 +124,49 @@ final class QuizSetupParserTest extends TestCase
         self::assertSame(['A ticked category does not exist.'], $result->messages());
     }
 
-    public function testRefusesALengthOutOfRangeOrNotANumber(): void
+    #[DataProvider('refusedLengths')]
+    public function testRefusesALengthThatIsNoPreset(string $length): void
     {
-        foreach (['0', '-3', '2.5', 'ten', '1000'] as $length) {
-            $result = $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => $length]);
+        $result = $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => $length]);
 
-            self::assertNull($result->setup, $length);
+        self::assertNull($result->setup);
+        self::assertSame(['length' => ['Choose one of the offered lengths.']], $result->errors);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function refusedLengths(): iterable
+    {
+        yield 'between two presets' => ['17'];
+        yield 'above the longest preset' => ['500'];
+        yield 'the old minimum' => ['1'];
+        yield 'the old maximum' => ['200'];
+        yield 'zero' => ['0'];
+        yield 'negative' => ['-5'];
+        yield 'not whole' => ['2.5'];
+        yield 'a preset with a leading zero' => ['05'];
+        yield 'not a number' => ['ten'];
+    }
+
+    public function testAcceptsEveryPreset(): void
+    {
+        foreach (QuizSetup::LENGTH_PRESETS as $preset) {
+            $result = $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => (string)$preset]);
+
+            self::assertSame($preset, $result->setup?->length);
         }
+    }
 
-        $edges = [$this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => '1']), $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => '200'])];
-        self::assertSame(1, $edges[0]->setup?->length);
-        self::assertSame(200, $edges[1]->setup?->length);
+    public function testAnEmptyOrMissingLengthTakesTheDefault(): void
+    {
+        $empty = $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training', 'length' => '']);
+        $missing = $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'training']);
+        $exam = $this->parse(['source' => 'simulator', 'scope' => 'php', 'mode' => 'exam']);
+
+        self::assertSame(10, $empty->setup?->length);
+        self::assertSame(10, $missing->setup?->length);
+        self::assertSame(75, $exam->setup?->length);
     }
 
     public function testOnlyOutdatedCategoriesStartUnticked(): void

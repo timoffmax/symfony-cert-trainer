@@ -64,7 +64,9 @@ final class QuizControllerTest extends WebTestCase
         self::assertCount(1, $crawler->filter('input[name="categories[]"][value="symfony:Forms"][checked]'));
         self::assertCount(1, $crawler->filter('input[name="categories[]"][value="symfony:Bundles"]'));
         self::assertCount(0, $crawler->filter('input[name="categories[]"][value="symfony:Bundles"][checked]'));
-        self::assertSame('', $crawler->filter('input[name="length"]')->attr('value'));
+        self::assertSame(['5', '10', '20', '40', '75'], $crawler->filter('input[type="radio"][name="length"]')->extract(['value']));
+        self::assertSame('10', $this->checkedLength($crawler));
+        self::assertSame('false', $crawler->filter('[data-wizard-length]')->attr('data-length-picked'));
     }
 
     public function testSetupPageIsOneFormOfFourWizardStepsThatWorksWithoutTheScript(): void
@@ -91,11 +93,14 @@ final class QuizControllerTest extends WebTestCase
         self::assertCount(3, $form->filter('[data-wizard-tick][data-track="symfony"]'));
         self::assertSame('(1 ticked)', $form->filter('[data-wizard-category-count]')->text());
         self::assertCount(3, $form->filter('#setup-step-3[data-wizard-needs-simulator] input[type="radio"][name="scope"]'));
-        self::assertCount(1, $form->filter('#setup-step-4 input[name="length"][data-wizard-length]'));
+        self::assertCount(5, $form->filter('#setup-step-4 fieldset[data-wizard-length] label.option.length-preset input[type="radio"][name="length"]'));
+        self::assertSame('10', $form->filter('[data-wizard-length]')->attr('data-default-length'));
+        self::assertSame('75', $form->filter('[data-wizard-length]')->attr('data-long-default-length'));
+        self::assertCount(0, $form->filter('input[type="number"]'));
         self::assertCount(5, $form->filter('#setup-step-4 [data-wizard-summary] [data-wizard-summary-row]'));
         self::assertSame(['1', '2', '2', '3'], $form->filter('[data-wizard-summary] [data-wizard-goto][data-wizard-return]')->extract(['data-wizard-goto']));
-        self::assertSame(['setup-mode-error', 'setup-source-error', 'setup-categories-error', 'setup-scope-error', 'setup-length-error'], $form->filter('fieldset[data-wizard-required]')->extract(['aria-describedby']));
-        self::assertSame('The length must be a whole number from 1 to 200, or empty for the default.', $form->filter('#setup-step-4 fieldset[data-wizard-required]')->attr('data-wizard-required'));
+        self::assertSame(['setup-mode-error', 'setup-source-error', 'setup-categories-error', 'setup-scope-error', 'setup-length-error length-hint'], $form->filter('fieldset[data-wizard-required]')->extract(['aria-describedby']));
+        self::assertSame('Choose one of the offered lengths.', $form->filter('#setup-step-4 fieldset[data-wizard-required]')->attr('data-wizard-required'));
         self::assertSame('Step 2 of 4: Which question banks?', $form->filter('#setup-step-2-title')->text());
         self::assertSame('true', $form->filter('input[name="mode"][value="exam"]')->attr('data-current-only'));
         self::assertSame('1', $form->attr('data-wizard-first-step'));
@@ -166,9 +171,11 @@ final class QuizControllerTest extends WebTestCase
         self::assertSame(['Choose training or exam.'], $crawler->filter('#setup-step-1 [data-wizard-server-error]')->extract(['_text']));
         self::assertSame(['Choose a simulator scope.'], $crawler->filter('#setup-step-3 fieldset[data-wizard-required] [data-wizard-server-error]')->extract(['_text']));
         self::assertSame(['Tick at least one certificationy category.'], $crawler->filter('#setup-step-2 [data-wizard-categories] fieldset [data-wizard-server-error]')->extract(['_text']));
-        self::assertSame(['The length must be a whole number from 1 to 200, or empty for the default.'], $crawler->filter('#setup-step-4 [data-wizard-server-error]')->extract(['_text']));
+        self::assertSame(['Choose one of the offered lengths.'], $crawler->filter('#setup-step-4 [data-wizard-server-error]')->extract(['_text']));
         self::assertCount(4, $crawler->filter('[data-wizard-server-error][tabindex="-1"]'));
-        self::assertSame('true', $crawler->filter('#length')->attr('aria-invalid'));
+        self::assertCount(5, $crawler->filter('input[name="length"][aria-invalid="true"]'));
+        self::assertNull($this->checkedLength($crawler));
+        self::assertSame('true', $crawler->filter('[data-wizard-length]')->attr('data-length-picked'));
         self::assertSame('both', $crawler->filter('input[name="source"][checked]')->attr('value'));
         self::assertStringNotContainsString('is-wizard', (string)$crawler->filter('form.setup-form')->attr('class'));
     }
@@ -191,7 +198,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testTheSetupPageOpensWithTheLastTrainingOrExamSetup(): void
     {
-        $this->startQuiz(['source' => 'certificationy', 'mode' => 'exam', 'categories' => ['symfony:Forms'], 'length' => '3']);
+        $this->startQuiz(['source' => 'certificationy', 'mode' => 'exam', 'categories' => ['symfony:Forms'], 'length' => '5']);
         $this->startQuiz(['mode' => 'timed_exam']);
 
         $crawler = $this->client->request('GET', '/quiz/new');
@@ -204,12 +211,13 @@ final class QuizControllerTest extends WebTestCase
         self::assertSame('certificationy', $form->filter('input[name="source"][checked]')->attr('value'));
         self::assertSame(['symfony:Forms'], $form->filter('input[name="categories[]"][checked]')->extract(['value']));
         self::assertSame('symfony', $form->filter('input[name="scope"][checked]')->attr('value'));
-        self::assertSame('', $form->filter('input[name="length"]')->attr('value'));
+        self::assertSame('75', $this->checkedLength($form));
+        self::assertSame('false', $form->filter('[data-wizard-length]')->attr('data-length-picked'));
     }
 
     public function testALastSetupWhoseCategoriesAreGoneFallsBackToTheDefaults(): void
     {
-        $this->startQuiz(['source' => 'certificationy', 'mode' => 'exam', 'categories' => ['symfony:Forms'], 'length' => '3']);
+        $this->startQuiz(['source' => 'certificationy', 'mode' => 'exam', 'categories' => ['symfony:Forms'], 'length' => '5']);
         $this->connection->executeStatement("UPDATE question SET retired_at = '2026-01-01 00:00:00' WHERE category = 'Forms'");
 
         $crawler = $this->client->request('GET', '/quiz/new');
@@ -221,14 +229,16 @@ final class QuizControllerTest extends WebTestCase
         self::assertSame('all', $form->filter('input[name="source"][checked]')->attr('value'));
     }
 
-    public function testTheLastSetupLeavesADefaultLengthEmpty(): void
+    public function testTheLastSetupLetsADefaultLengthFollowTheSetup(): void
     {
-        $this->startQuiz(['source' => 'all', 'scope' => 'symfony', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '10']);
+        $attemptId = $this->startQuiz(['source' => 'all', 'scope' => 'symfony', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '10']);
 
         $crawler = $this->client->request('GET', '/quiz/new');
 
+        self::assertSame(10, $this->attemptRow($attemptId)['length']);
         self::assertSame('all', $crawler->filter('input[name="source"][checked]')->attr('value'));
-        self::assertSame('', $crawler->filter('input[name="length"]')->attr('value'));
+        self::assertSame('10', $this->checkedLength($crawler));
+        self::assertSame('false', $crawler->filter('[data-wizard-length]')->attr('data-length-picked'));
     }
 
     public function testATimedExamThatCannotStartShowsItsErrorAtTheTimedExamWithTheDefaultSetup(): void
@@ -253,7 +263,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testATimedExamThatCannotStartKeepsTheLastSetupInTheWizard(): void
     {
-        $this->startQuiz(self::EXAM_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::EXAM_SYMFONY + ['length' => '5']);
         $token = $this->tokenFromPage('/quiz/new', '.timed-offer form.timed-start input[name="_token"]');
         $this->connection->executeStatement("UPDATE question SET retired_at = '2026-01-01 00:00:00'");
 
@@ -300,25 +310,42 @@ final class QuizControllerTest extends WebTestCase
         yield 'length' => [['source' => 'simulator', 'scope' => 'symfony', 'mode' => 'training', 'length' => '500'], $summaryStep];
     }
 
-    public function testTheLastSetupLeavesAPickedCountBelowTheDefaultEmpty(): void
+    public function testTheLastSetupPrefillsTheDefaultLength(): void
     {
-        $attemptId = $this->startQuiz(['source' => 'certificationy', 'mode' => 'training', 'categories' => ['symfony:Forms']]);
+        $this->seedSimulatorForms(30);
+        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '40']);
 
         $crawler = $this->client->request('GET', '/quiz/new');
 
-        self::assertLessThan(10, $this->attemptRow($attemptId)['length']);
-        self::assertSame('certificationy', $crawler->filter('input[name="source"][checked]')->attr('value'));
-        self::assertSame('', $crawler->filter('input[name="length"]')->attr('value'));
+        self::assertSame(40, $this->attemptRow($attemptId)['length']);
+        self::assertSame('simulator', $crawler->filter('input[name="source"][checked]')->attr('value'));
+        self::assertSame('10', $this->checkedLength($crawler));
+        self::assertSame('false', $crawler->filter('[data-wizard-length]')->attr('data-length-picked'));
     }
 
-    public function testTheLastSetupKeepsAPickedCountAboveTheDefault(): void
+    #[DataProvider('lengthsOfRefusedSetups')]
+    public function testARefusedSetupKeepsOnlyAPresetOtherThanItsDefault(string $length, string $expected, string $isPicked): void
     {
-        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '12']);
+        $token = $this->tokenFromPage('/quiz/new', 'form.setup-form input[name="_token"]');
+        $fields = ['_token' => $token, 'source' => 'certificationy', 'mode' => 'exam', 'length' => $length];
 
-        $crawler = $this->client->request('GET', '/quiz/new');
+        $crawler = $this->client->request('POST', '/quiz', $fields);
 
-        self::assertSame(12, $this->attemptRow($attemptId)['length']);
-        self::assertSame('12', $crawler->filter('input[name="length"]')->attr('value'));
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['Tick at least one certificationy category.'], $crawler->filter('[data-wizard-server-error]')->extract(['_text']));
+        self::assertSame($expected, $this->checkedLength($crawler));
+        self::assertSame($isPicked, $crawler->filter('[data-wizard-length]')->attr('data-length-picked'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function lengthsOfRefusedSetups(): iterable
+    {
+        yield 'another preset' => ['40', '40', 'true'];
+        yield 'the training default' => ['10', '10', 'true'];
+        yield 'the exam default' => ['75', '75', 'false'];
+        yield 'none' => ['', '75', 'false'];
     }
 
     public function testTheLastSetupIgnoresAnotherUsersNewerAttempt(): void
@@ -336,7 +363,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testQuestionShowsCheckboxesWithNoAnswerCountAndNoVerdict(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
 
         $crawler = $this->client->request('GET', '/quiz/q/1');
 
@@ -351,7 +378,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testTrainingShowsFeedbackWithTheDocLinkAfterACorrectAnswer(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
 
         $this->answer(1, $this->correctKeys(1));
 
@@ -369,7 +396,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testTrainingFeedbackMarksTheWrongPickTheMissedAnswerAndTheRightPick(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $position = $this->firstPositionWithTwoCorrectAnswers(3);
 
         for ($earlier = 1; $earlier < $position; ++$earlier) {
@@ -402,7 +429,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testFeedbackShowsTheExplanationAsEscapedParagraphsWithCode(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '1']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->wrongKeys(1));
 
         $crawler = $this->client->followRedirect();
@@ -417,7 +444,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testFeedbackLabelsTheBanksOriginalExplanationUnderAnOverride(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '1']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $questionId = $this->fetchInt($this->connection, 'SELECT question_id FROM attempt_item WHERE position = 1');
         $question = $entityManager->find(Question::class, $questionId);
@@ -435,7 +462,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testFeedbackShowsThePlainExplanationUnderAStaleOverride(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '1']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $entityManager = self::getContainer()->get(EntityManagerInterface::class);
         $questionId = $this->fetchInt($this->connection, 'SELECT question_id FROM attempt_item WHERE position = 1');
         $question = $entityManager->find(Question::class, $questionId);
@@ -453,7 +480,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testQuestionPageHidesTheExplanationUntilTheAnswer(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '1']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
 
         $crawler = $this->client->request('GET', '/quiz/q/1');
 
@@ -462,14 +489,14 @@ final class QuizControllerTest extends WebTestCase
 
     public function testAllBanksTakeEveryBankByScopeAndTheTickedCategories(): void
     {
-        $symfony = $this->startQuiz(['source' => 'all', 'scope' => 'symfony', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '200']);
+        $symfony = $this->startQuiz(['source' => 'all', 'scope' => 'symfony', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '75']);
         $banks = $this->connection->fetchFirstColumn('SELECT q.bank FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ?', [$symfony]);
 
         self::assertCount(14 + 3 + 2, $banks);
         self::assertCount(2, array_keys($banks, Bank::Sf8->value, strict: true));
         self::assertCount(0, array_keys($banks, Bank::Private->value, strict: true));
 
-        $php = $this->startQuiz(['source' => 'all', 'scope' => 'php', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '200']);
+        $php = $this->startQuiz(['source' => 'all', 'scope' => 'php', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '75']);
         $phpBanks = $this->connection->fetchFirstColumn('SELECT q.bank FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ?', [$php]);
 
         self::assertCount(3 + 1 + 4, $phpBanks);
@@ -478,7 +505,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testTrainingAnswerCannotBeChangedOnceGiven(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->wrongKeys(1));
         $this->client->followRedirect();
         self::assertSelectorTextContains('.verdict', 'Wrong');
@@ -493,7 +520,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testTrainingRefusesAnEmptyAnswer(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
 
         $this->answer(1, []);
 
@@ -505,7 +532,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testAnswerKeyOfAnotherQuestionIsRefused(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
 
         $this->answer(1, $this->correctKeys(2));
 
@@ -515,7 +542,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testTrainingFinishCountsOnlyTheAnsweredItemsAndOpensTheReview(): void
     {
-        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->correctKeys(1));
         $crawler = $this->client->followRedirect();
 
@@ -527,7 +554,7 @@ final class QuizControllerTest extends WebTestCase
         self::assertSame(1, $attempt['scored_count']);
         self::assertSame(1, $attempt['correct_count']);
         $review = $this->client->followRedirect();
-        self::assertCount(3, $review->filter('.item-review'));
+        self::assertCount(5, $review->filter('.item-review'));
         self::assertSame(0, $this->countActive());
         $this->client->request('GET', '/quiz/q/1');
         self::assertResponseRedirects('/quiz/new');
@@ -535,7 +562,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testExamHidesVerdictsKeepsFlagsAndCountsUnansweredAsWrong(): void
     {
-        $attemptId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '3']);
+        $attemptId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '5']);
 
         $this->client->request('GET', '/quiz/q/1/feedback');
         self::assertResponseRedirects('/quiz/q/1');
@@ -560,18 +587,18 @@ final class QuizControllerTest extends WebTestCase
         self::assertResponseRedirects("/attempts/{$attemptId}");
         $attempt = $this->attemptRow($attemptId);
         self::assertSame('finished', $attempt['status']);
-        self::assertSame(3, $attempt['scored_count']);
+        self::assertSame(5, $attempt['scored_count']);
         self::assertSame(1, $attempt['correct_count']);
         $review = $this->client->followRedirect();
         self::assertSelectorTextContains('.pass-line', 'Pass line 70% (unofficial)');
-        self::assertSame(['Correct', 'Wrong', 'Not answered'], $review->filter('.verdict')->each(static fn (Crawler $node): string => $node->text()));
-        self::assertCount(count($this->correctKeys(3)), $review->filter('article.verdict-unanswered .mark-missed'));
+        self::assertSame(['Correct', 'Wrong', 'Not answered', 'Not answered', 'Not answered'], $review->filter('.verdict')->each(static fn (Crawler $node): string => $node->text()));
+        self::assertCount(count($this->correctKeys(3)), $review->filter('article.verdict-unanswered')->eq(0)->filter('.mark-missed'));
         self::assertCount(1, $review->filter('.flag-mark'));
     }
 
     public function testExamClearsAnAnswerWhenNoBoxIsTicked(): void
     {
-        $this->startQuiz(self::EXAM_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::EXAM_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->correctKeys(1), ['go' => 'stay']);
         self::assertNotNull($this->itemRow(1)['selected_keys']);
 
@@ -583,8 +610,8 @@ final class QuizControllerTest extends WebTestCase
 
     public function testExamLeavesLegacyQuestionsOutAndTrainingKeepsThem(): void
     {
-        $examId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '200']);
-        $trainingId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '200']);
+        $examId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '75']);
+        $trainingId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '75']);
 
         self::assertSame(12, $this->attemptRow($examId)['length']);
         self::assertSame(14, $this->attemptRow($trainingId)['length']);
@@ -593,24 +620,28 @@ final class QuizControllerTest extends WebTestCase
 
     public function testExamPrefersQuestionsNoAttemptHasAnswered(): void
     {
-        $firstId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '12']);
+        $firstId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '20']);
 
         for ($position = 1; $position <= 10; ++$position) {
             $this->answer($position, $this->wrongKeys($position), ['go' => 'next']);
         }
 
         $unanswered = $this->connection->fetchFirstColumn('SELECT question_id FROM attempt_item WHERE attempt_id = ? AND answered_at IS NULL ORDER BY question_id', [$firstId]);
-        $secondId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '2']);
+        $secondId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '5']);
         $picked = $this->connection->fetchFirstColumn('SELECT question_id FROM attempt_item WHERE attempt_id = ? ORDER BY question_id', [$secondId]);
 
         self::assertSame('abandoned', $this->attemptRow($firstId)['status']);
         self::assertCount(2, $unanswered);
-        self::assertSame($unanswered, $picked);
+        self::assertCount(5, $picked);
+
+        foreach ($unanswered as $questionId) {
+            self::assertContains($questionId, $picked);
+        }
     }
 
     public function testAttemptListHidesTheScoreOfAnOpenExam(): void
     {
-        $examId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '3']);
+        $examId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->correctKeys(1), ['go' => 'next']);
         self::assertSame(1, $this->attemptRow($examId)['correct_count']);
 
@@ -622,11 +653,11 @@ final class QuizControllerTest extends WebTestCase
 
     public function testFormsOfAReplacedAttemptChangeNothing(): void
     {
-        $oldId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '3']);
+        $oldId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '5']);
         $oldPage = $this->client->request('GET', '/quiz/q/1');
         $answerFields = $this->hiddenFields($oldPage, 'form.question-form');
         $abandonFields = $this->hiddenFields($oldPage, 'form[action="/quiz/abandon"]');
-        $newId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $newId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->correctKeys(1));
         $feedback = $this->client->followRedirect();
         $finishFields = $this->hiddenFields($feedback, 'form[action="/quiz/finish"]');
@@ -670,7 +701,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testBothBanksDropTheCertificationyCopyOfASimulatorText(): void
     {
-        $attemptId = $this->startQuiz(['source' => 'both', 'scope' => 'symfony', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '200']);
+        $attemptId = $this->startQuiz(['source' => 'both', 'scope' => 'symfony', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '75']);
 
         $texts = $this->connection->fetchFirstColumn('SELECT q.text FROM attempt_item i JOIN question q ON q.id = i.question_id WHERE i.attempt_id = ?', [$attemptId]);
 
@@ -680,8 +711,8 @@ final class QuizControllerTest extends WebTestCase
 
     public function testCertificationyTakesOnlyTheTickedCategories(): void
     {
-        $formsOnly = $this->startQuiz(['source' => 'certificationy', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '200']);
-        $withBundles = $this->startQuiz(['source' => 'certificationy', 'mode' => 'training', 'categories' => ['symfony:Forms', 'symfony:Bundles'], 'length' => '200']);
+        $formsOnly = $this->startQuiz(['source' => 'certificationy', 'mode' => 'training', 'categories' => ['symfony:Forms'], 'length' => '75']);
+        $withBundles = $this->startQuiz(['source' => 'certificationy', 'mode' => 'training', 'categories' => ['symfony:Forms', 'symfony:Bundles'], 'length' => '75']);
 
         self::assertSame(4, $this->attemptRow($formsOnly)['length']);
         self::assertSame(6, $this->attemptRow($withBundles)['length']);
@@ -696,13 +727,73 @@ final class QuizControllerTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('#setup-step-2 .alert-error', 'Tick at least one certificationy category.');
-        self::assertSame('500', $this->client->getCrawler()->filter('input[name="length"]')->attr('value'));
+        self::assertSelectorTextContains('#setup-step-4 .alert-error', 'Choose one of the offered lengths.');
+        self::assertNull($this->checkedLength($this->client->getCrawler()));
         self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
+    }
+
+    #[DataProvider('lengthsThatAreNoPreset')]
+    public function testTheSetupFormRefusesALengthThatIsNoPreset(string $length): void
+    {
+        $token = $this->tokenFromPage('/quiz/new', 'form.setup-form input[name="_token"]');
+
+        $crawler = $this->client->request('POST', '/quiz', ['_token' => $token] + self::TRAINING_SYMFONY + ['length' => $length]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame(['Choose one of the offered lengths.'], $crawler->filter('#setup-step-4 fieldset[data-wizard-length] [data-wizard-server-error]')->extract(['_text']));
+        self::assertCount(1, $crawler->filter('[data-wizard-server-error]'));
+        self::assertSame('4', $crawler->filter('form.setup-form')->attr('data-wizard-first-step'));
+        self::assertSame('training', $crawler->filter('input[name="mode"][checked]')->attr('value'));
+        self::assertNull($this->checkedLength($crawler));
+        self::assertSame('true', $crawler->filter('[data-wizard-length]')->attr('data-length-picked'));
+        self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function lengthsThatAreNoPreset(): iterable
+    {
+        yield 'between two presets' => ['17'];
+        yield 'above every preset' => ['500'];
+    }
+
+    /**
+     * @param array<string, string> $fields
+     */
+    #[DataProvider('defaultPresetsOfRefusedSetups')]
+    public function testARefusedSetupWithNoLengthChecksItsDefaultPreset(array $fields, string $expected): void
+    {
+        $token = $this->tokenFromPage('/quiz/new', 'form.setup-form input[name="_token"]');
+
+        $crawler = $this->client->request('POST', '/quiz', ['_token' => $token, 'length' => ''] + $fields);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame($expected, $this->checkedLength($crawler));
+        self::assertSame('false', $crawler->filter('[data-wizard-length]')->attr('data-length-picked'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>, string}>
+     */
+    public static function defaultPresetsOfRefusedSetups(): iterable
+    {
+        yield 'training' => [['source' => 'simulator', 'mode' => 'training'], '10'];
+        yield 'exam' => [['source' => 'simulator', 'mode' => 'exam'], '75'];
+        yield 'mixed with the simulator and no mode' => [['source' => 'simulator', 'scope' => 'mixed'], '75'];
+        yield 'mixed without the simulator' => [['source' => 'certificationy', 'scope' => 'mixed', 'mode' => 'training'], '10'];
+    }
+
+    public function testAnEmptyLengthStartsTheDefault(): void
+    {
+        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '']);
+
+        self::assertSame(10, $this->attemptRow($attemptId)['length']);
     }
 
     public function testAbandonClosesTheAttemptAndForgetsIt(): void
     {
-        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $crawler = $this->client->request('GET', '/quiz/q/1');
 
         $this->client->submit($crawler->selectButton('Abandon')->form());
@@ -717,7 +808,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testResumeBringsTheOpenAttemptIntoANewSession(): void
     {
-        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->correctKeys(1));
         $this->client->restart();
         $this->logIn();
@@ -735,7 +826,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testRequestNeverChoosesTheAttempt(): void
     {
-        $ownId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $ownId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $otherId = $this->createOtherActiveAttempt();
         $otherBefore = $this->connection->fetchAllAssociative('SELECT * FROM attempt_item WHERE attempt_id = ? ORDER BY id', [$otherId]);
 
@@ -755,11 +846,11 @@ final class QuizControllerTest extends WebTestCase
 
     public function testEveryPostNeedsItsCsrfToken(): void
     {
-        $this->client->request('POST', '/quiz', self::TRAINING_SYMFONY + ['length' => '3']);
+        $this->client->request('POST', '/quiz', self::TRAINING_SYMFONY + ['length' => '5']);
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
         self::assertSame(0, $this->fetchInt($this->connection, 'SELECT COUNT(*) FROM attempt'));
 
-        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $attemptId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $before = $this->snapshot();
 
         foreach (['/quiz/q/1', '/quiz/finish', '/quiz/abandon', '/quiz/resume'] as $path) {
@@ -773,7 +864,7 @@ final class QuizControllerTest extends WebTestCase
 
     public function testStateChangesRefuseGet(): void
     {
-        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
 
         foreach (['/quiz', '/quiz/finish', '/quiz/abandon', '/quiz/resume'] as $path) {
             $this->client->request('GET', $path);
@@ -783,9 +874,9 @@ final class QuizControllerTest extends WebTestCase
 
     public function testGetNeverWrites(): void
     {
-        $finishedId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '3']);
+        $finishedId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->correctKeys(1), ['go' => 'finish']);
-        $activeId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $activeId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $this->answer(1, $this->wrongKeys(1));
         $before = $this->snapshot();
         $paths = ['/', '/quiz/new', '/quiz/q/1', '/quiz/q/1/feedback', '/quiz/q/2', '/quiz/q/2/feedback', '/quiz/q/3', '/quiz/q/99', '/attempts', "/attempts/{$finishedId}", "/attempts/{$activeId}"];
@@ -800,10 +891,10 @@ final class QuizControllerTest extends WebTestCase
 
     public function testAttemptListLinksOnlyClosedAttempts(): void
     {
-        $finishedId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '3']);
+        $finishedId = $this->startQuiz(self::TRAINING_SYMFONY + ['length' => '5']);
         $controls = $this->client->request('GET', '/quiz/q/1');
         $this->client->request('POST', '/quiz/finish', $this->hiddenFields($controls, 'form[action="/quiz/finish"]'));
-        $activeId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '3']);
+        $activeId = $this->startQuiz(self::EXAM_SYMFONY + ['length' => '5']);
 
         $crawler = $this->client->request('GET', '/attempts');
 
@@ -858,6 +949,17 @@ final class QuizControllerTest extends WebTestCase
         $entityManager->flush();
     }
 
+    private function seedSimulatorForms(int $count): void
+    {
+        $entityManager = self::getContainer()->get(EntityManagerInterface::class);
+
+        for ($index = 1; $index <= $count; ++$index) {
+            $entityManager->persist($this->makeQuestion("sf-extra{$index}", bank: Bank::Simulator));
+        }
+
+        $entityManager->flush();
+    }
+
     // The pool also holds legacy questions with one correct answer.
     private function firstPositionWithTwoCorrectAnswers(int $length): int
     {
@@ -881,6 +983,13 @@ final class QuizControllerTest extends WebTestCase
         $letter = substr($key, $separator + 1);
 
         return "Answer {$letter} of {$name}";
+    }
+
+    private function checkedLength(Crawler $crawler): ?string
+    {
+        $checked = $crawler->filter('input[name="length"][checked]');
+
+        return (0 === $checked->count()) ? null : $checked->attr('value');
     }
 
     private function countActive(): int

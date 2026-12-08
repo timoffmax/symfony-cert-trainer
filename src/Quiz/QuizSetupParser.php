@@ -10,8 +10,8 @@ use App\Enum\AttemptSource;
 use Symfony\Component\HttpFoundation\InputBag;
 
 /**
- * Checks the posted setup form: known source, scope, mode and categories, and a length of 1-200 or empty; each error
- * is keyed by its field, so the setup page shows it in the wizard step of that field. An empty length waits for a mode.
+ * Checks the posted setup form: known source, scope, mode and categories, and a length preset or none; each error is
+ * keyed by its field, so the setup page shows it in the wizard step of that field. No length waits for a mode.
  */
 final readonly class QuizSetupParser
 {
@@ -38,9 +38,7 @@ final readonly class QuizSetupParser
 
     private const string ERROR_UNKNOWN_CATEGORY = 'A ticked category does not exist.';
 
-    public const string ERROR_LENGTH = 'The length must be a whole number from 1 to 200, or empty for the default.';
-
-    private const string DIGITS_PATTERN = '/^\d{1,3}$/';
+    public const string ERROR_LENGTH = 'Choose one of the offered lengths.';
 
     /**
      * Returns the checked setup, or every error by field with the submitted values; the timed exam ignores the rest.
@@ -130,8 +128,8 @@ final readonly class QuizSetupParser
         }
 
         $length = $this->length($values[self::FIELD_LENGTH], $mode, $scope);
-        $isLengthTyped = ('' !== $values[self::FIELD_LENGTH]);
-        $hasLengthError = ((null === $length) && ($isLengthTyped || (null !== $mode)));
+        $isLengthSent = ('' !== $values[self::FIELD_LENGTH]);
+        $hasLengthError = ((null === $length) && ($isLengthSent || (null !== $mode)));
         $errors = $this->withError($errors, self::FIELD_LENGTH, $hasLengthError, self::ERROR_LENGTH);
         $setup = null;
         $isComplete = (([] === $errors) && (null !== $source) && (null !== $mode) && (null !== $length));
@@ -200,7 +198,7 @@ final readonly class QuizSetupParser
     }
 
     /**
-     * Returns the length, the default for an empty field, or null when it is out of range or not a number.
+     * Returns the picked preset, the default for an empty or missing field, or null for any other value.
      *
      * @param string $value
      * @param AttemptMode|null $mode
@@ -210,16 +208,9 @@ final readonly class QuizSetupParser
      */
     private function length(string $value, ?AttemptMode $mode, ?AttemptScope $scope): ?int
     {
-        $result = null;
-        $isNumber = (1 === preg_match(self::DIGITS_PATTERN, $value));
-        $length = (int)$value;
-        $isInRange = $isNumber && (QuizSetup::MIN_LENGTH <= $length) && (QuizSetup::MAX_LENGTH >= $length);
+        $result = QuizSetup::presetOf($value);
 
-        if ($isInRange) {
-            $result = $length;
-        }
-
-        if (('' === $value) && (null !== $mode)) {
+        if ((QuizSetupOptions::DEFAULT_LENGTH_VALUE === $value) && (null !== $mode)) {
             $result = QuizSetup::defaultLength($mode, $scope);
         }
 

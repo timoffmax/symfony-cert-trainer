@@ -830,6 +830,20 @@
         @apply block text-sm text-muted;
     }
 
+    /* The length presets: compact option cards in one row, the number centred; the radio stays for the keyboard and
+       screen readers, and the card's border shows the choice. */
+    .length-presets {
+        @apply grid grid-cols-5 gap-2;
+    }
+
+    .length-preset {
+        @apply relative items-center justify-center px-1 text-center text-lg tabular-nums;
+    }
+
+    .length-preset input {
+        @apply sr-only;
+    }
+
     .wizard-summary {
         @apply m-0 grid;
     }

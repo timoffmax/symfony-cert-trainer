@@ -194,7 +194,9 @@ final class ChecksValidateCommandTest extends KernelTestCase
         self::assertSame(Command::FAILURE, $exitCode);
         $display = $output->fetch();
         self::assertStringContainsString("{$this->folders->publicDirectory}/checks/simulator.json: 0 entries, 0 outdated, 1 problems", $display);
-        self::assertStringContainsString("{$this->folders->publicDirectory}/simulator/sf-questions.json is no valid JSON (Syntax error).", $display);
+        // PHP 8.6 adds the error's location to the JSON error message.
+        $publicDirectory = preg_quote($this->folders->publicDirectory, '~');
+        self::assertMatchesRegularExpression("~{$publicDirectory}/simulator/sf-questions\\.json is no valid JSON \\(Syntax error( near location \\d+:\\d+)?\\)\\.$~m", $display);
     }
 
     public function testAProblemWithConsoleMarkupIsPrintedAsText(): void

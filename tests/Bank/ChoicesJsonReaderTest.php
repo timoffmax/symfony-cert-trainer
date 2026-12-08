@@ -67,7 +67,8 @@ final class ChoicesJsonReaderTest extends TestCase
 
     public function testBrokenJsonFails(): void
     {
-        $this->expectFailure('[{', UnexpectedValueException::class, 'is no valid JSON (Syntax error).');
+        // PHP 8.6 adds the error's location to the JSON error message.
+        $this->expectFailureMatching('[{', UnexpectedValueException::class, '~/forms\.json is no valid JSON \(Syntax error( near location \d+:\d+)?\)\.$~');
     }
 
     public function testEntryWithoutIdFails(): void
@@ -85,12 +86,29 @@ final class ChoicesJsonReaderTest extends TestCase
      */
     private function expectFailure(string $json, string $exception, string $message): void
     {
+        $this->expectExceptionMessageIsOrContains($message);
+        $this->readFailing($json, $exception);
+    }
+
+    /**
+     * @param class-string<Throwable> $exception
+     */
+    private function expectFailureMatching(string $json, string $exception, string $pattern): void
+    {
+        $this->expectExceptionMessageMatches($pattern);
+        $this->readFailing($json, $exception);
+    }
+
+    /**
+     * @param class-string<Throwable> $exception
+     */
+    private function readFailing(string $json, string $exception): void
+    {
         $directory = $this->createTempDirectory('choices');
         file_put_contents("{$directory}/forms.json", $json);
 
         try {
             $this->expectException($exception);
-            $this->expectExceptionMessageIsOrContains($message);
             $this->reader->read($directory);
         } finally {
             $this->removeTempDirectory($directory);

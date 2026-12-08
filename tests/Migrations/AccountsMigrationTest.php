@@ -13,12 +13,7 @@ use App\Tests\TempDirectoryTrait;
 use App\Tests\UserFactoryTrait;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
-use RuntimeException;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
-use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Tester\CommandTester;
-use Symfony\Component\HttpKernel\KernelInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
@@ -27,6 +22,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 final class AccountsMigrationTest extends WebTestCase
 {
     use DatabaseReadTrait;
+    use MigrationRunnerTrait;
     use TempDirectoryTrait;
     use UserFactoryTrait;
 
@@ -151,22 +147,6 @@ final class AccountsMigrationTest extends WebTestCase
         self::assertNotNull($admin);
         self::assertNotSame($hashBefore, $admin->getPassword(), 'The login rehashes with the test hasher costs.');
         self::assertTrue(self::getContainer()->get(UserPasswordHasherInterface::class)->isPasswordValid($admin, Version20261208113321::DEFAULT_PASSWORD));
-    }
-
-    private function migrate(KernelInterface $kernel, string $version): void
-    {
-        $application = new Application($kernel);
-        $tester = new CommandTester($application->find('doctrine:migrations:migrate'));
-        $exitCode = $tester->execute(['version' => $version], ['interactive' => false]);
-
-        if (Command::SUCCESS !== $exitCode) {
-            throw new RuntimeException("The migrations failed:\n{$tester->getDisplay()}");
-        }
-    }
-
-    private function connection(KernelInterface $kernel): Connection
-    {
-        return $kernel->getContainer()->get('doctrine.dbal.default_connection');
     }
 
     private function storeOldAttempts(Connection $connection): void

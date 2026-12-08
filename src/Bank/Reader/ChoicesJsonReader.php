@@ -9,7 +9,9 @@ use App\Bank\SourceAnswer;
 use App\Bank\SourceQuestion;
 use App\Bank\SourceTopic;
 use App\Bank\SourceTopicMap;
+use App\Check\CheckFileReader;
 use App\Support\RawData;
+use JsonException;
 use UnexpectedValueException;
 
 /**
@@ -54,7 +56,7 @@ final readonly class ChoicesJsonReader
     }
 
     /**
-     * Returns the input files of the folder in read order.
+     * Returns the input files of the folder in read order; a private pack's answer check file is no topic file.
      *
      * @param string $directory
      *
@@ -62,7 +64,18 @@ final readonly class ChoicesJsonReader
      */
     public function files(string $directory): array
     {
-        return $this->support->files($directory, self::FILE_PATTERNS);
+        $result = [];
+        $paths = $this->support->files($directory, self::FILE_PATTERNS);
+
+        foreach ($paths as $path) {
+            $fileName = basename($path);
+
+            if (CheckFileReader::PRIVATE_FILE_NAME !== $fileName) {
+                $result[] = $path;
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -144,7 +157,14 @@ final readonly class ChoicesJsonReader
             throw new UnexpectedValueException("Cannot read {$path}.");
         }
 
-        $result = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        try {
+            $result = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            $reason = $exception->getMessage();
+
+            throw new UnexpectedValueException("{$path} is no valid JSON ({$reason}).", previous: $exception);
+        }
+
         $isList = (is_array($result) && array_is_list($result));
 
         if (false === $isList) {

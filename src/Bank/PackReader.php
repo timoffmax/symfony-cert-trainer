@@ -10,6 +10,11 @@ use App\Bank\Reader\ChoicesJsonReader;
 use App\Bank\Reader\ComponentYamlReader;
 use App\Bank\Reader\SimulatorJsonReader;
 use App\Bank\Reader\TopicFolderYamlReader;
+use App\Check\CheckFileReader;
+use App\Check\CheckSet;
+use App\DocLink\DocLinkMap;
+use App\DocLink\DocLinkMapFile;
+use App\Enum\Bank;
 use App\Enum\BankFormat;
 use App\Enum\Pack;
 use App\Enum\Track;
@@ -18,8 +23,8 @@ use RuntimeException;
 use UnexpectedValueException;
 
 /**
- * Reads one pack folder: its questions, its SOURCE version and its input hash; a public pack fails loudly, while an
- * unreadable private sub-folder is skipped and named.
+ * Reads one pack folder: its questions, its SOURCE version, its doc link map, its answer checks and its input hash; a
+ * public pack fails loudly, while an unreadable private sub-folder is skipped and named.
  */
 final readonly class PackReader
 {
@@ -56,9 +61,12 @@ final readonly class PackReader
 
     private const string LINE_FEED = "\n";
 
+    /** The answer checks of a skipped private folder: none (its files are hashed one by one). */
+    private const string NO_CHECKS_MARK = 'none';
+
     /**
-     * Takes the bank readers, the maps whose rules feed the input hash, and the row builder and normaliser that check
-     * a private folder.
+     * Takes the bank readers, the maps whose rules feed the input hash, the row builder and normaliser that check a
+     * private folder, and the readers of the doc link map and the answer checks.
      *
      * @param SimulatorJsonReader $simulatorReader
      * @param CertificationyYamlReader $certificationyReader
@@ -70,6 +78,8 @@ final readonly class PackReader
      * @param DocLinkMapper $docLinkMapper
      * @param QuestionBuilder $questionBuilder
      * @param TextNormalizer $normalizer
+     * @param DocLinkMapFile $docLinkMapFile
+     * @param CheckFileReader $checkFileReader
      */
     public function __construct(
         private SimulatorJsonReader $simulatorReader,
@@ -82,25 +92,51 @@ final readonly class PackReader
         private DocLinkMapper $docLinkMapper,
         private QuestionBuilder $questionBuilder,
         private TextNormalizer $normalizer,
+        private DocLinkMapFile $docLinkMapFile,
+        private CheckFileReader $checkFileReader,
     ) {
     }
 
     /**
-     * Reads the pack from its folder; null for the private pack when the private folder holds no pack.
+     * Reads the pack from its folder with the given doc link map, else the map files; null for the private pack when
+     * the private folder holds no pack.
+     *
+     * @param Pack $pack
+     * @param BankFolders $folders
+     * @param DocLinkMap|null $docLinks
+     *
+     * @return PackContents|null
+     */
+    public function read(Pack $pack, BankFolders $folders, ?DocLinkMap $docLinks = null): ?PackContents
+    {
+        $docLinks ??= $this->docLinks($pack, $folders);
+
+        return match ($pack) {
+            Pack::Private => $this->readPrivate($folders->privateDirectory, $docLinks),
+            default => $this->readPublic($pack, $folders, $docLinks),
+        };
+    }
+
+    /**
+     * Returns the doc link map of the pack: banks/doc-links.json, plus banks-private/doc-links.json for Private.
      *
      * @param Pack $pack
      * @param BankFolders $folders
      *
-     * @return PackContents|null
+     * @return DocLinkMap
      */
-    public function read(Pack $pack, BankFolders $folders): ?PackContents
+    public function docLinks(Pack $pack, BankFolders $folders): DocLinkMap
     {
-        $directory = $pack->directory($folders);
+        $publicFile = $this->docLinkMapFile->path($folders->publicDirectory);
+        $result = $this->docLinkMapFile->load($publicFile);
 
-        return match ($pack) {
-            Pack::Private => $this->readPrivate($directory),
-            default => $this->readPublic($pack, $directory),
-        };
+        if (Pack::Private === $pack) {
+            $privateFile = $this->docLinkMapFile->path($folders->privateDirectory);
+            $privateLinks = $this->docLinkMapFile->load($privateFile);
+            $result = $result->with($privateLinks);
+        }
+
+        return $result;
     }
 
     /**
@@ -108,13 +144,15 @@ final readonly class PackReader
      * cannot be read is skipped and named, never fatal.
      *
      * @param string $directory
+     * @param DocLinkMap $docLinks
      *
      * @return PackContents|null
      */
-    private function readPrivate(string $directory): ?PackContents
+    private function readPrivate(string $directory, DocLinkMap $docLinks): ?PackContents
     {
         $result = null;
         $read = new ReaderResult([], outOfScopeCount: 0, invalidCount: 0);
+        $checks = new CheckSet([], [], self::NO_CHECKS_MARK);
         $versions = [];
         $files = [];
         $skippedFolders = [];
@@ -122,8 +160,9 @@ final readonly class PackReader
         $folders = $this->entries($directory, $isFolder);
 
         foreach ($folders as $folder) {
-            $folderRead = $this->readFolder($folder);
+            $folderRead = $this->readFolder($folder, $docLinks);
             $read = $read->merge($folderRead->read);
+            $checks = $checks->merge($folderRead->checks);
             $versions[] = $folderRead->version;
             array_push($files, ...$folderRead->files);
 
@@ -134,7 +173,7 @@ final readonly class PackReader
 
         if ([] !== $folders) {
             $reader = $this->privateReaderFingerprint();
-            $filesHash = $this->filesHash($reader, $directory, $files);
+            $filesHash = $this->filesHash($reader, $directory, $files, $docLinks, $checks);
             $version = implode(self::VERSION_SEPARATOR, $versions);
             $result = new PackContents(
                 Pack::Private,
@@ -144,6 +183,8 @@ final readonly class PackReader
                 $read->outOfScopeCount,
                 $read->invalidCount,
                 duplicateCount: 0,
+                docLinks: $docLinks,
+                checks: $checks,
                 skippedFolders: $skippedFolders,
             );
         }
@@ -181,14 +222,15 @@ final readonly class PackReader
     }
 
     /**
-     * Reads one private pack folder in the format its SOURCE file names and runs the import's checks on it; any error
-     * skips the folder.
+     * Reads one private pack folder in the format its SOURCE file names, with its answer checks, and runs the import's
+     * checks on it; any error skips the folder.
      *
      * @param string $folder
+     * @param DocLinkMap $docLinks
      *
      * @return FolderRead
      */
-    private function readFolder(string $folder): FolderRead
+    private function readFolder(string $folder, DocLinkMap $docLinks): FolderRead
     {
         $name = basename($folder);
         $idSeparator = self::ID_SEPARATOR;
@@ -206,9 +248,10 @@ final readonly class PackReader
             $read = $this->formatQuestions($format, $folder, $idPrefix);
             $this->checkIds($read, $idPrefix);
             $this->checkImportable($read);
+            $checks = $this->folderChecks($folder, $idPrefix, $docLinks);
             $version = $this->sourceValue($folder, self::VERSION_PATTERN, self::VERSION_LINE);
             $files = ["{$folder}/{$sourceFile}", ...$formatFiles];
-            $result = new FolderRead($read, "{$name} {$version}", $files, skipped: null);
+            $result = new FolderRead($read, $checks, "{$name} {$version}", $files, skipped: null);
         } catch (RuntimeException|JsonException $exception) {
             $reason = $exception->getMessage();
             $skipped = new SkippedFolder($name, $idPrefix, $reason);
@@ -216,10 +259,28 @@ final readonly class PackReader
             $isFile = is_file(...);
             $folderFiles = $this->entries($folder, $isFile);
             $skippedMark = self::SKIPPED_MARK;
-            $result = new FolderRead($empty, "{$name} {$skippedMark}", $folderFiles, $skipped);
+            $noChecks = new CheckSet([], [], self::NO_CHECKS_MARK);
+            $result = new FolderRead($empty, $noChecks, "{$name} {$skippedMark}", $folderFiles, $skipped);
         }
 
         return $result;
+    }
+
+    /**
+     * Reads the answer checks of a private pack folder; their keys start with the folder's key prefix.
+     *
+     * @param string $folder
+     * @param string $idPrefix
+     * @param DocLinkMap $docLinks
+     *
+     * @return CheckSet
+     */
+    private function folderChecks(string $folder, string $idPrefix, DocLinkMap $docLinks): CheckSet
+    {
+        $file = $this->checkFileReader->privateFile($folder);
+        $keyPrefix = $this->questionBuilder->keyPrefix(Bank::Private, $idPrefix);
+
+        return $this->checkFileReader->read($file, $keyPrefix, $docLinks);
     }
 
     /**
@@ -456,7 +517,8 @@ final readonly class PackReader
         }
 
         $bank = Pack::Private->bank();
-        $this->questionBuilder->buildQuestions($bank, $read->questions);
+        $noLinks = new DocLinkMap();
+        $this->questionBuilder->buildQuestions($bank, $read->questions, $noLinks);
     }
 
     /**
@@ -497,21 +559,23 @@ final readonly class PackReader
 
     /**
      * Hashes the file paths (relative to the pack folder) and contents (or the unreadable mark) together with the import rules (key format,
-     * reader, topic map, doc links).
+     * reader, topic map, doc links) and the answer checks.
      *
      * @param string $reader
      * @param string $directory
      * @param list<string> $files
+     * @param DocLinkMap $docLinks
+     * @param CheckSet $checks
      *
      * @return string
      */
-    private function filesHash(string $reader, string $directory, array $files): string
+    private function filesHash(string $reader, string $directory, array $files, DocLinkMap $docLinks, CheckSet $checks): string
     {
         $map = $this->categoryTopicMap->fingerprint();
-        $docs = $this->docLinkMapper->fingerprint();
+        $docs = $this->docLinkMapper->fingerprint($docLinks);
         $format = QuestionBuilder::FORMAT_VERSION;
         $lineFeed = self::LINE_FEED;
-        $lines = ["format {$format}", "reader {$reader}", "map {$map}", "docs {$docs}"];
+        $lines = ["format {$format}", "reader {$reader}", "map {$map}", "docs {$docs}", "checks {$checks->fingerprint}"];
         $prefixLength = strlen($directory) + 1;
 
         foreach ($files as $file) {
@@ -550,20 +614,26 @@ final readonly class PackReader
     }
 
     /**
-     * Reads a pack of the banks folder.
+     * Reads a pack of the banks folder with its answer checks.
      *
      * @param Pack $pack
-     * @param string $directory
+     * @param BankFolders $folders
+     * @param DocLinkMap $docLinks
      *
      * @return PackContents
      */
-    private function readPublic(Pack $pack, string $directory): PackContents
+    private function readPublic(Pack $pack, BankFolders $folders, DocLinkMap $docLinks): PackContents
     {
+        $directory = $pack->directory($folders);
         $files = $this->files($pack, $directory);
         $read = $this->questions($pack, $directory);
         $version = $this->sourceValue($directory, self::VERSION_PATTERN, self::VERSION_LINE);
         $reader = $this->readerFingerprint($pack);
-        $filesHash = $this->filesHash($reader, $directory, $files);
+        $checksFile = $this->checkFileReader->publicFile($folders, $pack);
+        $bank = $pack->bank();
+        $keyPrefix = $this->questionBuilder->keyPrefix($bank, '');
+        $checks = $this->checkFileReader->read($checksFile, $keyPrefix, $docLinks);
+        $filesHash = $this->filesHash($reader, $directory, $files, $docLinks, $checks);
 
         return new PackContents(
             $pack,
@@ -573,6 +643,8 @@ final readonly class PackReader
             $read->outOfScopeCount,
             $read->invalidCount,
             duplicateCount: 0,
+            docLinks: $docLinks,
+            checks: $checks,
         );
     }
 

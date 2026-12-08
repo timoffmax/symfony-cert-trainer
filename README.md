@@ -31,6 +31,10 @@ not open it to the internet.
   JavaScript, the page shows all steps as one form.
 - Explanations: when a bank explains its answer, the feedback, the attempt review and the question page show it.
   When your fix overrides the answers, it shows as the bank's original explanation.
+- Answer checks ("AI-checked"): under the explanation, the same pages show how sure an offline check is that the
+  bank's marked answer is right, a short reason and links to the docs and the source. A timed exam shows them only
+  in its review. See "Doc links and answer checks".
+- Doc links on Symfony 8.2: a checked map turns the banks' links to older Symfony docs into 8.2 links.
 - A timed exam: 75 questions of all banks in 90 minutes, with flags, a question grid and a server-side deadline. The page
   countdown also counts the time the computer slept; the server deadline always decides.
 - Per-topic statistics by ISO week, timed-exam scores against a pass mark of 70% (not official), and coverage.
@@ -185,6 +189,8 @@ Commands of the app:
 | `app:bank:convert-simulator` | Convert the PHP arrays of the simulator bank to JSON (without `include`). |
 | `app:fixes:export` / `app:fixes:import` | Write or read the corrections as JSON. |
 | `app:db:backup [--pre-start]` | Copy the database (`VACUUM INTO`), check the copy, export the corrections (not with `--pre-start`). |
+| `app:docs:check-links --docs-dir=<dir> [--online] [--dry-run]` | Dev and test only. Check every doc link of the packs and of the answer checks against a symfony-docs 8.2 checkout, then write the doc link maps. `--online` also asks symfony.com and www.php.net. See "Doc links and answer checks". |
+| `app:checks:validate [--source-dir=<dir>]` | Validate the answer check files. With a symfony/symfony v8.2.0 checkout, also check the file and lines of each Symfony source link. Exit code 1 on a problem. |
 
 Contributor rules (code style, security rules, approved packages) are in `CONTRIBUTING.md`. The original design note is
 `docs/plan.md`.
@@ -404,7 +410,8 @@ that keeps no correct answer is stored as disputed.
 |---|---|
 | `src/`, `templates/`, `public/`, `config/` | The Symfony app. |
 | `banks/` | The question banks, each with its LICENSE and SOURCE file. |
-| `banks-private/` | Private packs (git-ignored, optional). See "Private packs". |
+| `banks/doc-links.json`, `banks/checks/` | The doc link map and the answer checks of the public packs. See "Doc links and answer checks". |
+| `banks-private/` | Private packs (git-ignored, optional), with their own doc link map and answer checks. See "Private packs". |
 | `tests/` | The phpunit tests. |
 | `deploy/templates/` | The units, the Caddyfile and the cron, with site placeholders. |
 | `deploy/render-site`, `deploy/check-trusted-hosts.php`, `deploy/install.sh`, `deploy/ensure-running` | Rendering (with the `TRUSTED_HOSTS` check), server install and the cron check. |
@@ -462,6 +469,141 @@ text that is not valid UTF-8, a `:`, `\` or file pattern character in its name, 
 there twice) is skipped and named in the import output with the reason;
 its stored questions stay as they are. `bin/deploy` copies `banks-private/` from the working copy into the build, so
 the server gets it; a pack removed locally is deleted on the server (the dry run lists it).
+
+Two names are reserved: `banks-private/doc-links.json` is the doc link map of the links that only private packs have,
+and `banks-private/<name>/checks.json` holds the answer checks of that pack (never a topic file). Both stay
+git-ignored with the packs. A `checks.json` that is no JSON object skips its folder, like a broken data file.
+
+## Doc links and answer checks
+
+### Doc links on Symfony 8.2
+
+The banks link to many versions of the Symfony docs (`sf-doc/x.rst` paths, `symfony.com/doc/current/...`,
+`/doc/2.3/...`, `/doc/8.0/...`). The import gives a question an 8.2 link only through a checked map:
+
+- `banks/doc-links.json` (tracked): the links of the public packs and of their answer checks.
+- `banks-private/doc-links.json` (git-ignored): the links that only the private packs have.
+
+Each map is one JSON object. The key is the link or doc path as the bank (or an answer check) gives it:
+
+```json
+{
+    "https://symfony.com/doc/current/routing.html#debugging-routes": {
+        "url": "https://symfony.com/doc/8.2/routing.html#debugging-routes",
+        "status": "ok",
+        "checked": "2026-12-08"
+    }
+}
+```
+
+| Status | What the check found | The link the pages show |
+|---|---|---|
+| `ok` | The 8.2 page and its anchor exist. | `url` |
+| `redirected` | The page moved: the docs' own redirect (`_build/redirection_map`) names the 8.2 page. | `url` |
+| `anchor-missing` | The page exists, but not the anchor. | `url` (the page without the anchor) |
+| `page-missing` | No 8.2 page. | The bank's link |
+| `unknown` | Not checked (php.net links in an offline run). | The bank's link |
+
+`checked` is the date of the run that found this result: a run that finds the same result keeps the date.
+
+Run the check after a bank adds or changes links:
+
+```bash
+git clone --branch 8.2 --depth 1 https://github.com/symfony/symfony-docs.git ../symfony-docs-8.2
+php bin/console app:docs:check-links --docs-dir=../symfony-docs-8.2
+php bin/console app:bank:import --if-changed
+```
+
+- Offline (always): the page must exist as `<page>.rst` in the checkout. The anchor must be an explicit label
+  (`.. _label:`) or a title id of that page or of a file it includes. Like Sphinx, an id is the text in lower case,
+  with each run of other characters as one dash and no dash at either end. A repeated title id gets `-1`, `-2` in
+  document order, with each included file read in place (`#retry-strategy-1` is the second `retry_strategy` title). An anchor in another form
+  (`routing_debugging`) gets the id form (`routing-debugging`). After a docs redirect, the link's own anchor comes
+  first, then the anchor of the redirect.
+- Online (`--online`, never in the web app): the command asks each page one time with a GET, at most one request per
+  second, as `cert-trainer-link-check/1.0`. It follows at most three redirects one by one, each only to symfony.com or
+  www.php.net. It looks for `id="<anchor>"` in the HTML, or for the id form of the anchor. A 404 or 410 is
+  `page-missing`; any other failure keeps the offline result. php.net links get a status only online; an offline run
+  keeps their last online result, else `unknown`.
+- The command is registered in the dev and test environments only. The import reads the maps and never connects.
+- The input hash of the import includes the map, so `--if-changed` imports again after a map change. A malformed map
+  stops the import: run `app:docs:check-links` again. The command reads the packs without the maps. It drops each
+  malformed entry of the earlier map (or all of a text that is no JSON object), names it, and writes a new map.
+
+The run of 2026-12-08 against the symfony-docs 8.2 branch gave: public links 931 (592 ok, 102 redirected, 69
+anchor-missing, 1 page-missing, 167 unknown php.net links); private links 130 (89 ok, 15 redirected, 4
+anchor-missing, 1 page-missing, 21 unknown).
+
+### Answer checks ("AI-checked")
+
+An answer check says how sure a review is that the bank's marked answer set is exactly right. The check data is
+made offline, outside the app, and committed as data; the app never calls an AI service.
+
+- Public packs: `banks/checks/<pack>.json` (the pack folder name, for example `banks/checks/sf8.json`).
+- Private packs: `banks-private/<name>/checks.json` (git-ignored; never commit it).
+
+Each file is one JSON object, keyed by the stable key of the question:
+
+```json
+{
+    "sf8:ROUT-CONFIG-01": {
+        "content_hash": "<question.content_hash at the time of the check>",
+        "trust": 92,
+        "verdict": "correct",
+        "suggested_keys": [],
+        "explanation": "The attribute is `#[Route]` of the Attribute namespace.",
+        "evidence": [
+            {"kind": "symfony-docs", "url": "https://symfony.com/doc/8.2/routing.html#creating-routes-as-attributes", "label": "Routing: Creating Routes as Attributes"},
+            {"kind": "symfony-source", "url": "https://github.com/symfony/symfony/blob/v8.2.0/src/Symfony/Component/Routing/Attribute/Route.php#L20-L30", "label": "Route attribute"}
+        ],
+        "checked": "2026-12-08"
+    }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `content_hash` | The `question.content_hash` of the checked question (sha256 of its text and answers; the database has it after an import). |
+| `trust` | A whole number from 0 to 100: how sure the check is that the marked answer set is exactly right. |
+| `verdict` | `correct`, `wrong` or `unsure`. |
+| `suggested_keys` | Optional. Answer keys of the right set, only with `wrong` and only when a clear right set exists. |
+| `explanation` | 1 to 1,000 characters of plain text (1 to 3 sentences); `` `code` `` shows as inline code. |
+| `evidence` | Up to 10 entries of `kind`, `url` and `label` (1 to 160 characters). |
+| `checked` | The date of the check, `YYYY-MM-DD`. |
+
+Evidence URLs are https on symfony.com, www.php.net or github.com only, with no query:
+
+- `symfony-docs` ("Symfony docs"): a `symfony.com/doc/8.2/` page that the doc link map holds with the status `ok`.
+  Run `app:docs:check-links` after you add one.
+- `php-docs` ("PHP manual"): a `www.php.net/manual/en/` page.
+- `symfony-source` ("Symfony source"): a permalink into symfony/symfony at the tag `v8.2.0` with `#L12` or `#L12-L20`.
+- `project-source` ("Project source"): a permalink into timoffmax/symfony-cert-trainer at a full commit sha with
+  `#L12` or `#L12-L20`.
+
+Run `php bin/console app:checks:validate --source-dir=<symfony v8.2.0 checkout>` after a check file changes. It names
+each refused entry, each key that no question of the pack has, each suggested key that the question does not have and
+each source link whose file or lines the checkout does not have. An outdated entry is counted, not refused. It reads
+the packs as the import does: it names an entry of a question that the import leaves out as a duplicate, and a private
+folder that the import skips gets one problem with the reason.
+
+The import attaches each check to its question (one `question_check` row). It leaves out a malformed entry and names
+it in its output (`refused the check of <key>: <reason>`); the summary line counts the checks. A current check with a
+suggested key that is no answer of its question is not attached; the summary line counts it ("with an unknown
+suggested key"). A public check file
+that is no JSON object stops the import. The input hash includes the check files, so `--if-changed` imports again
+after a change.
+
+The pages show a check under the explanation: the feedback, the attempt review and the question page. A timed exam
+shows nothing of it before its review.
+
+- The trust shows as text ("AI-checked: 92% sure the marked answer is right"), as a band name and as a bar
+  (`role="meter"`). Bands: high from 80, medium from 50, low below 50, each with its own colour.
+- A `wrong` verdict shows a warning with the letters of the suggested answers, as this page shows them. When a
+  suggested key is no answer of the page, the warning shows no letters and says so.
+- When your fix overrides the answers and the question did not change after the fix, a note says that the check is
+  about the bank's original answer.
+- Outdated check: when the question changed after the check (another content hash), the page shows only a short
+  note. The check is about other answers, so its trust, reason and letters could mislead.
 
 ## Licence
 

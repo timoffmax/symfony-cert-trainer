@@ -1,4 +1,5 @@
-{#- One graded item: verdict banner, answers marked by colour, symbol and text, help, explanation, owner note, doc link. -#}
+{#- One graded item: verdict banner, answers marked by colour, symbol and text, help, explanation, answer check, owner -#}
+{#- note, doc link. -#}
 <article class="item-review verdict-{{ item.verdict.value }}">
     <p class="verdict-banner">
         {% if item.verdict.symbol %}<span class="verdict-symbol" aria-hidden="true">{{ item.verdict.symbol }}</span>{% endif %}
@@ -25,6 +26,7 @@
     </ul>
     {% if item.help %}<p class="help wrap-anywhere text-muted">{{ item.help }}</p>{% endif %}
     {% include 'quiz/_explanation.html.twig' with {paragraphs: item.explanation, is_original: item.isOriginalExplanation} only %}
+    {% include 'quiz/_answer_check.html.twig' with {check: item.check} only %}
     {% if item.fixNote %}<p class="fix-note wrap-anywhere rounded-xl bg-overridden-bg px-4 py-3">Your note: {{ item.fixNote }}</p>{% endif %}
     {% if item.docUrl %}
         <p class="doc-link mb-0"><a class="tap-link" href="{{ item.docUrl }}" rel="noopener noreferrer" target="_blank">Read the docs</a></p>

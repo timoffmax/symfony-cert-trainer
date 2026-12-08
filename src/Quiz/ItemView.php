@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Quiz;
 
+use App\Check\CheckView;
 use App\Enum\FixStatus;
 
 /**
@@ -12,7 +13,8 @@ use App\Enum\FixStatus;
 final readonly class ItemView
 {
     /**
-     * Takes the shown values; the verdict, doc link, help, explanation and fix stay empty while answers are hidden.
+     * Takes the shown values; the verdict, doc link, help, explanation, answer check and fix stay empty while answers
+     * are hidden.
      *
      * @param int $position
      * @param string $text
@@ -28,6 +30,7 @@ final readonly class ItemView
      * @param string|null $fixNote
      * @param list<list<TextSegment>> $explanation the bank's explanation paragraphs
      * @param bool $isOriginalExplanation true when the owner's fix replaced the answers the explanation explains
+     * @param CheckView|null $check the question's answer check
      */
     public function __construct(
         public int $position,
@@ -44,6 +47,7 @@ final readonly class ItemView
         public ?string $fixNote,
         public array $explanation = [],
         public bool $isOriginalExplanation = false,
+        public ?CheckView $check = null,
     ) {
     }
 }

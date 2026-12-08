@@ -89,6 +89,38 @@ final class ThemeStylesheetTest extends TestCase
         self::assertSame('dark', $this->declarations(self::DARK)['color-scheme']);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function panelBadges(): iterable
+    {
+        foreach ([self::LIGHT, self::DARK] as $theme) {
+            foreach (['.trust-band', '.evidence-kind'] as $selector) {
+                yield "{$theme} {$selector}" => [$theme, $selector];
+            }
+        }
+    }
+
+    #[DataProvider('panelBadges')]
+    public function testABadgeInTheAnswerCheckPanelStandsOutFromThePanel(string $theme, string $selector): void
+    {
+        $panel = $this->appliedTokens('.answer-check', 'bg');
+        $badgeBorder = $this->appliedTokens($selector, 'border');
+        $badgeBackground = $this->appliedTokens($selector, 'bg');
+        $edge = $badgeBorder[0] ?? $badgeBackground[0] ?? '';
+        $values = $this->colourTokens((self::LIGHT === $theme) ? self::TOKENS : self::DARK);
+        $ratio = $this->contrast($values[self::TOKEN_PREFIX . $edge], $values[self::TOKEN_PREFIX . $panel[0]]);
+
+        self::assertGreaterThanOrEqual(self::GRAPHIC_CONTRAST, $ratio, "{$theme}: the edge {$edge} of {$selector} on {$panel[0]} is {$ratio}");
+    }
+
+    public function testOnlyTheLabelOfAnEvidenceLinkIsUnderlined(): void
+    {
+        self::assertContains('no-underline', $this->appliedClasses('.evidence-link'));
+        self::assertContains('underline', $this->appliedClasses('.evidence-label'));
+        self::assertNotContains('underline', $this->appliedClasses('.evidence-kind'));
+    }
+
     #[DataProvider('pairs')]
     public function testPairKeepsContrast(string $theme, string $foreground, string $background, float $minimum): void
     {
@@ -124,6 +156,9 @@ final class ThemeStylesheetTest extends TestCase
             ['bar-fail', 'bar-track'], ['bar-pass', 'bar-track'],
             ['control-border', 'bg'], ['control-border', 'surface'], ['accent', 'bg'], ['accent', 'surface'],
             ['warn-text', 'bg'], ['warn-text', 'surface'], ['text', 'surface'],
+            ['trust-high', 'subtle'], ['trust-medium', 'subtle'], ['trust-low', 'subtle'],
+            ['trust-high', 'bar-track'], ['trust-medium', 'bar-track'], ['trust-low', 'bar-track'],
+            ['trust-high', 'surface'], ['trust-medium', 'surface'], ['trust-low', 'surface'],
         ];
 
         foreach ([self::LIGHT, self::DARK] as $theme) {
@@ -135,6 +170,37 @@ final class ThemeStylesheetTest extends TestCase
                 yield "{$theme} graphic {$foreground} on {$background}" => [$theme, $foreground, $background, self::GRAPHIC_CONTRAST];
             }
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function appliedClasses(string $selector): array
+    {
+        $css = (string)file_get_contents(self::STYLESHEET);
+        $quoted = preg_quote($selector, '/');
+        self::assertSame(1, preg_match("/^    {$quoted} \\{\\s*@apply ([^;]+);/m", $css, $match), "No @apply rule for {$selector}");
+
+        return explode(' ', $match[1]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function appliedTokens(string $selector, string $utility): array
+    {
+        $colours = $this->colourTokens(self::TOKENS);
+        $result = [];
+
+        foreach ($this->appliedClasses($selector) as $class) {
+            $name = substr($class, strlen($utility) + 1);
+
+            if (str_starts_with($class, "{$utility}-") && isset($colours[self::TOKEN_PREFIX . $name])) {
+                $result[] = $name;
+            }
+        }
+
+        return $result;
     }
 
     /**

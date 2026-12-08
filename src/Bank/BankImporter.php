@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Bank;
 
+use App\Check\CheckCounts;
+use App\Check\CheckSync;
 use App\Entity\BankImport;
 use App\Entity\Question;
 use App\Enum\Pack;
@@ -19,13 +21,14 @@ use Psr\Clock\ClockInterface;
 use UnexpectedValueException;
 
 /**
- * Upserts each pack's questions by stable key: inserts, updates, retires missing rows and revives returning ones.
- * It never deletes a question or writes a fix; a changed question with a fix is regraded.
+ * Upserts each pack's questions by stable key: inserts, updates, retires missing rows and revives returning ones, and
+ * attaches the answer checks. It never deletes a question or writes a fix; a changed question with a fix is regraded.
  */
 final readonly class BankImporter
 {
     /**
-     * Takes the pack reader, the duplicate filter, the row builder, the entity manager, the repositories, the regrader and the clock.
+     * Takes the pack reader, the duplicate filter, the row builder, the entity manager, the repositories, the regrader,
+     * the check writer and the clock.
      *
      * @param PackReader $packReader
      * @param DuplicateFilter $duplicateFilter
@@ -35,6 +38,7 @@ final readonly class BankImporter
      * @param BankImportRepository $bankImportRepository
      * @param QuestionFixRepository $questionFixRepository
      * @param Regrader $regrader
+     * @param CheckSync $checkSync
      * @param ClockInterface $clock
      */
     public function __construct(
@@ -46,6 +50,7 @@ final readonly class BankImporter
         private BankImportRepository $bankImportRepository,
         private QuestionFixRepository $questionFixRepository,
         private Regrader $regrader,
+        private CheckSync $checkSync,
         private ClockInterface $clock,
     ) {
     }
@@ -71,7 +76,7 @@ final readonly class BankImporter
             $read = $this->packReader->read($pack, $folders);
 
             if (null !== $read) {
-                $contents = $this->withoutEarlierDuplicates($read, $earlierTexts, $earlierHashes);
+                $contents = $this->duplicateFilter->withoutEarlier($read, $earlierTexts, $earlierHashes);
                 $result[] = $this->importPack($contents, $ifChanged, $dryRun);
                 $bank = $pack->bank();
 
@@ -81,27 +86,6 @@ final readonly class BankImporter
                     $earlierHashes[] = $contents->filesHash;
                 }
             }
-        }
-
-        return $result;
-    }
-
-    /**
-     * Leaves out the earlier packs' texts when the pack asks for it.
-     *
-     * @param PackContents $contents
-     * @param array<string, true> $earlierTexts
-     * @param list<string> $earlierHashes
-     *
-     * @return PackContents
-     */
-    private function withoutEarlierDuplicates(PackContents $contents, array $earlierTexts, array $earlierHashes): PackContents
-    {
-        $result = $contents;
-
-        if ($contents->pack->skipsEarlierDuplicates()) {
-            $earlierHash = $this->duplicateFilter->earlierHash($earlierHashes);
-            $result = $this->duplicateFilter->filter($contents, $earlierTexts, $earlierHash);
         }
 
         return $result;
@@ -169,6 +153,7 @@ final readonly class BankImporter
             outOfScopeCount: $contents->outOfScopeCount,
             invalidCount: $contents->invalidCount,
             skippedFolders: $contents->skippedFolders,
+            refusedChecks: $contents->checks->refused,
         );
     }
 
@@ -187,7 +172,8 @@ final readonly class BankImporter
 
         if (true === $dryRun) {
             $changes = $this->changes($contents, $imported);
-            $result = $this->report($contents, $changes, isDryRun: true);
+            $checkCounts = $this->checkSync->counts($contents->checks, $imported);
+            $result = $this->report($contents, $changes, $checkCounts, isDryRun: true);
         }
 
         if (false === $dryRun) {
@@ -291,15 +277,16 @@ final readonly class BankImporter
     }
 
     /**
-     * Counts the planned changes into the pack's report.
+     * Counts the planned changes and the answer checks into the pack's report.
      *
      * @param PackContents $contents
      * @param list<QuestionChange> $changes
+     * @param CheckCounts $checkCounts
      * @param bool $isDryRun
      *
      * @return ImportReport
      */
-    private function report(PackContents $contents, array $changes, bool $isDryRun): ImportReport
+    private function report(PackContents $contents, array $changes, CheckCounts $checkCounts, bool $isDryRun): ImportReport
     {
         $counts = [];
 
@@ -326,11 +313,16 @@ final readonly class BankImporter
             outOfScopeCount: $contents->outOfScopeCount,
             invalidCount: $contents->invalidCount,
             skippedFolders: $contents->skippedFolders,
+            checkCount: $checkCounts->attachedCount,
+            staleCheckCount: $checkCounts->staleCount,
+            unmatchedCheckCount: $checkCounts->unmatchedCount,
+            unknownKeyCheckCount: $checkCounts->unknownKeyCount,
+            refusedChecks: $contents->checks->refused,
         );
     }
 
     /**
-     * Applies the planned changes and records the import; runs inside the transaction.
+     * Applies the planned changes, attaches the answer checks and records the import; runs inside the transaction.
      *
      * @param PackContents $contents
      * @param list<ImportedQuestion> $imported
@@ -341,13 +333,20 @@ final readonly class BankImporter
     {
         $now = $this->now();
         $changes = $this->changes($contents, $imported);
+        $questions = [];
 
         foreach ($changes as $change) {
-            $this->apply($change, $now);
+            $question = $this->apply($change, $now);
+
+            if ((null !== $question) && (null !== $change->imported)) {
+                $questions[$change->imported->stableKey] = $question;
+            }
         }
 
         $this->regradeFixed($changes);
-        $result = $this->report($contents, $changes, isDryRun: false);
+        $this->checkSync->write($contents->checks, $questions);
+        $checkCounts = $this->checkSync->counts($contents->checks, $imported);
+        $result = $this->report($contents, $changes, $checkCounts, isDryRun: false);
         $bankImport = new BankImport($result, $now);
         $this->entityManager->persist($bankImport);
 
@@ -368,21 +367,27 @@ final readonly class BankImporter
     }
 
     /**
-     * Writes one planned change to the entities.
+     * Writes one planned change to the entities and returns the row that the pack still holds (none for a retirement).
      *
      * @param QuestionChange $change
      * @param DateTimeImmutable $now
      *
-     * @return void
+     * @return Question|null
      */
-    private function apply(QuestionChange $change, DateTimeImmutable $now): void
+    private function apply(QuestionChange $change, DateTimeImmutable $now): ?Question
     {
-        match ($change->kind) {
+        $isRetirement = (ChangeKind::Retire === $change->kind);
+
+        if (true === $isRetirement) {
+            $this->retire($change, $now);
+        }
+
+        return match ($change->kind) {
             ChangeKind::Insert => $this->insert($change),
             ChangeKind::Update => $this->update($change),
             ChangeKind::Revive => $this->revive($change),
-            ChangeKind::Retire => $this->retire($change, $now),
-            ChangeKind::Unchanged => null,
+            ChangeKind::Retire => null,
+            ChangeKind::Unchanged => $change->existing,
         };
     }
 
@@ -391,13 +396,15 @@ final readonly class BankImporter
      *
      * @param QuestionChange $change
      *
-     * @return void
+     * @return Question
      */
-    private function insert(QuestionChange $change): void
+    private function insert(QuestionChange $change): Question
     {
         $imported = $this->importedOf($change);
-        $question = new Question($imported);
-        $this->entityManager->persist($question);
+        $result = new Question($imported);
+        $this->entityManager->persist($result);
+
+        return $result;
     }
 
     /**
@@ -423,13 +430,15 @@ final readonly class BankImporter
      *
      * @param QuestionChange $change
      *
-     * @return void
+     * @return Question
      */
-    private function update(QuestionChange $change): void
+    private function update(QuestionChange $change): Question
     {
         $imported = $this->importedOf($change);
-        $question = $this->questionOf($change);
-        $question->applyImport($imported);
+        $result = $this->questionOf($change);
+        $result->applyImport($imported);
+
+        return $result;
     }
 
     /**
@@ -455,17 +464,19 @@ final readonly class BankImporter
      *
      * @param QuestionChange $change
      *
-     * @return void
+     * @return Question
      */
-    private function revive(QuestionChange $change): void
+    private function revive(QuestionChange $change): Question
     {
         $imported = $this->importedOf($change);
-        $question = $this->questionOf($change);
-        $question->revive($imported);
+        $result = $this->questionOf($change);
+        $result->revive($imported);
+
+        return $result;
     }
 
     /**
-     * Retires a row the pack no longer holds.
+     * Retires a row the pack no longer holds; its check stays with it.
      *
      * @param QuestionChange $change
      * @param DateTimeImmutable $now

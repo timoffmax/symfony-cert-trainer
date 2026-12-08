@@ -11,7 +11,6 @@ use App\Bank\SourceTopicMap;
 use App\Enum\ExamTopic;
 use App\Enum\Track;
 use App\Tests\TempDirectoryTrait;
-use JsonException;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 use UnexpectedValueException;
@@ -68,7 +67,7 @@ final class ChoicesJsonReaderTest extends TestCase
 
     public function testBrokenJsonFails(): void
     {
-        $this->expectFailure('[{', JsonException::class, 'Syntax error');
+        $this->expectFailure('[{', UnexpectedValueException::class, 'is no valid JSON (Syntax error).');
     }
 
     public function testEntryWithoutIdFails(): void

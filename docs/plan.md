@@ -26,6 +26,9 @@ The CSS (2026-12-08: the owner asked for Tailwind CSS):
 - `symfony/asset` and `symfony/asset-mapper` 8.2.* (versioned asset paths, `public/assets` built by `asset-map:compile`; asset-mapper brings `composer/semver`);
 - `symfonycasts/tailwind-bundle` ^1.0 (`tailwind:build`; brings `symfony/http-client` and `symfony/process`). It runs the pinned binary of `tools/fetch-tailwind` (sha256 in `deploy/tailwind.sha256sums`) and never downloads one. The CSS is built in `bin/deploy`; the server never runs the binary, and the app makes no outbound connection.
 
+The link checker (2026-12-08: the owner asked for checked Symfony 8.2 doc links):
+- dev: `symfony/http-client` 8.2.* for `app:docs:check-links --online`, a command of the dev and test environments only. Production still installs the package through `symfonycasts/tailwind-bundle`, but no production code uses it.
+
 Not used: form, validator, serializer, monolog (the kernel logger writes to stderr, which journald collects), maker, Turbo/Stimulus, JS libraries.
 
 ## Data model

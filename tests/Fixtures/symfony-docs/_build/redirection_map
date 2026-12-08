@@ -1,0 +1,6 @@
+/components/console /console
+/components/console/events /console#console-events
+/old/chain /components/console
+/gone/page https://github.com/symfony/symfony
+/loop/a /loop/b
+/loop/b /loop/a

@@ -55,6 +55,9 @@
     --color-bar-pass: #15803d;
     --color-cell-pass-bg: #dcfce7;
     --color-cell-fail-bg: #fee2e2;
+    --color-trust-high: #15803d;
+    --color-trust-medium: #b45309;
+    --color-trust-low: #dc2626;
     --color-shadow: #0000001a;
     --shadow-*: initial;
     --shadow-sm: 0 1px 3px 0 var(--color-shadow), 0 1px 2px -1px var(--color-shadow);
@@ -98,6 +101,9 @@
     --color-bar-pass: #4ade80;
     --color-cell-pass-bg: #143322;
     --color-cell-fail-bg: #42201f;
+    --color-trust-high: #4ade80;
+    --color-trust-medium: #fbbf24;
+    --color-trust-low: #f87171;
     --color-shadow: transparent;
     color-scheme: dark;
 }
@@ -135,6 +141,9 @@
         --color-bar-pass: #4ade80;
         --color-cell-pass-bg: #143322;
         --color-cell-fail-bg: #42201f;
+        --color-trust-high: #4ade80;
+        --color-trust-medium: #fbbf24;
+        --color-trust-low: #f87171;
         --color-shadow: transparent;
         color-scheme: dark;
     }
@@ -548,6 +557,83 @@
 
     .explanation-title {
         @apply m-0 text-sm font-semibold tracking-wide text-muted uppercase;
+    }
+
+    /* The answer check ("AI-checked") under the explanation: the band shows as the left border and the bar fill, and
+       always as text too (the trust, the band name). */
+    .answer-check {
+        @apply my-4 rounded-xl border-l-4 border-line bg-subtle px-4 py-3 wrap-anywhere;
+    }
+
+    .answer-check p {
+        @apply my-1.5;
+    }
+
+    .answer-check.trust-high {
+        @apply border-l-trust-high;
+    }
+
+    .answer-check.trust-medium {
+        @apply border-l-trust-medium;
+    }
+
+    .answer-check.trust-low {
+        @apply border-l-trust-low;
+    }
+
+    .answer-check-score {
+        @apply flex flex-wrap items-baseline gap-x-2 gap-y-1;
+    }
+
+    /* The panel is bg-subtle, the colour of bg-badge-bg in light mode: a badge in it has its own border instead. */
+    .trust-band {
+        @apply rounded-md border border-control-border bg-surface px-1.5 py-0.5 text-xs font-medium text-text;
+    }
+
+    .trust-meter {
+        @apply my-2 block h-2.5 w-full overflow-hidden rounded-full;
+    }
+
+    .trust-track {
+        @apply fill-bar-track;
+    }
+
+    .trust-high .trust-fill {
+        @apply fill-trust-high;
+    }
+
+    .trust-medium .trust-fill {
+        @apply fill-trust-medium;
+    }
+
+    .trust-low .trust-fill {
+        @apply fill-trust-low;
+    }
+
+    .answer-check-warning {
+        @apply rounded-lg border border-error-text bg-error-bg px-3 py-2 text-error-text;
+    }
+
+    .answer-check-evidence {
+        @apply my-2 grid list-none gap-1 p-0;
+    }
+
+    /* Each evidence link is a row of at least 44px, easy to tap; the kind is a badge before the link text. Only the
+       label is underlined: an underline of the link would run through the badge. */
+    .evidence-link {
+        @apply inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5 py-1 no-underline;
+    }
+
+    .evidence-label {
+        @apply underline decoration-1 underline-offset-3;
+    }
+
+    .evidence-link:hover .evidence-label {
+        @apply decoration-2;
+    }
+
+    .evidence-kind {
+        @apply rounded-md border border-control-border bg-surface px-1.5 py-0.5 text-xs font-medium text-text;
     }
 
     .fix-status {

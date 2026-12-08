@@ -37,6 +37,8 @@ that departs from either gives the reason in its description.
 
 - Security: every state change is a POST with a CSRF token; a GET never writes. The active attempt id comes from the
   session, never the request, and every attempt query filters by the signed-in user. Output only through Twig autoescape. No outbound connection from the app.
+  The only code that connects is `app:docs:check-links --online`, a console command of the dev and test
+  environments (`#[When]`).
 - Tests: phpunit, no network, SQLite in a temp file, `MockClock` for time. Run `make test` and `make lint`.
 - Styles: Tailwind CSS v4 in `assets/styles/app.css` (no inline style, no `style=` attribute, no inline script: the
   CSP refuses them). Every colour is a token of its `@theme` block, with the dark values in two identical blocks;
@@ -44,6 +46,9 @@ that departs from either gives the reason in its description.
   `tests/Css/ThemeStylesheetTest.php` checks this and the WCAG AA contrast of the pairs. Run `tools/fetch-tailwind`
   before `tailwind:build` (`make css` does): the bundle runs only the pinned binary.
 - The question banks are data: never `include`/`require` a file under `banks/`.
+- The doc link maps (`banks/doc-links.json`) and the answer checks (`banks/checks/<pack>.json`) are data too, made
+  offline. After a bank adds links, run `app:docs:check-links --docs-dir=<symfony-docs 8.2 checkout>`. After a check
+  file changes, run `app:checks:validate`. Formats and labels: README "Doc links and answer checks".
 
 ## Before a pull request
 

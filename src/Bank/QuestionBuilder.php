@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Bank;
 
+use App\DocLink\DocLinkMap;
 use App\Enum\Bank;
 
 /**
@@ -54,7 +55,7 @@ final readonly class QuestionBuilder
     {
         $bank = $contents->pack->bank();
 
-        return $this->buildQuestions($bank, $contents->questions);
+        return $this->buildQuestions($bank, $contents->questions, $contents->docLinks);
     }
 
     /**
@@ -63,10 +64,11 @@ final readonly class QuestionBuilder
      *
      * @param Bank $bank
      * @param list<SourceQuestion> $questions
+     * @param DocLinkMap $docLinks
      *
      * @return list<ImportedQuestion>
      */
-    public function buildQuestions(Bank $bank, array $questions): array
+    public function buildQuestions(Bank $bank, array $questions, DocLinkMap $docLinks): array
     {
         $result = [];
         $occurrences = [];
@@ -75,7 +77,7 @@ final readonly class QuestionBuilder
             $baseKey = $this->baseKey($bank, $source);
             $occurrences[$baseKey] = ($occurrences[$baseKey] ?? 0) + 1;
             $stableKey = $this->withOccurrence($baseKey, $occurrences[$baseKey]);
-            $result[] = $this->imported($bank, $stableKey, $source);
+            $result[] = $this->imported($bank, $stableKey, $source, $docLinks);
         }
 
         return $result;
@@ -141,14 +143,15 @@ final readonly class QuestionBuilder
      * @param Bank $bank
      * @param string $stableKey
      * @param SourceQuestion $source
+     * @param DocLinkMap $docLinks
      *
      * @return ImportedQuestion
      */
-    private function imported(Bank $bank, string $stableKey, SourceQuestion $source): ImportedQuestion
+    private function imported(Bank $bank, string $stableKey, SourceQuestion $source, DocLinkMap $docLinks): ImportedQuestion
     {
         $assignment = $source->assignment ?? $this->categoryTopicMap->assign($source->track, $source->category);
         $answers = $this->answers($source->answers);
-        $docUrl = $this->docLinkMapper->map($source->docPath);
+        $docUrl = $this->docLinkMapper->map($source->docPath, $docLinks);
         $contentHash = $this->contentHash($source->text, $answers);
 
         return new ImportedQuestion(

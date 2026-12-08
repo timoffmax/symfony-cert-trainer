@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace App\Tests\Quiz;
 
 use App\Bank\ImportedQuestion;
+use App\Check\CheckEntry;
 use App\Entity\Attempt;
 use App\Entity\AttemptItem;
 use App\Entity\Question;
+use App\Entity\QuestionCheck;
 use App\Entity\QuestionFix;
 use App\Entity\User;
 use App\Enum\AttemptMode;
 use App\Enum\AttemptSource;
 use App\Enum\Bank;
+use App\Enum\CheckVerdict;
 use App\Enum\ExamTopic;
 use App\Enum\FixStatus;
 use App\Enum\Relevance;
@@ -53,10 +56,10 @@ final class ItemPresenterTest extends TestCase
         $item = $this->gradedItem($question, ['q-b']);
         $fix = $this->fix($question, FixStatus::Disputed, []);
 
-        $view = $this->presenter->present($item, $fix, revealsAnswers: false);
+        $view = $this->presenter->present($item, $fix, null, revealsAnswers: false);
 
         self::assertSame([], $view->explanation);
-        $revealed = $this->presenter->present($item, $fix, revealsAnswers: true);
+        $revealed = $this->presenter->present($item, $fix, null, revealsAnswers: true);
         self::assertCount(1, $revealed->explanation);
         self::assertSame('x', $revealed->explanation[0][1]->text);
 
@@ -69,12 +72,30 @@ final class ItemPresenterTest extends TestCase
         self::assertNull($view->fixNote);
     }
 
+    public function testTheCheckShowsOnlyWithTheAnswersAndNamesTheSuggestedAnswersByTheirShownLetters(): void
+    {
+        $question = $this->makeQuestion('q', [true, false, false, false]);
+        $item = $this->gradedItem($question, ['q-a']);
+        $entry = new CheckEntry($question->getStableKey(), $question->getContentHash(), 9, CheckVerdict::Wrong, ['q-c'], 'No.', [], '2026-12-08');
+        $check = new QuestionCheck($question, $entry);
+        $override = $this->fix($question, FixStatus::Overridden, ['q-c']);
+
+        $hidden = $this->presenter->present($item, null, $check, revealsAnswers: false);
+        $revealed = $this->presenter->present($item, $override, $check, revealsAnswers: true);
+
+        self::assertNull($hidden->check);
+        self::assertNotNull($revealed->check);
+        $letterOfC = array_values(array_filter($revealed->answers, static fn (ShownAnswer $answer): bool => 'q-c' === $answer->key))[0]->letter;
+        self::assertSame([$letterOfC], $revealed->check->suggestedLetters);
+        self::assertTrue($revealed->check->isAboutBankAnswers);
+    }
+
     public function testRevealedWrongItemMarksTheKeysItWasGradedAgainst(): void
     {
         $question = $this->makeQuestion('q', [true, false, true, false]);
         $item = $this->gradedItem($question, ['q-a']);
 
-        $view = $this->presenter->present($item, null, revealsAnswers: true);
+        $view = $this->presenter->present($item, null, null, revealsAnswers: true);
 
         self::assertSame(Verdict::Wrong, $view->verdict);
         self::assertTrue($view->wasScored);
@@ -87,7 +108,7 @@ final class ItemPresenterTest extends TestCase
         $question = $this->makeQuestion('q', [true, false, false, false]);
         $item = $this->gradedItem($question, ['q-b']);
 
-        $view = $this->presenter->present($item, null, revealsAnswers: true);
+        $view = $this->presenter->present($item, null, null, revealsAnswers: true);
 
         self::assertSame([AnswerMark::Missed, AnswerMark::PickedWrong, AnswerMark::NotPicked, AnswerMark::NotPicked], $this->marks($view->answers));
     }
@@ -97,7 +118,7 @@ final class ItemPresenterTest extends TestCase
         $question = $this->makeQuestion('q', [true, false, false]);
         $item = new AttemptItem($this->trainingAttempt(), 1, $question, ['q-c', 'q-a', 'q-b']);
 
-        $view = $this->presenter->present($item, null, revealsAnswers: true);
+        $view = $this->presenter->present($item, null, null, revealsAnswers: true);
 
         $lettersAndKeys = array_map(static fn (ShownAnswer $answer): string => "{$answer->letter}:{$answer->key}", $view->answers);
         self::assertSame(['A:q-c', 'B:q-a', 'C:q-b'], $lettersAndKeys);
@@ -110,7 +131,7 @@ final class ItemPresenterTest extends TestCase
         $fix = $this->fix($question, FixStatus::Overridden, ['q-b'], self::FIX_DOC_URL);
         $item = $this->gradedItem($question, ['q-b'], $fix);
 
-        $view = $this->presenter->present($item, $fix, revealsAnswers: true);
+        $view = $this->presenter->present($item, $fix, null, revealsAnswers: true);
 
         self::assertSame(Verdict::Correct, $view->verdict);
         self::assertSame(FixStatus::Overridden, $view->fixStatus);
@@ -126,9 +147,9 @@ final class ItemPresenterTest extends TestCase
         $disputed = $this->fix($question, FixStatus::Disputed, []);
         $item = $this->gradedItem($question, ['q-b'], $override);
 
-        $overridden = $this->presenter->present($item, $override, revealsAnswers: true);
-        $disputedView = $this->presenter->present($item, $disputed, revealsAnswers: true);
-        $withoutFix = $this->presenter->present($item, null, revealsAnswers: true);
+        $overridden = $this->presenter->present($item, $override, null, revealsAnswers: true);
+        $disputedView = $this->presenter->present($item, $disputed, null, revealsAnswers: true);
+        $withoutFix = $this->presenter->present($item, null, null, revealsAnswers: true);
 
         self::assertTrue($overridden->isOriginalExplanation);
         self::assertCount(1, $overridden->explanation);
@@ -144,7 +165,7 @@ final class ItemPresenterTest extends TestCase
         $question->applyImport(new ImportedQuestion('simulator:symfony:q', Bank::Simulator, Track::Symfony, 'Forms', ExamTopic::Forms, Relevance::Current, 'Question q?', $question->getAnswers(), shuffleAnswers: true, docPath: null, docUrl: null, help: null, contentHash: hash('sha256', 'edited'), explanation: 'Because A.'));
         self::assertTrue($override->isStale());
 
-        $view = $this->presenter->present($item, $override, revealsAnswers: true);
+        $view = $this->presenter->present($item, $override, null, revealsAnswers: true);
 
         self::assertFalse($view->isOriginalExplanation);
         self::assertCount(1, $view->explanation);
@@ -155,7 +176,7 @@ final class ItemPresenterTest extends TestCase
         $question = $this->makeQuestion('q', docUrl: 'javascript:alert(1)');
         $item = $this->gradedItem($question, ['q-a']);
 
-        $view = $this->presenter->present($item, null, revealsAnswers: true);
+        $view = $this->presenter->present($item, null, null, revealsAnswers: true);
 
         self::assertNull($view->docUrl);
     }
@@ -166,7 +187,7 @@ final class ItemPresenterTest extends TestCase
         $fix = $this->fix($question, FixStatus::Disputed, []);
         $item = $this->gradedItem($question, ['q-a'], $fix);
 
-        $view = $this->presenter->present($item, $fix, revealsAnswers: true);
+        $view = $this->presenter->present($item, $fix, null, revealsAnswers: true);
 
         self::assertFalse($view->wasScored);
         self::assertSame(FixStatus::Disputed, $view->fixStatus);
@@ -178,7 +199,7 @@ final class ItemPresenterTest extends TestCase
         $item = new AttemptItem($this->trainingAttempt(), 1, $question, ['q-a', 'q-b', 'q-c', 'q-d']);
         new ItemGrader(new Scorer())->grade($item, null, countsUnanswered: true);
 
-        $view = $this->presenter->present($item, null, revealsAnswers: true);
+        $view = $this->presenter->present($item, null, null, revealsAnswers: true);
 
         self::assertSame(Verdict::Unanswered, $view->verdict);
         self::assertSame([false, false, false, false], $this->selectedMarks($view->answers));
@@ -190,7 +211,7 @@ final class ItemPresenterTest extends TestCase
         $item = new AttemptItem($this->trainingAttempt(), 1, $question, ['q-a', 'q-b', 'q-c', 'q-d']);
         $item->answer(['q-a'], $this->now);
 
-        $view = $this->presenter->present($item, null, revealsAnswers: true);
+        $view = $this->presenter->present($item, null, null, revealsAnswers: true);
 
         self::assertSame(Verdict::NotGraded, $view->verdict);
         self::assertSame([false, false, false, false], $this->correctMarks($view->answers));

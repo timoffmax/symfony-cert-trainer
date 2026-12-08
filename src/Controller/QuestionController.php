@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Check\CheckPresenter;
 use App\Entity\Question;
 use App\Entity\User;
 use App\Enum\Bank;
@@ -16,6 +17,7 @@ use App\Fix\FixSaver;
 use App\Fix\QuestionFilter;
 use App\Quiz\ExplanationFormatter;
 use App\Repository\AttemptItemRepository;
+use App\Repository\QuestionCheckRepository;
 use App\Repository\QuestionFixRepository;
 use App\Repository\QuestionRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -45,6 +47,10 @@ final class QuestionController extends AbstractController
 
     private const string ID = 'id';
 
+    private const string ANSWER_KEY = 'key';
+
+    private const string ANSWER_LABEL = 'label';
+
     private const string TEMPLATE_LIST = 'questions/index.html.twig';
 
     private const string TEMPLATE_SHOW = 'questions/show.html.twig';
@@ -56,22 +62,26 @@ final class QuestionController extends AbstractController
     private const string MESSAGE_REMOVED = 'The fix was removed and every past answer of this question was graded again.';
 
     /**
-     * Takes the repositories, the form parser, the fix saver and the explanation formatter.
+     * Takes the repositories, the form parser, the fix saver, the explanation formatter and the check presenter.
      *
      * @param QuestionRepository $questionRepository
      * @param QuestionFixRepository $questionFixRepository
      * @param AttemptItemRepository $attemptItemRepository
+     * @param QuestionCheckRepository $questionCheckRepository
      * @param FixFormParser $fixFormParser
      * @param FixSaver $fixSaver
      * @param ExplanationFormatter $explanationFormatter
+     * @param CheckPresenter $checkPresenter
      */
     public function __construct(
         private readonly QuestionRepository $questionRepository,
         private readonly QuestionFixRepository $questionFixRepository,
         private readonly AttemptItemRepository $attemptItemRepository,
+        private readonly QuestionCheckRepository $questionCheckRepository,
         private readonly FixFormParser $fixFormParser,
         private readonly FixSaver $fixSaver,
         private readonly ExplanationFormatter $explanationFormatter,
+        private readonly CheckPresenter $checkPresenter,
     ) {
     }
 
@@ -238,6 +248,10 @@ final class QuestionController extends AbstractController
         $statuses = FixStatus::cases();
         $explanationText = $question->getExplanation();
         $explanation = $this->explanationFormatter->format($explanationText);
+        $check = $this->questionCheckRepository->findOneByQuestion($question);
+        $lettersByKey = $this->lettersByKey($question);
+        $isAboutBankAnswers = (true === $fix?->replacesBankAnswers());
+        $checkView = $this->checkPresenter->present($check, $lettersByKey, $isAboutBankAnswers);
 
         return $this->render(
             self::TEMPLATE_SHOW,
@@ -245,6 +259,7 @@ final class QuestionController extends AbstractController
                 'question' => $question,
                 'fix' => $fix,
                 'explanation' => $explanation,
+                'check' => $checkView,
                 'values' => $values,
                 'errors' => $errors,
                 'answered_count' => $answeredCount,
@@ -256,5 +271,19 @@ final class QuestionController extends AbstractController
             ],
             $response,
         );
+    }
+
+    /**
+     * Returns the bank letter of each answer by its key, as the question page shows them.
+     *
+     * @param Question $question
+     *
+     * @return array<string, string>
+     */
+    private function lettersByKey(Question $question): array
+    {
+        $answers = $question->getAnswers();
+
+        return array_column($answers, self::ANSWER_LABEL, self::ANSWER_KEY);
     }
 }

@@ -78,6 +78,25 @@ final class BankImportCommandTest extends KernelTestCase
         self::assertStringContainsString('names the unknown format "xml"', $display);
     }
 
+    public function testASkipReasonWithConsoleMarkupIsPrintedAsText(): void
+    {
+        $this->tester();
+        $private = $this->createTempDirectory('private');
+        mkdir("{$private}/broken");
+        file_put_contents("{$private}/broken/SOURCE", "version 1\nformat <fg=nope>\n");
+        $command = new BankImportCommand(self::getContainer()->get(BankImporter::class), self::BANKS, $private);
+        $output = new BufferedOutput();
+
+        try {
+            $exitCode = $command($output, ifChanged: false, dryRun: true);
+        } finally {
+            $this->removeTempDirectory($private);
+        }
+
+        self::assertSame(Command::SUCCESS, $exitCode);
+        self::assertStringContainsString('fg=nope', $output->fetch());
+    }
+
     private function tester(): CommandTester
     {
         $kernel = self::bootKernel();

@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Quiz\ExamRules;
 use App\Quiz\ItemPresenter;
 use App\Repository\AttemptRepository;
+use App\Repository\QuestionCheckRepository;
 use App\Repository\QuestionFixRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -38,12 +39,14 @@ final class AttemptController extends AbstractController
      *
      * @param AttemptRepository $attemptRepository
      * @param QuestionFixRepository $questionFixRepository
+     * @param QuestionCheckRepository $questionCheckRepository
      * @param ItemPresenter $itemPresenter
      * @param ClockInterface $clock
      */
     public function __construct(
         private readonly AttemptRepository $attemptRepository,
         private readonly QuestionFixRepository $questionFixRepository,
+        private readonly QuestionCheckRepository $questionCheckRepository,
         private readonly ItemPresenter $itemPresenter,
         private readonly ClockInterface $clock,
     ) {
@@ -66,7 +69,8 @@ final class AttemptController extends AbstractController
     }
 
     /**
-     * Shows a closed attempt of the user with every item, its verdict and the correct answers it was graded against.
+     * Shows a closed attempt of the user with every item, its verdict, the correct answers it was graded against and
+     * the answer check.
      *
      * @param int $id
      * @param User $user
@@ -90,6 +94,7 @@ final class AttemptController extends AbstractController
 
         $questionIds = $attempt->getQuestionIds();
         $fixes = $this->questionFixRepository->findByQuestionIds($questionIds);
+        $checks = $this->questionCheckRepository->findByQuestionIds($questionIds);
         $items = $attempt->getItems();
         $views = [];
 
@@ -97,7 +102,8 @@ final class AttemptController extends AbstractController
             $question = $item->getQuestion();
             $questionId = (int)$question->getId();
             $fix = $fixes[$questionId] ?? null;
-            $views[] = $this->itemPresenter->present($item, $fix, revealsAnswers: true);
+            $check = $checks[$questionId] ?? null;
+            $views[] = $this->itemPresenter->present($item, $fix, $check, revealsAnswers: true);
         }
 
         return $this->render(

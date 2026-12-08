@@ -30,6 +30,61 @@ final readonly class DuplicateFilter
     }
 
     /**
+     * Returns the pack without the earlier packs' texts when the pack asks for it (the import and the check validator
+     * use this one rule), else the pack as it is.
+     *
+     * @param PackContents $contents
+     * @param array<string, true> $earlierTexts normalised text => true
+     * @param list<string> $earlierHashes
+     *
+     * @return PackContents
+     */
+    public function withoutEarlier(PackContents $contents, array $earlierTexts, array $earlierHashes): PackContents
+    {
+        $result = $contents;
+
+        if ($contents->pack->skipsEarlierDuplicates()) {
+            $earlierHash = $this->earlierHash($earlierHashes);
+            $result = $this->filter($contents, $earlierTexts, $earlierHash);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns the normalised texts of the pack's questions.
+     *
+     * @param PackContents $contents
+     *
+     * @return array<string, true>
+     */
+    public function texts(PackContents $contents): array
+    {
+        $result = [];
+
+        foreach ($contents->questions as $question) {
+            $text = $this->normalizer->normalize($question->text);
+            $result[$text] = true;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns one hash of the input hashes of the earlier packs, in order.
+     *
+     * @param list<string> $earlierHashes
+     *
+     * @return string
+     */
+    private function earlierHash(array $earlierHashes): string
+    {
+        $listing = implode(self::HASH_SEPARATOR, $earlierHashes);
+
+        return hash(self::HASH_ALGORITHM, $listing);
+    }
+
+    /**
      * Returns the pack without the questions of the earlier texts or of an earlier private folder, with the count of
      * those left out.
      *
@@ -39,7 +94,7 @@ final readonly class DuplicateFilter
      *
      * @return PackContents
      */
-    public function filter(PackContents $contents, array $earlierTexts, string $earlierHash): PackContents
+    private function filter(PackContents $contents, array $earlierTexts, string $earlierHash): PackContents
     {
         $kept = [];
         $duplicateCount = 0;
@@ -70,41 +125,10 @@ final readonly class DuplicateFilter
             $contents->outOfScopeCount,
             $contents->invalidCount,
             $duplicateCount,
+            $contents->docLinks,
+            $contents->checks,
             $contents->skippedFolders,
         );
-    }
-
-    /**
-     * Returns the normalised texts of the pack's questions.
-     *
-     * @param PackContents $contents
-     *
-     * @return array<string, true>
-     */
-    public function texts(PackContents $contents): array
-    {
-        $result = [];
-
-        foreach ($contents->questions as $question) {
-            $text = $this->normalizer->normalize($question->text);
-            $result[$text] = true;
-        }
-
-        return $result;
-    }
-
-    /**
-     * Returns one hash of the input hashes of the earlier packs, in order.
-     *
-     * @param list<string> $earlierHashes
-     *
-     * @return string
-     */
-    public function earlierHash(array $earlierHashes): string
-    {
-        $listing = implode(self::HASH_SEPARATOR, $earlierHashes);
-
-        return hash(self::HASH_ALGORITHM, $listing);
     }
 
     /**

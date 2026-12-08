@@ -36,6 +36,7 @@
 
         {% if question.help %}<p class="help wrap-anywhere text-muted">{{ question.help }}</p>{% endif %}
         {% include 'quiz/_explanation.html.twig' with {paragraphs: explanation, is_original: (fix is not null and fix.overridesAnswers)} only %}
+        {% include 'quiz/_answer_check.html.twig' with {check: check} only %}
         {% if question.docUrl %}
             <p class="doc-link mb-0"><a class="tap-link" href="{{ question.docUrl }}" rel="noopener noreferrer" target="_blank">Read the docs (bank link)</a></p>
         {% endif %}

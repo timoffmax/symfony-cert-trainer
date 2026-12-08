@@ -19,6 +19,7 @@ use App\Quiz\QuizSetup;
 use App\Quiz\QuizSetupOptions;
 use App\Quiz\QuizSetupParser;
 use App\Repository\AttemptRepository;
+use App\Repository\QuestionCheckRepository;
 use App\Repository\QuestionFixRepository;
 use Psr\Clock\ClockInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -127,6 +128,7 @@ final class QuizController extends AbstractController
      * @param ItemPresenter $itemPresenter
      * @param AttemptRepository $attemptRepository
      * @param QuestionFixRepository $questionFixRepository
+     * @param QuestionCheckRepository $questionCheckRepository
      * @param ClockInterface $clock
      */
     public function __construct(
@@ -137,6 +139,7 @@ final class QuizController extends AbstractController
         private readonly ItemPresenter $itemPresenter,
         private readonly AttemptRepository $attemptRepository,
         private readonly QuestionFixRepository $questionFixRepository,
+        private readonly QuestionCheckRepository $questionCheckRepository,
         private readonly ClockInterface $clock,
     ) {
     }
@@ -537,7 +540,7 @@ final class QuizController extends AbstractController
      */
     private function renderQuestion(Attempt $attempt, AttemptItem $item): Response
     {
-        $view = $this->itemPresenter->present($item, null, revealsAnswers: false);
+        $view = $this->itemPresenter->present($item, fix: null, check: null, revealsAnswers: false);
         $isExamRun = $this->isExamRun($attempt);
         $now = $this->clock->now();
         $secondsLeft = $attempt->secondsLeftAt($now);
@@ -746,7 +749,8 @@ final class QuizController extends AbstractController
         $questionId = (int)$question->getId();
         $fixes = $this->questionFixRepository->findByQuestionIds([$questionId]);
         $fix = $fixes[$questionId] ?? null;
-        $view = $this->itemPresenter->present($item, $fix, revealsAnswers: true);
+        $check = $this->questionCheckRepository->findOneByQuestion($question);
+        $view = $this->itemPresenter->present($item, $fix, $check, revealsAnswers: true);
         $position = $item->getPosition();
         $isLast = ($attempt->getLength() === $position);
 

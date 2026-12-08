@@ -15,6 +15,7 @@ use App\Bank\Reader\ChoicesJsonReader;
 use App\Bank\Reader\ComponentYamlReader;
 use App\Bank\Reader\SimulatorJsonReader;
 use App\Bank\Reader\TopicFolderYamlReader;
+use App\DocLink\DocLinkMapFile;
 use App\Enum\Pack;
 use App\Tests\TempDirectoryTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -56,7 +57,10 @@ final class PackReaderTest extends KernelTestCase
         $directory = self::REAL_BANKS . "/{$pack->value}";
         $format = QuestionBuilder::FORMAT_VERSION;
         $map = $container->get(CategoryTopicMap::class)->fingerprint();
-        $docs = $container->get(DocLinkMapper::class)->fingerprint();
+        $docLinks = $container->get(DocLinkMapFile::class)->load(self::REAL_BANKS . '/doc-links.json');
+        $docs = $container->get(DocLinkMapper::class)->fingerprint($docLinks);
+        $checksFile = self::REAL_BANKS . "/checks/{$pack->value}.json";
+        $checks = is_file($checksFile) ? hash_file('sha256', $checksFile) : 'none';
         $reader = match ($pack) {
             Pack::Simulator => $container->get(SimulatorJsonReader::class),
             Pack::CertificationySymfony, Pack::CertificationyPhp => $container->get(CertificationyYamlReader::class),
@@ -65,7 +69,7 @@ final class PackReaderTest extends KernelTestCase
             default => $container->get(CategoriesYamlReader::class),
         };
         $readerFingerprint = $reader->fingerprint();
-        $lines = ["format {$format}", "reader {$readerFingerprint}", "map {$map}", "docs {$docs}"];
+        $lines = ["format {$format}", "reader {$readerFingerprint}", "map {$map}", "docs {$docs}", "checks {$checks}"];
 
         foreach ($reader->files($directory) as $file) {
             $name = substr($file, strlen($directory) + 1);

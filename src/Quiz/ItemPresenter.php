@@ -4,39 +4,47 @@ declare(strict_types=1);
 
 namespace App\Quiz;
 
+use App\Check\CheckPresenter;
 use App\Entity\AttemptItem;
+use App\Entity\QuestionCheck;
 use App\Entity\QuestionFix;
 
 /**
- * Builds the item views; a view that hides the answers carries no correct key, verdict, help, explanation or fix.
+ * Builds the item views; a view that hides the answers carries no correct key, verdict, help, explanation, answer
+ * check or fix.
  */
 final readonly class ItemPresenter
 {
     private const string LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
     /**
-     * Takes the formatter of the bank explanations.
+     * Takes the formatter of the bank explanations and the presenter of the answer checks.
      *
      * @param ExplanationFormatter $explanationFormatter
+     * @param CheckPresenter $checkPresenter
      */
     public function __construct(
         private ExplanationFormatter $explanationFormatter = new ExplanationFormatter(),
+        private CheckPresenter $checkPresenter = new CheckPresenter(),
     ) {
     }
 
     /**
-     * Returns the view of one item; revealsAnswers is false on the question page of a running attempt.
+     * Returns the view of one item; revealsAnswers is false on the question page of a running attempt (a timed exam
+     * reveals nothing before its review).
      *
      * @param AttemptItem $item
      * @param QuestionFix|null $fix
+     * @param QuestionCheck|null $check
      * @param bool $revealsAnswers
      *
      * @return ItemView
      */
-    public function present(AttemptItem $item, ?QuestionFix $fix, bool $revealsAnswers): ItemView
+    public function present(AttemptItem $item, ?QuestionFix $fix, ?QuestionCheck $check, bool $revealsAnswers): ItemView
     {
         $question = $item->getQuestion();
         $answers = $this->shownAnswers($item, $revealsAnswers);
+        $checkView = null;
         $verdict = Verdict::NotGraded;
         $wasScored = false;
         $docUrl = null;
@@ -58,6 +66,8 @@ final readonly class ItemPresenter
             $isOriginalExplanation = (true === $fix?->replacesBankAnswers());
             $fixStatus = $fix?->getStatus();
             $fixNote = $fix?->getNote();
+            $lettersByKey = $this->lettersByKey($answers);
+            $checkView = $this->checkPresenter->present($check, $lettersByKey, $isOriginalExplanation);
         }
 
         $text = $question->getText();
@@ -81,7 +91,26 @@ final readonly class ItemPresenter
             $fixNote,
             $explanation,
             $isOriginalExplanation,
+            $checkView,
         );
+    }
+
+    /**
+     * Returns the letter of each shown answer by its key.
+     *
+     * @param list<ShownAnswer> $answers
+     *
+     * @return array<string, string>
+     */
+    private function lettersByKey(array $answers): array
+    {
+        $result = [];
+
+        foreach ($answers as $answer) {
+            $result[$answer->key] = $answer->letter;
+        }
+
+        return $result;
     }
 
     /**

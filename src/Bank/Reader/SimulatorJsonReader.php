@@ -10,6 +10,7 @@ use App\Bank\SourceAnswer;
 use App\Bank\SourceQuestion;
 use App\Enum\Track;
 use App\Support\RawData;
+use JsonException;
 use UnexpectedValueException;
 
 /**
@@ -103,7 +104,14 @@ final readonly class SimulatorJsonReader
             throw new UnexpectedValueException("Cannot read {$path}.");
         }
 
-        $document = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        try {
+            $document = json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            $reason = $exception->getMessage();
+
+            throw new UnexpectedValueException("{$path} is no valid JSON ({$reason}).", previous: $exception);
+        }
+
         $fields = RawData::fields($document);
         $result = $fields[SimulatorConverter::KEY_QUESTIONS] ?? null;
         $isList = (is_array($result) && array_is_list($result));

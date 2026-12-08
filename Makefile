@@ -29,13 +29,16 @@ COVERAGE_MIN ?= 97
 PHPSTAN_MEMORY ?= 1G
 SHELLCHECK ?= shellcheck
 SHELL_SCRIPTS := bin/deploy deploy/install.sh deploy/render-site deploy/ensure-running \
-	tools/php tools/composer tools/fetch-composer tools/fetch-frankenphp tools/sha256
+	tools/php tools/composer tools/fetch-composer tools/fetch-frankenphp tools/fetch-tailwind tools/sha256 \
+	tools/blocking-deletions
 
-.PHONY: help setup vendor database banks serve console test lint schema \
+.PHONY: help setup vendor database banks css css-watch serve console test lint schema \
 	phpstan cs cs-fix rector rector-fix composer-check coverage qa shellcheck deploy-dry-run
 
 help:
 	@echo "make setup                         Composer packages, dev database (with the admin account), banks"
+	@echo "make css / make css-watch          build the Tailwind CSS once / on every change (symfony serve watches);"
+	@echo "                                   the first run downloads the pinned Tailwind binary (network once)"
 	@echo "make serve [HOST=...] [PORT=...]   symfony serve, else php -S (default 127.0.0.1:8000)"
 	@echo "                                   symfony serve picks its own PHP (PHP= does not apply) and, when"
 	@echo "                                   PORT is busy, another port: open the address that it prints"
@@ -54,7 +57,7 @@ help:
 	@echo "Options: PHP=... COMPOSER=... SYMFONY=... (the CLI tools), TRUSTED_HOSTS='^...$$'"
 	@echo "         QA_PHP=... (the PHP of PHPStan, PHP-CS-Fixer and Rector; default: php)"
 
-setup: vendor database banks
+setup: vendor database banks css
 	@echo "Ready. Run \"make serve\" and log in as \"admin\" with \"change-me-now\" (the app asks for a new password)."
 
 # Composer runs the Symfony Flex auto-scripts (cache:clear, assets:install) after the install.
@@ -67,14 +70,25 @@ database:
 banks:
 	$(CONSOLE) app:bank:import --if-changed
 
-serve:
+# The Tailwind CSS (assets/styles/app.css into var/tailwind). tools/fetch-tailwind checks the sha256 of the pinned
+# binary (tools/tailwindcss) before each build; the first run downloads it (network once). The pages and the tests
+# need the built file.
+css:
+	tools/fetch-tailwind
+	$(CONSOLE) tailwind:build
+
+css-watch:
+	tools/fetch-tailwind
+	$(CONSOLE) tailwind:build --watch
+
+serve: css
 	@case " $(LOOPBACK_HOSTS) " in *" $(HOST) "*) ;; *) echo "WARNING: HOST=$(HOST) is not loopback: other computers can reach the dev app, over plain http with php -S, or with symfony serve without its CA (symfony server:ca:install). Set TRUSTED_HOSTS to the address or name they use." >&2 ;; esac
 	$(if $(SYMFONY_FOUND),$(SERVE_SYMFONY),$(SERVE_BUILTIN))
 
 console:
 	$(CONSOLE) $(ARGS)
 
-test:
+test: css
 	$(PHP) vendor/bin/phpunit $(ARGS)
 
 lint: schema
@@ -111,7 +125,7 @@ composer-check:
 	$(COMPOSER) validate --strict
 	$(COMPOSER) audit
 
-coverage:
+coverage: css
 	rm -f $(COVERAGE_DIR)/clover.xml
 	$(PHP) $(COVERAGE_INI) vendor/bin/phpunit --coverage-clover $(COVERAGE_DIR)/clover.xml \
 		--coverage-html $(COVERAGE_DIR)/html $(ARGS)

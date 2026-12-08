@@ -82,6 +82,8 @@ final class DeployFilesTest extends TestCase
 
     private const string PINNED_LINUX_X86_64 = '8b542302d404a4d5209bff4e66fd18001c03973f03c28f06dd1f4f0cb5b7233f';
 
+    private const string PINNED_TAILWIND_LINUX_X64 = 'e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc';
+
     private string $directory;
 
     protected function setUp(): void
@@ -592,6 +594,32 @@ final class DeployFilesTest extends TestCase
 
         self::assertSame(['frankenphp-linux-aarch64', 'frankenphp-linux-x86_64', 'frankenphp-mac-arm64'], array_keys($assets));
         self::assertSame(self::PINNED_LINUX_X86_64, $assets['frankenphp-linux-x86_64']);
+    }
+
+    public function testTailwindChecksumsArePinned(): void
+    {
+        $lines = file(self::DEPLOY . '/tailwind.sha256sums', FILE_IGNORE_NEW_LINES);
+        self::assertIsArray($lines);
+        $assets = [];
+
+        foreach ($lines as $line) {
+            self::assertMatchesRegularExpression('/^[0-9a-f]{64}  tailwindcss-[a-z0-9-]+$/', $line);
+            [$sum, $asset] = explode('  ', $line);
+            $assets[$asset] = $sum;
+        }
+
+        self::assertSame(['tailwindcss-linux-arm64', 'tailwindcss-linux-x64', 'tailwindcss-macos-arm64'], array_keys($assets));
+        self::assertSame(self::PINNED_TAILWIND_LINUX_X64, $assets['tailwindcss-linux-x64']);
+    }
+
+    public function testTheTailwindBundleRunsThePinnedBinaryAndNeverDownloadsOne(): void
+    {
+        $config = (string)file_get_contents(self::PROJECT . '/config/packages/symfonycasts_tailwind.yaml');
+        $gitignore = (string)file_get_contents(self::PROJECT . '/.gitignore');
+
+        self::assertStringContainsString("binary: '%kernel.project_dir%/tools/tailwindcss'", $config);
+        self::assertStringNotContainsString('binary_version', $config);
+        self::assertMatchesRegularExpression('#^/tools/tailwindcss$#m', $gitignore);
     }
 
     public function testComposerChecksumIsPinned(): void

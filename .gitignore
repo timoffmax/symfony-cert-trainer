@@ -11,6 +11,7 @@
 /vendor/
 ###< symfony/framework-bundle ###
 /tools/frankenphp
+/tools/tailwindcss
 /tools/*.download
 /tools/composer.phar
 # The site values of a real deployment (deploy/site.env.example shows the keys).
@@ -27,3 +28,12 @@
 ###< friendsofphp/php-cs-fixer ###
 # Private question packs (no public licence): never commit them. bin/deploy copies them into the build.
 /banks-private/
+
+###> symfony/asset-mapper ###
+/public/assets/
+/assets/vendor/
+###< symfony/asset-mapper ###
+
+###> symfonycasts/tailwind-bundle ###
+/var/tailwind/
+###< symfonycasts/tailwind-bundle ###

@@ -7,16 +7,18 @@ namespace App\Tests\Js;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** Runs public/js/theme.js under Node with a fake page and storage; skipped when no node binary is on the PATH. */
+/** Runs assets/js/theme.js under Node with a fake page and storage; skipped when no node binary is on the PATH. */
 final class ThemeScriptTest extends TestCase
 {
-    private const string SCRIPT = __DIR__ . '/../../public/js/theme.js';
+    private const string SCRIPT = __DIR__ . '/../../assets/js/theme.js';
 
     private const string HARNESS = __DIR__ . '/theme-harness.js';
 
     private const string NOTHING_STORED = '-';
 
     private const string BLOCKED_STORAGE = 'blocked';
+
+    private const string NO_PRESS = '-';
 
     protected function setUp(): void
     {
@@ -29,21 +31,22 @@ final class ThemeScriptTest extends TestCase
 
     public function testWithoutAStoredChoiceThePageFollowsTheSystem(): void
     {
-        $result = $this->runScript(self::NOTHING_STORED, 0);
+        $result = $this->runScript(self::NOTHING_STORED, self::NO_PRESS);
 
         self::assertNull($result['themeBeforeReady']);
         self::assertNull($result['theme']);
-        self::assertSame('Theme: System', $result['label']);
-        self::assertSame('Theme: System (switch theme)', $result['ariaLabel']);
+        self::assertSame(['system'], $result['pressed']);
+        self::assertSame(2, $result['unpressed']);
     }
 
     #[DataProvider('storedChoices')]
     public function testAStoredChoiceIsSetBeforeTheDomIsReady(string $stored): void
     {
-        $result = $this->runScript($stored, 0);
+        $result = $this->runScript($stored, self::NO_PRESS);
 
         self::assertSame($stored, $result['themeBeforeReady']);
         self::assertSame($stored, $result['theme']);
+        self::assertSame([$stored], $result['pressed']);
     }
 
     /**
@@ -57,57 +60,57 @@ final class ThemeScriptTest extends TestCase
 
     public function testAnUnknownStoredValueFollowsTheSystem(): void
     {
-        $result = $this->runScript('purple', 0);
+        $result = $this->runScript('purple', self::NO_PRESS);
 
         self::assertNull($result['themeBeforeReady']);
-        self::assertSame('Theme: System', $result['label']);
+        self::assertSame(['system'], $result['pressed']);
     }
 
-    public function testTheButtonIsShownOnlyOnceTheDomIsReady(): void
+    public function testTheSwitchIsShownOnlyOnceTheDomIsReady(): void
     {
-        $result = $this->runScript(self::NOTHING_STORED, 0);
+        $result = $this->runScript(self::NOTHING_STORED, self::NO_PRESS);
 
         self::assertTrue($result['wasHiddenBeforeReady']);
         self::assertFalse($result['hidden']);
     }
 
     /**
-     * @param array{theme: ?string, stored: ?string, label: string} $expected
+     * @param array{theme: ?string, stored: ?string, pressed: list<string>} $expected
      */
-    #[DataProvider('clickCycles')]
-    public function testEachClickMovesToTheNextChoiceAndStoresIt(int $clicks, array $expected): void
+    #[DataProvider('presses')]
+    public function testAPressSetsAndStoresThatChoice(string $presses, array $expected): void
     {
-        $result = $this->runScript(self::NOTHING_STORED, $clicks);
+        $result = $this->runScript(self::NOTHING_STORED, $presses);
 
-        self::assertSame($expected, ['theme' => $result['theme'], 'stored' => $result['stored'], 'label' => $result['label']]);
+        self::assertSame($expected, ['theme' => $result['theme'], 'stored' => $result['stored'], 'pressed' => $result['pressed']]);
     }
 
     /**
-     * @return iterable<string, array{int, array{theme: ?string, stored: ?string, label: string}}>
+     * @return iterable<string, array{string, array{theme: ?string, stored: ?string, pressed: list<string>}}>
      */
-    public static function clickCycles(): iterable
+    public static function presses(): iterable
     {
-        yield 'one click: light' => [1, ['theme' => 'light', 'stored' => 'light', 'label' => 'Theme: Light']];
-        yield 'two clicks: dark' => [2, ['theme' => 'dark', 'stored' => 'dark', 'label' => 'Theme: Dark']];
-        yield 'three clicks: back to system' => [3, ['theme' => null, 'stored' => null, 'label' => 'Theme: System']];
+        yield 'light' => ['light', ['theme' => 'light', 'stored' => 'light', 'pressed' => ['light']]];
+        yield 'dark' => ['dark', ['theme' => 'dark', 'stored' => 'dark', 'pressed' => ['dark']]];
+        yield 'dark, then system' => ['dark,system', ['theme' => null, 'stored' => null, 'pressed' => ['system']]];
     }
 
     public function testBlockedStorageStillSwitchesTheTheme(): void
     {
-        $result = $this->runScript(self::BLOCKED_STORAGE, 2);
+        $result = $this->runScript(self::BLOCKED_STORAGE, 'dark');
 
         self::assertNull($result['themeBeforeReady']);
         self::assertSame('dark', $result['theme']);
-        self::assertSame('Theme: Dark', $result['label']);
+        self::assertSame(['dark'], $result['pressed']);
         self::assertFalse($result['hidden']);
     }
 
     /**
      * @return array<mixed>
      */
-    private function runScript(string $stored, int $clicks): array
+    private function runScript(string $stored, string $presses): array
     {
-        $arguments = array_map('escapeshellarg', [self::HARNESS, self::SCRIPT, $stored, (string)$clicks]);
+        $arguments = array_map('escapeshellarg', [self::HARNESS, self::SCRIPT, $stored, $presses]);
         $joined = implode(' ', $arguments);
         $command = "node {$joined}";
         exec($command, $output, $exitCode);

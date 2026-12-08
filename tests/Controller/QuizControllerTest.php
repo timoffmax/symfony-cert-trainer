@@ -277,6 +277,8 @@ final class QuizControllerTest extends WebTestCase
         self::assertCount(0, $page->filter('.verdict'));
         self::assertCount(0, $page->filter('.verdict-banner, .answer-mark, .mark-label, .mark-symbol'));
         self::assertCount(1, $page->filter('.position-grid a.is-flagged'));
+        self::assertSame('1⚑, answered, flagged', $page->filter('.position-grid a')->eq(0)->text());
+        self::assertSame('2', $page->filter('.position-grid a[aria-current="page"]')->text());
 
         $this->answer(2, $this->wrongKeys(2), ['go' => 'previous']);
         self::assertResponseRedirects('/quiz/q/1');

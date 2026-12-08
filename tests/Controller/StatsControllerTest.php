@@ -58,6 +58,19 @@ final class StatsControllerTest extends WebTestCase
         }
     }
 
+    public function testTheMenuMarksTheCurrentPageAndTheSkipLinkTargetsTheMain(): void
+    {
+        $this->logIn();
+
+        $crawler = $this->client->request('GET', '/weak');
+
+        self::assertResponseIsSuccessful();
+        self::assertSame(['Weak'], $crawler->filter('.site-nav a[aria-current]')->each(static fn ($link): string => $link->text()));
+        self::assertSame('page', $crawler->filter('.site-nav a[aria-current]')->attr('aria-current'));
+        self::assertSelectorExists('a.skip-link[href="#main"]');
+        self::assertSelectorExists('main#main');
+    }
+
     public function testStatsPageShowsTopicsGridExamsAndCoverageAndWritesNothing(): void
     {
         $this->logIn();
@@ -76,7 +89,7 @@ final class StatsControllerTest extends WebTestCase
         self::assertCount(1, $crawler->filter('.exam-score'));
         self::assertCount(1, $crawler->filter('.stats-exams svg.columns line.bar-mark'));
         self::assertSame('2/2 (100%)', $crawler->filter('.coverage-forms .coverage')->text());
-        self::assertCount(0, $crawler->filter('script:not([src="/js/theme.js"])'));
+        self::assertCount(0, $crawler->filter('script:not([src^="/assets/js/"])'));
     }
 
     public function testWeakListAndItsTopicFilter(): void

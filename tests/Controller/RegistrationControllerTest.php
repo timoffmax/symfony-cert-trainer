@@ -94,12 +94,15 @@ final class RegistrationControllerTest extends WebTestCase
     public function testEachFieldShowsItsError(): void
     {
         $this->open();
+        $this->client->request('GET', '/register');
+        self::assertSelectorExists('#username[aria-describedby="username-hint"]');
 
         $this->register('No', 'short', 'other');
 
         self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
         self::assertSelectorTextContains('#username-error', 'The user name needs 3 to 32 characters');
         self::assertSelectorExists('#username[aria-invalid="true"][aria-describedby="username-error"]');
+        self::assertSelectorNotExists('#username-hint');
         self::assertSelectorTextContains('#password-error', 'The password needs at least 12 characters.');
         self::assertSelectorTextContains('#password_repeat-error', 'The two passwords differ.');
         self::assertInputValueSame('username', 'No');

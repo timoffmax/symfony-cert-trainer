@@ -14,6 +14,8 @@
         "doctrine/doctrine-bundle": "^3",
         "doctrine/doctrine-migrations-bundle": "^4",
         "doctrine/orm": "^3",
+        "symfony/asset": "8.2.*",
+        "symfony/asset-mapper": "8.2.*",
         "symfony/clock": "8.2.*",
         "symfony/console": "8.2.*",
         "symfony/dotenv": "8.2.*",
@@ -23,7 +25,8 @@
         "symfony/runtime": "8.2.*",
         "symfony/security-bundle": "8.2.*",
         "symfony/twig-bundle": "8.2.*",
-        "symfony/yaml": "8.2.*"
+        "symfony/yaml": "8.2.*",
+        "symfonycasts/tailwind-bundle": "^1.0"
     },
     "config": {
         "allow-plugins": {

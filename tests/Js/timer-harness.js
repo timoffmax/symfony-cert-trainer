@@ -1,4 +1,4 @@
-// Runs public/js/timer.js against a fake page and two fake clocks, then prints what the page shows as JSON.
+// Runs assets/js/timer.js against a fake page and two fake clocks, then prints what the page shows as JSON.
 // Usage: node timer-harness.js SCRIPT SECONDS_LEFT WALL_STEP_MS MONOTONIC_STEP_MS EVENT HIDDEN
 // After the load it moves the wall clock and the monotonic clock by their steps (a system sleep moves only the wall
 // clock, a clock step too), with the page hidden during the steps when HIDDEN is 1. Then it fires EVENT: tick (the

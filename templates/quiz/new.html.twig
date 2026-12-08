@@ -19,7 +19,7 @@
         </p>
     {% endif %}
 
-    <section class="panel">
+    <section class="card border-accent">
         <h2>Timed exam</h2>
         <p class="hint">
             {{ timed_exam_length }} mixed simulator questions in {{ timed_exam_minutes }} minutes, as in the real exam.
@@ -28,70 +28,76 @@
         {% include 'quiz/_timed_start.html.twig' with {length: timed_exam_length, minutes: timed_exam_minutes} only %}
     </section>
 
-    <h2>Your own quiz</h2>
+    <h2 class="mt-8">Your own quiz</h2>
 
-    <form class="setup-form" method="post" action="{{ path('app_quiz_start') }}">
+    <form class="setup-form grid gap-4" method="post" action="{{ path('app_quiz_start') }}">
         <input type="hidden" name="_token" value="{{ csrf_token('quiz-start') }}">
 
-        <fieldset>
-            <legend>Source</legend>
-            {% for source in sources %}
-                <label class="choice">
-                    <input type="radio" name="source" value="{{ source.value }}"{% if values.source == source.value %} checked{% endif %}>
-                    {{ source.label }}
-                </label>
-            {% endfor %}
-            <p class="hint">Both banks: a certificationy question whose text the simulator also holds is left out.
+        <fieldset class="card mb-0">
+            <legend class="float-left mb-2 w-full">Source</legend>
+            <div class="grid clear-both gap-1 sm:grid-cols-2">
+                {% for source in sources %}
+                    <label class="choice">
+                        <input type="radio" name="source" value="{{ source.value }}"{% if values.source == source.value %} checked{% endif %}>
+                        {{ source.label }}
+                    </label>
+                {% endfor %}
+            </div>
+            <p class="hint mb-0">Both banks: a certificationy question whose text the simulator also holds is left out.
                 All banks: every bank by scope, plus the ticked certificationy categories (none is fine); a
                 certificationy question whose text another bank holds is left out.</p>
         </fieldset>
 
-        <fieldset>
-            <legend>Simulator scope</legend>
-            {% for scope in scopes %}
-                <label class="choice">
-                    <input type="radio" name="scope" value="{{ scope.value }}"{% if values.scope == scope.value %} checked{% endif %}>
-                    {{ scope.label }}
-                </label>
-            {% endfor %}
-            <p class="hint">Simulator, both banks and all banks only. Mixed takes round(n × 10 / 75) PHP questions: 10 of 75, 3 of 20.</p>
+        <fieldset class="card mb-0">
+            <legend class="float-left mb-2 w-full">Simulator scope</legend>
+            <div class="grid clear-both gap-1 sm:grid-cols-2">
+                {% for scope in scopes %}
+                    <label class="choice">
+                        <input type="radio" name="scope" value="{{ scope.value }}"{% if values.scope == scope.value %} checked{% endif %}>
+                        {{ scope.label }}
+                    </label>
+                {% endfor %}
+            </div>
+            <p class="hint mb-0">Simulator, both banks and all banks only. Mixed takes round(n × 10 / 75) PHP questions: 10 of 75, 3 of 20.</p>
         </fieldset>
 
-        <fieldset>
-            <legend>Mode</legend>
-            {% for mode in modes %}
-                <label class="choice">
-                    <input type="radio" name="mode" value="{{ mode.value }}"{% if values.mode == mode.value %} checked{% endif %}>
-                    {{ mode.label }}
-                </label>
-            {% endfor %}
-            <p class="hint">Training shows the verdict after each answer. Exam shows it at the end, prefers questions you have not seen and keeps legacy and outdated questions out.</p>
+        <fieldset class="card mb-0">
+            <legend class="float-left mb-2 w-full">Mode</legend>
+            <div class="grid clear-both gap-1 sm:grid-cols-2">
+                {% for mode in modes %}
+                    <label class="choice">
+                        <input type="radio" name="mode" value="{{ mode.value }}"{% if values.mode == mode.value %} checked{% endif %}>
+                        {{ mode.label }}
+                    </label>
+                {% endfor %}
+            </div>
+            <p class="hint mb-0">Training shows the verdict after each answer. Exam shows it at the end, prefers questions you have not seen and keeps legacy and outdated questions out.</p>
         </fieldset>
 
-        <fieldset>
-            <legend>Certificationy categories</legend>
-            <p class="hint">Certificationy and both banks need at least one; all banks may have none. Outdated categories start unticked.</p>
+        <fieldset class="card mb-0">
+            <legend class="float-left mb-2 w-full">Certificationy categories</legend>
+            <p class="hint clear-both mt-0">Certificationy and both banks need at least one; all banks may have none. Outdated categories start unticked.</p>
             {% set shown_track = null %}
             {% for category in categories %}
                 {% if category.track != shown_track %}
                     {% set shown_track = category.track %}
-                    <h3 class="category-track">{{ category.track.value|capitalize }}</h3>
+                    <h3 class="category-track mt-4 mb-1 text-sm tracking-wide text-muted uppercase">{{ category.track.value|capitalize }}</h3>
                 {% endif %}
                 <label class="choice">
                     <input type="checkbox" name="categories[]" value="{{ category.key }}"{% if category.key in values.categories %} checked{% endif %}>
-                    {{ category.label }} ({{ category.questionCount }})
-                    {% if category.relevance.value != 'current' %}<span class="relevance">{{ category.relevance.value }}</span>{% endif %}
+                    <span class="min-w-0 flex-1">{{ category.label }} <span class="text-muted tabular-nums">({{ category.questionCount }})</span></span>
+                    {% if category.relevance.value != 'current' %}<span class="relevance badge">{{ category.relevance.value }}</span>{% endif %}
                 </label>
             {% endfor %}
         </fieldset>
 
-        <fieldset>
-            <legend>Length</legend>
-            <label for="length">Questions ({{ min_length }}-{{ max_length }})</label>
-            <input type="number" id="length" name="length" min="{{ min_length }}" max="{{ max_length }}" value="{{ values.length }}" placeholder="{{ default_length }}">
-            <p class="hint">Empty: {{ default_length }}, or {{ default_long_length }} for exam and mixed runs.</p>
+        <fieldset class="card mb-0">
+            <legend class="float-left mb-2 w-full">Length</legend>
+            <label class="clear-both mb-1.5 block font-medium" for="length">Questions ({{ min_length }}-{{ max_length }})</label>
+            <input class="sm:max-w-40" type="number" id="length" name="length" min="{{ min_length }}" max="{{ max_length }}" value="{{ values.length }}" placeholder="{{ default_length }}" aria-describedby="length-hint">
+            <p class="hint mb-0" id="length-hint">Empty: {{ default_length }}, or {{ default_long_length }} for exam and mixed runs.</p>
         </fieldset>
 
-        <button type="submit">Start</button>
+        <button type="submit" class="btn btn-primary w-full sm:w-auto sm:justify-self-start">Start</button>
     </form>
 {% endblock %}

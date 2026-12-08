@@ -31,9 +31,13 @@ not open it to the internet.
 - User accounts: each account has its own attempts, statistics, weak questions and unseen questions. The questions
   and the corrections are shared by all accounts. See "Accounts".
 - JSON export and import of the corrections, and daily SQLite backups in production.
-- A light and a dark theme. The app follows the light or dark setting of the operating system. The header button
-  selects System, Light or Dark. The choice stays in this browser only (`localStorage`), never on the server. Without
-  JavaScript the system setting applies and the button is hidden.
+- A light and a dark theme. The app follows the light or dark setting of the operating system. The System, Light and
+  Dark buttons in the header select the theme. The choice stays in this browser only (`localStorage`), never on the
+  server. Without JavaScript the system setting applies and the buttons are hidden.
+- A mobile-first layout (Tailwind CSS). Below 1024 CSS pixels the header links fold into a "Menu" disclosure (no
+  JavaScript), and the wide tables turn into one card per row below 640 pixels. During a quiz, a bar at the top of
+  the screen keeps the question number, the time left and a link to the question grid in view. On a phone, the
+  answer buttons stay at the bottom of the screen.
 
 ## Quick start (dev mode)
 
@@ -54,6 +58,8 @@ cd symfony-cert-trainer
 composer install
 php bin/console doctrine:migrations:migrate -n
 php bin/console app:bank:import
+tools/fetch-tailwind
+php bin/console tailwind:build
 symfony serve
 ```
 
@@ -65,6 +71,14 @@ then asks for a new password (see "Accounts").
 - `composer install` installs the packages. Then the Symfony Flex scripts clear the cache and install the assets.
 - The migrations create the dev database (`var/data_dev.sqlite`) and the `admin` account.
 - `app:bank:import` reads the question banks into the database. Run it again after a bank changes.
+- `tools/fetch-tailwind` downloads the pinned Tailwind CSS binary (v4.3.5) to `tools/tailwindcss` (git-ignored).
+  Only the first run needs the network. Each run checks the sha256 against `deploy/tailwind.sha256sums` and
+  downloads the binary again on a mismatch. The bundle runs this file and never downloads a binary itself, so run
+  `tools/fetch-tailwind` before `tailwind:build`. Pinned binaries: Linux x86_64 and aarch64 (glibc only: on musl,
+  for example Alpine, the script stops), macOS arm64.
+- `tailwind:build` builds the CSS (`assets/styles/app.css`) into `var/tailwind`. `symfony serve` rebuilds the CSS
+  on every change (`.symfony.local.yaml`); with `php -S`, run `php bin/console tailwind:build --watch` in a second
+  terminal.
 - The dev `APP_SECRET` is in `.env.dev`, as the Symfony recipe writes it. To use another value, put an
   `APP_SECRET=...` line in `.env.dev.local` (git-ignored).
 
@@ -74,7 +88,11 @@ Production runs on FrankenPHP, see "Deploy to a Linux server".
 
 The `Makefile` runs the same commands with the `php`, `composer` and `symfony` of your `PATH`:
 
-- `make setup`: `composer install`, the migrations and `app:bank:import --if-changed`. You can run it again.
+- `make setup`: `composer install`, the migrations, `app:bank:import --if-changed` and the CSS build. You can run
+  it again.
+- `make css` / `make css-watch`: run `tools/fetch-tailwind`, then build the Tailwind CSS once / on every change. The
+  first run downloads the pinned binary (network once). `make serve` and `make test` build it
+  first.
 - `make serve`: `symfony serve` on 127.0.0.1:8000, or `php -S` on the same address without the Symfony CLI.
   `symfony serve` picks its own PHP, so `PHP=` does not apply to it. When port 8000 is busy, it takes another
   port: open the address that it prints.
@@ -109,8 +127,9 @@ address of the host only. Use `HOST_UID` and `HOST_GID`, not `UID` and `GID`: ba
 
 ## Development
 
-- `php bin/phpunit` (or `make test`): the phpunit tests (no network; each run uses its own SQLite file). The timer
-  test runs `public/js/timer.js` under Node.js and is skipped when `node` is not installed.
+- `php bin/phpunit` (or `make test`): the phpunit tests (no network; each run uses its own SQLite file). The pages
+  link the built CSS, so run `tools/fetch-tailwind` and `php bin/console tailwind:build` first (`make test` does).
+  The script tests run `assets/js/*.js` under Node.js and are skipped when `node` is not installed.
 - `make lint`: run `make schema`, then lint the container, the Twig templates and the YAML config.
 - `php bin/console debug:router` (or `make console ARGS='debug:router'`): any `bin/console` command.
 
@@ -191,7 +210,7 @@ The app reads these environment variables. `.env` holds the dev defaults. Put lo
   characters (a-z, 0-9, ".", "_", "-"; upper case reads as lower case) and a password of 12 characters or more.
   One IPv4 address, or one IPv6 /64 network, can post the form 5 times an hour. `REGISTRATION_ENABLED=0` turns
   sign-up off.
-- "Change password" in the header changes the password of the signed-in account. The account stays signed in;
+- "Change password" in the header menu changes the password of the signed-in account. The account stays signed in;
   its other sessions end. One account can post the form 5 times in 15 minutes.
 
 ## Deploy to a Linux server
@@ -218,10 +237,13 @@ macOS arm64 (`deploy/frankenphp.sha256sums`). `bin/deploy` installs the packages
 2. Make sure that the router always gives the server the same address. The Caddyfile binds to that address.
 3. Commit your code. `bin/deploy` deploys the committed HEAD only.
 4. Run `bin/deploy`. It builds HEAD in `var/deploy-build` (`git archive`, then `composer install --no-dev` on the
-   production runtime) and renders the units, the Caddyfile, the cron and `.env.prod.local` from the site file. Then it shows an rsync dry
-   run. It changes nothing on the server.
+   production runtime, then `tailwind:build --minify` with the pinned binary of `tools/fetch-tailwind` and
+   `asset-map:compile` into `public/assets`, so the server never needs the Tailwind binary) and renders the units,
+   the Caddyfile, the cron and `.env.prod.local` from the site file. Then it shows an rsync dry run. It changes
+   nothing on the server.
 5. Run `bin/deploy --apply`. If rsync would delete a file, it stops. Examine the deletions, then run
-   `bin/deploy --apply --allow-deleting`.
+   `bin/deploy --apply --allow-deleting`. Deletions under `app/public/assets/` do not stop it: they are the old
+   content-hashed CSS and JS files of an earlier build (`tools/blocking-deletions`).
 6. On the server, run `bash <APP_ROOT>/app/deploy/install.sh --dry-run` and read what it will do.
 7. On the server, run `bash <APP_ROOT>/app/deploy/install.sh`. It creates the user `certtrainer`, the folders,
    `credentials/app_secret`, the unit links and `/etc/cron.d/cert-trainer`. It starts nothing.

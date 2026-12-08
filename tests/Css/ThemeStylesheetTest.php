@@ -7,22 +7,31 @@ namespace App\Tests\Css;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** Checks public/css/app.css: every colour is a variable, both dark blocks match, and the pairs keep WCAG AA contrast. */
+/** Checks assets/styles/app.css: every colour is a token, both dark blocks match, and the pairs keep WCAG AA contrast. */
 final class ThemeStylesheetTest extends TestCase
 {
-    private const string STYLESHEET = __DIR__ . '/../../public/css/app.css';
+    private const string STYLESHEET = __DIR__ . '/../../assets/styles/app.css';
 
-    private const string LIGHT = 'light';
+    private const string TOKENS = 'tokens';
+
+    private const string ROOT = 'root';
 
     private const string DARK = 'dark';
 
     private const string DARK_BY_OS = 'dark by OS';
 
+    private const string LIGHT = 'light';
+
+    private const string TOKEN_PREFIX = '--color-';
+
     private const array BLOCK_PATTERNS = [
-        self::LIGHT => '/^:root \{(.*?)^\}/ms',
+        self::TOKENS => '/^@theme \{(.*?)^\}/ms',
+        self::ROOT => '/^:root \{(.*?)^\}/ms',
         self::DARK => '/^:root\[data-theme="dark"\] \{(.*?)^\}/ms',
         self::DARK_BY_OS => '/^@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\[data-theme="light"\]\) \{(.*?)^    \}/ms',
     ];
+
+    private const string CSS_COMMENT = '#/\*.*?\*/#s';
 
     private const float TEXT_CONTRAST = 4.5;
 
@@ -30,11 +39,34 @@ final class ThemeStylesheetTest extends TestCase
 
     public function testColoursAppearOnlyInCustomPropertyDeclarations(): void
     {
-        $css = (string)file_get_contents(self::STYLESHEET);
-        $lines = preg_grep('/#[0-9a-fA-F]{3,6}\b|rgba?\(|hsla?\(/', explode("\n", $css));
+        $css = (string)preg_replace(self::CSS_COMMENT, '', (string)file_get_contents(self::STYLESHEET));
+        $lines = preg_grep('/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|hwb\(|oklch\(|oklab\(|lab\(|lch\(|color\(|color-mix\(|(?<![\w-])(white|black|red|green|blue|gray|grey|transparent|currentcolor|rebeccapurple)(?![\w-])/i', explode("\n", $css));
         $outside = preg_grep('/^\s*--[a-z-]+: /', (array)$lines, PREG_GREP_INVERT);
 
         self::assertSame([], array_values((array)$outside));
+    }
+
+    public function testTheDefaultPaletteIsOffSoOnlyTheTokensExist(): void
+    {
+        $css = (string)file_get_contents(self::STYLESHEET);
+        self::assertSame(1, preg_match(self::BLOCK_PATTERNS[self::TOKENS], $css, $match));
+
+        self::assertStringContainsString('--color-*: initial;', $match[1]);
+    }
+
+    public function testTheDefaultShadowsAreOffSoEveryShadowUsesTheShadowToken(): void
+    {
+        $css = (string)file_get_contents(self::STYLESHEET);
+        self::assertSame(1, preg_match(self::BLOCK_PATTERNS[self::TOKENS], $css, $match));
+        $tokens = $this->declarations(self::TOKENS);
+        $shadows = array_filter($tokens, static fn (string $name): bool => str_starts_with($name, '--shadow-'), ARRAY_FILTER_USE_KEY);
+
+        self::assertStringContainsString('--shadow-*: initial;', $match[1]);
+        self::assertSame(['--shadow-sm', '--shadow-lg'], array_keys($shadows));
+
+        foreach ($shadows as $value) {
+            self::assertMatchesRegularExpression('/^(?:[^,]* var\(--color-shadow\)(?:, |$))+$/', $value);
+        }
     }
 
     public function testBothDarkBlocksDefineTheSameValues(): void
@@ -42,27 +74,27 @@ final class ThemeStylesheetTest extends TestCase
         self::assertSame($this->declarations(self::DARK), $this->declarations(self::DARK_BY_OS));
     }
 
-    public function testEveryLightVariableHasADarkValue(): void
+    public function testEveryColourTokenHasADarkValueAndTheDarkBlocksAddNone(): void
     {
-        $light = array_keys($this->declarations(self::LIGHT));
-        $dark = array_keys($this->declarations(self::DARK));
+        $tokens = array_keys($this->colourTokens(self::TOKENS));
+        $dark = array_keys($this->colourTokens(self::DARK));
 
-        $variables = array_filter($light, static fn (string $name): bool => str_starts_with($name, '--'));
-
-        self::assertSame([], array_values(array_diff($variables, $dark)));
+        self::assertNotSame([], $tokens);
+        self::assertSame($tokens, $dark);
     }
 
     public function testEachThemeSetsItsColorScheme(): void
     {
-        self::assertSame('light', $this->declarations(self::LIGHT)['color-scheme']);
+        self::assertSame('light', $this->declarations(self::ROOT)['color-scheme']);
         self::assertSame('dark', $this->declarations(self::DARK)['color-scheme']);
     }
 
     #[DataProvider('pairs')]
     public function testPairKeepsContrast(string $theme, string $foreground, string $background, float $minimum): void
     {
-        $values = $this->declarations($theme) + $this->declarations(self::LIGHT);
-        $ratio = $this->contrast($values[$foreground], $values[$background]);
+        $block = (self::LIGHT === $theme) ? self::TOKENS : self::DARK;
+        $values = $this->colourTokens($block);
+        $ratio = $this->contrast($values[self::TOKEN_PREFIX . $foreground], $values[self::TOKEN_PREFIX . $background]);
 
         self::assertGreaterThanOrEqual($minimum, $ratio, "{$theme}: {$foreground} on {$background} is {$ratio}");
     }
@@ -73,21 +105,25 @@ final class ThemeStylesheetTest extends TestCase
     public static function pairs(): iterable
     {
         $text = [
-            ['--text', '--bg'], ['--text', '--surface'], ['--text', '--correct-bg'], ['--text', '--error-bg'],
-            ['--text', '--badge-bg'], ['--text', '--overridden-bg'], ['--text', '--disputed-bg'],
-            ['--text', '--excluded-bg'], ['--text', '--cell-pass-bg'], ['--text', '--cell-fail-bg'],
-            ['--muted', '--bg'], ['--muted', '--surface'], ['--muted', '--correct-bg'], ['--muted', '--error-bg'],
-            ['--accent', '--bg'], ['--accent', '--surface'], ['--on-accent', '--accent'],
-            ['--error-text', '--bg'], ['--error-text', '--error-bg'],
-            ['--warn-text', '--bg'], ['--warn-text', '--surface'], ['--stale-text', '--bg'],
-            ['--correct-text', '--bg'], ['--correct-text', '--correct-bg'], ['--on-correct', '--correct-line'],
-            ['--text', '--wrong-bg'], ['--error-text', '--wrong-bg'], ['--on-wrong', '--error-text'],
-            ['--warn-text', '--correct-bg'], ['--warn-text', '--error-bg'],
+            ['text', 'bg'], ['text', 'surface'], ['text', 'subtle'], ['text', 'correct-bg'], ['text', 'error-bg'],
+            ['text', 'badge-bg'], ['text', 'overridden-bg'], ['text', 'disputed-bg'], ['text', 'excluded-bg'],
+            ['text', 'cell-pass-bg'], ['text', 'cell-fail-bg'], ['text', 'accent-soft'], ['text', 'wrong-bg'],
+            ['muted', 'bg'], ['muted', 'surface'], ['muted', 'subtle'], ['muted', 'correct-bg'], ['muted', 'error-bg'],
+            ['accent', 'bg'], ['accent', 'surface'], ['accent', 'subtle'], ['accent', 'accent-soft'],
+            ['on-accent', 'accent'], ['on-accent', 'accent-strong'],
+            ['error-text', 'bg'], ['error-text', 'surface'], ['error-text', 'error-bg'], ['error-text', 'wrong-bg'],
+            ['warn-text', 'bg'], ['warn-text', 'surface'], ['warn-text', 'correct-bg'], ['warn-text', 'error-bg'],
+            ['stale-text', 'bg'], ['stale-text', 'surface'],
+            ['correct-text', 'bg'], ['correct-text', 'surface'], ['correct-text', 'correct-bg'],
+            ['on-correct', 'correct-line'], ['on-wrong', 'error-text'],
         ];
         $graphics = [
-            ['--focus', '--bg'], ['--focus', '--surface'], ['--correct-line', '--bg'], ['--error-text', '--bg'],
-            ['--bar-fail', '--surface'], ['--bar-pass', '--surface'],
-            ['--correct-line', '--correct-bg'],
+            ['focus', 'bg'], ['focus', 'surface'], ['focus', 'accent-soft'], ['correct-line', 'bg'],
+            ['correct-line', 'surface'], ['correct-line', 'correct-bg'], ['error-text', 'bg'], ['error-text', 'surface'],
+            ['bar-fail', 'surface'], ['bar-pass', 'surface'], ['bar-fail', 'subtle'], ['bar-pass', 'subtle'],
+            ['bar-fail', 'bar-track'], ['bar-pass', 'bar-track'],
+            ['control-border', 'bg'], ['control-border', 'surface'], ['accent', 'bg'], ['accent', 'surface'],
+            ['warn-text', 'bg'], ['warn-text', 'surface'], ['text', 'surface'],
         ];
 
         foreach ([self::LIGHT, self::DARK] as $theme) {
@@ -104,11 +140,23 @@ final class ThemeStylesheetTest extends TestCase
     /**
      * @return array<string, string>
      */
+    private function colourTokens(string $block): array
+    {
+        return array_filter(
+            $this->declarations($block),
+            static fn (string $name): bool => str_starts_with($name, self::TOKEN_PREFIX),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    /**
+     * @return array<string, string>
+     */
     private function declarations(string $block): array
     {
         $css = (string)file_get_contents(self::STYLESHEET);
         self::assertSame(1, preg_match(self::BLOCK_PATTERNS[$block], $css, $match), "No {$block} block");
-        preg_match_all('/^\s*([a-z-]+): ([^;]+);/m', $match[1], $found, PREG_SET_ORDER);
+        preg_match_all('/^\s*(--[a-z-]+|[a-z-]+): ([^;]+);/m', $match[1], $found, PREG_SET_ORDER);
         $result = [];
 
         foreach ($found as [, $name, $value]) {

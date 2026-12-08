@@ -1,6 +1,6 @@
 // Theme switch: System (follow the OS), Light or Dark, stored in this browser only (localStorage, never the server).
-// Loaded blocking in <head>, so data-theme is set before the first paint; the header button is wired once the DOM
-// is ready and shown only then (without JS the page follows the OS and shows no button).
+// Loaded blocking in <head>, so data-theme is set before the first paint; the header switch (one button per choice)
+// is wired once the DOM is ready and shown only then (without JS the page follows the OS and shows no switch).
 (() => {
     const STORAGE_KEY = 'cert-trainer-theme';
     const SYSTEM = 'system';
@@ -8,9 +8,9 @@
     const DARK = 'dark';
     const CHOICES = [SYSTEM, LIGHT, DARK];
     const THEME_ATTRIBUTE = 'data-theme';
-    const TOGGLE_SELECTOR = '[data-theme-toggle]';
-    const LABEL_ATTRIBUTE = 'aria-label';
-    const LABELS = { [SYSTEM]: 'System', [LIGHT]: 'Light', [DARK]: 'Dark' };
+    const SWITCH_SELECTOR = '[data-theme-switch]';
+    const CHOICE_SELECTOR = '[data-theme-choice]';
+    const PRESSED_ATTRIBUTE = 'aria-pressed';
     const root = document.documentElement;
 
     const readChoice = () => {
@@ -53,29 +53,33 @@
         }
     };
 
-    const showChoice = (button, choice) => {
-        const label = `Theme: ${LABELS[choice]}`;
-        button.textContent = label;
-        button.setAttribute(LABEL_ATTRIBUTE, `${label} (switch theme)`);
+    const showChoice = (buttons, choice) => {
+        buttons.forEach((button) => {
+            const isPressed = (choice === button.dataset.themeChoice);
+            button.setAttribute(PRESSED_ATTRIBUTE, `${isPressed}`);
+        });
     };
 
     const wire = () => {
-        const button = document.querySelector(TOGGLE_SELECTOR);
+        const group = document.querySelector(SWITCH_SELECTOR);
 
-        if (null !== button) {
-            let choice = readChoice();
-            showChoice(button, choice);
-            button.addEventListener('click', () => {
-                const next = (CHOICES.indexOf(choice) + 1) % CHOICES.length;
-                choice = CHOICES[next];
-                apply(choice);
-                storeChoice(choice);
-                showChoice(button, choice);
+        if (null !== group) {
+            const buttons = [...group.querySelectorAll(CHOICE_SELECTOR)];
+            const stored = readChoice();
+            showChoice(buttons, stored);
+            buttons.forEach((button) => {
+                button.addEventListener('click', () => {
+                    const choice = button.dataset.themeChoice;
+                    apply(choice);
+                    storeChoice(choice);
+                    showChoice(buttons, choice);
+                });
             });
-            button.hidden = false;
+            group.hidden = false;
         }
     };
 
-    apply(readChoice());
+    const initial = readChoice();
+    apply(initial);
     document.addEventListener('DOMContentLoaded', wire);
 })();

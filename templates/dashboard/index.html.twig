@@ -6,63 +6,74 @@
     <h1>Dashboard</h1>
 
     {% set expired_attempt = (session_attempt ?? open_attempt) %}
+    {#- While a quiz is open, its Continue or Resume is the one primary button; the starts below abandon it. -#}
+    {% set has_open_quiz = (expired_attempt and (not expired_attempt.isExpiredAt(now))) %}
+    {% set start_class = has_open_quiz ? 'btn-secondary' : 'btn-primary' %}
     {% if expired_attempt and expired_attempt.isExpiredAt(now) %}
         {#- The timer could not post (the tab closed): the result waits for this POST, or for the next start. -#}
-        <section class="panel active-attempt expired-attempt">
+        <section class="card active-attempt expired-attempt border-error-text">
             <h2>Time is up</h2>
-            <p>
+            <p class="text-muted">
                 {{ expired_attempt.mode.label }} · {{ expired_attempt.length }} questions
                 · ended {{ expired_attempt.deadlineAt|date('Y-m-d H:i') }} UTC. Only the answers saved in time count.
             </p>
             <form method="post" action="{{ path('app_quiz_save_expired') }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('quiz-save-expired') }}">
                 <input type="hidden" name="active_attempt_id" value="{{ expired_attempt.id }}">
-                <button type="submit">Save expired result</button>
+                <button type="submit" class="btn btn-primary w-full sm:w-auto">Save expired result</button>
             </form>
         </section>
     {% elseif session_attempt %}
-        <section class="panel active-attempt">
+        <section class="card active-attempt border-accent">
             <h2>Quiz in progress</h2>
-            <p>
+            <p class="text-muted">
                 {{ session_attempt.mode.label }} · {{ session_attempt.source.label }}
                 · {{ session_attempt.length }} questions · started {{ session_attempt.startedAt|date('Y-m-d H:i') }} UTC
                 {% if session_attempt.deadlineAt %}
-                    · <span class="time-left">{% include 'quiz/_time_left.html.twig' with {seconds: session_attempt.secondsLeftAt(now)} only %} left</span>
+                    · <span class="time-left font-semibold text-text tabular-nums">{% include 'quiz/_time_left.html.twig' with {seconds: session_attempt.secondsLeftAt(now)} only %} left</span>
                 {% endif %}
             </p>
-            <div class="actions">
-                <a class="button" href="{{ path('app_quiz_question', {position: session_attempt.firstOpenPosition}) }}">Continue</a>
+            <div class="actions flex flex-col gap-3 sm:flex-row sm:items-center">
+                <a class="btn btn-primary" href="{{ path('app_quiz_question', {position: session_attempt.firstOpenPosition}) }}">Continue</a>
                 <form method="post" action="{{ path('app_quiz_abandon') }}">
                     <input type="hidden" name="_token" value="{{ csrf_token('quiz-abandon') }}">
                     <input type="hidden" name="active_attempt_id" value="{{ session_attempt.id }}">
-                    <button type="submit" class="danger">Abandon</button>
+                    <button type="submit" class="btn btn-danger w-full sm:w-auto">Abandon</button>
                 </form>
             </div>
+            <p class="start-warning hint mb-0">Starting a new one abandons it.</p>
         </section>
     {% elseif open_attempt %}
-        <section class="panel active-attempt">
+        <section class="card active-attempt border-accent">
             <h2>Open quiz</h2>
-            <p>
+            <p class="text-muted">
                 {{ open_attempt.mode.label }} · {{ open_attempt.source.label }}
                 · {{ open_attempt.length }} questions · started {{ open_attempt.startedAt|date('Y-m-d H:i') }} UTC
             </p>
             <form method="post" action="{{ path('app_quiz_resume') }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('quiz-resume') }}">
-                <button type="submit">Resume</button>
+                <button type="submit" class="btn btn-primary w-full sm:w-auto">Resume</button>
             </form>
+            <p class="start-warning hint mb-0">Starting a new one abandons it.</p>
         </section>
     {% endif %}
 
-    {#- Both starts below close the open attempt: say so, as the setup page does. -#}
-    {% if expired_attempt and (not expired_attempt.isExpiredAt(now)) %}
-        <p class="alert alert-notice start-warning">
-            A quiz is still open (started {{ expired_attempt.startedAt|date('Y-m-d H:i') }} UTC). Starting a new one abandons it.
-        </p>
-    {% endif %}
-
-    <div class="actions">
-        <a class="button" href="{{ path('app_quiz_new') }}">New quiz</a>
-        {% include 'quiz/_timed_start.html.twig' with {length: timed_exam_length, minutes: timed_exam_minutes} only %}
-        <a href="{{ path('app_attempts') }}">Past attempts</a>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <section class="card mb-0 flex flex-col">
+            <h2>Practice</h2>
+            <p class="hint mt-0 flex-1">Pick the banks, topics, mode and length. Training shows the verdict after each answer.</p>
+            <a class="btn {{ start_class }}" href="{{ path('app_quiz_new') }}">New quiz</a>
+        </section>
+        <section class="card mb-0 flex flex-col">
+            <h2>Exam simulation</h2>
+            <p class="hint mt-0 flex-1">{{ timed_exam_length }} mixed questions against the clock, as in the real exam.</p>
+            {% include 'quiz/_timed_start.html.twig' with {length: timed_exam_length, minutes: timed_exam_minutes, button_class: start_class} only %}
+        </section>
     </div>
+
+    <nav class="mt-4 flex flex-wrap gap-x-4" aria-label="More">
+        <a class="tap-link" href="{{ path('app_attempts') }}">Past attempts</a>
+        <a class="tap-link" href="{{ path('app_stats') }}">Stats</a>
+        <a class="tap-link" href="{{ path('app_weak') }}">Weak questions</a>
+    </nav>
 {% endblock %}

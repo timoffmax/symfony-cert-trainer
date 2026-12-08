@@ -79,7 +79,7 @@ final class TimedExamControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSame('5400', $crawler->filter('.exam-timer')->attr('data-seconds-left'));
         self::assertSame('90:00', $crawler->filter('.exam-timer-value')->text());
-        self::assertCount(1, $crawler->filter('script[src="/js/timer.js"]'));
+        self::assertCount(1, $crawler->filter('script[src^="/assets/js/timer-"]'));
         self::assertCount(6, $crawler->filter('.position-grid a'));
         self::assertCount(1, $crawler->filter('form.question-form button[name="go"][value="finish"]'));
         self::assertCount(1, $crawler->filter('form.question-form input[name="_token"]'));
@@ -111,7 +111,7 @@ final class TimedExamControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertNull($this->attemptRow($attemptId)['deadline_at']);
         self::assertCount(0, $crawler->filter('.exam-timer'));
-        self::assertCount(0, $crawler->filter('script[src="/js/timer.js"]'));
+        self::assertCount(0, $crawler->filter('script[src^="/assets/js/timer-"]'));
         $this->answer(1, $this->correctKeys(1), ['go' => 'next']);
         self::assertResponseRedirects('/quiz/q/2');
     }

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Deploy cert-trainer to a Linux server with systemd. It builds the committed HEAD (git archive, then composer
-# install --no-dev on the pinned FrankenPHP of tools/php) in var/deploy-build, renders the units, the Caddyfile, the
-# cron and .env.prod.local from the site file (deploy/site.env, git-ignored; keys in deploy/site.env.example) into
+# install --no-dev on the pinned FrankenPHP of tools/php, then tailwind:build --minify and asset-map:compile into
+# public/assets) in var/deploy-build, renders the units, the Caddyfile, the cron and .env.prod.local from the site file (deploy/site.env, git-ignored; keys in deploy/site.env.example) into
 # the build, then compares the build with the server through an rsync dry run (rsync -n). It logs in to DEPLOY_HOST
 # of the site file as uid 0.
 #
 #   bin/deploy                            build and dry run only: shows what would change, changes nothing
-#   bin/deploy --apply                    build and dry run again; stops when rsync would delete a file; else the
-#                                         real rsync (--chown=0:0), install.sh --units, then a restart
+#   bin/deploy --apply                    build and dry run again; stops when rsync would delete a file (old
+#                                         files under app/public/assets/ do not count: tools/blocking-deletions);
+#                                         else the real rsync (--chown=0:0), install.sh --units, then a restart
 #   bin/deploy --apply --allow-deleting   the same, but the deletions that the dry run listed go through
 #
 # The real rsync never follows a dry run by itself: only --apply starts it. Uncommitted changes are not deployed;
@@ -31,6 +32,7 @@ STAGE_DIR="$BUILD_DIR/stage"
 APP_BUILD="$STAGE_DIR/app"
 LOCAL_BINARY="$PROJECT_DIR/tools/frankenphp"
 BINARY_CACHE="$PROJECT_DIR/var/frankenphp"
+TAILWIND_BINARY="$PROJECT_DIR/tools/tailwindcss"
 SUM_FILE=deploy/frankenphp.sha256sums
 MAIN_UNIT=cert-trainer.service
 # Left out of the build: the tests, the dev tools and the Docker dev files.
@@ -66,7 +68,7 @@ parse_args() {
     case "$arg" in
       --apply) APPLY=yes ;;
       --allow-deleting) ALLOW_DELETING=yes ;;
-      *) sed -n '2,23p' "$0"; exit 2 ;;
+      *) sed -n '2,24p' "$0"; exit 2 ;;
     esac
   done
 
@@ -121,6 +123,7 @@ build() {
   "$PROJECT_DIR/tools/fetch-frankenphp"
   PHP="" COMPOSER_PHAR=1 "$PROJECT_DIR/tools/composer" install --working-dir="$APP_BUILD" \
     --no-dev --no-scripts --no-progress --no-interaction --optimize-autoloader --classmap-authoritative
+  build_assets
   say "render the site files from $SITE_ENV"
   # tools/php also runs the TRUSTED_HOSTS check of render-site, with the vendor/ of the build.
   PHP="$PROJECT_DIR/tools/php" "$APP_BUILD/deploy/render-site" render "$SITE_ENV" "$APP_BUILD"
@@ -134,6 +137,30 @@ build() {
 
   cp "$binary" "$STAGE_DIR/bin/frankenphp"
   chmod 755 "$STAGE_DIR/bin/frankenphp"
+}
+
+build_assets() {
+  # The Tailwind CSS and the AssetMapper files (public/assets with its manifest.json), built here with the pinned PHP,
+  # so the server never needs the Tailwind binary. tools/fetch-tailwind checks (or downloads) tools/tailwindcss of
+  # the working copy; the copy in the build's tools/ (the bundle's "binary" path) is checked again before the build.
+  local console=("$PROJECT_DIR/tools/php" "$APP_BUILD/bin/console")
+  local asset
+
+  say "build the Tailwind CSS and compile the assets"
+  "$PROJECT_DIR/tools/fetch-tailwind"
+  asset="$("$PROJECT_DIR/tools/fetch-tailwind" --asset)"
+  install -d "$APP_BUILD/tools"
+  install -m 0755 "$TAILWIND_BINARY" "$APP_BUILD/tools/tailwindcss"
+  "$PROJECT_DIR/tools/fetch-tailwind" "$asset" "$APP_BUILD/tools/tailwindcss"
+  APP_ENV=prod APP_DEBUG=0 "${console[@]}" tailwind:build --minify
+  APP_ENV=prod APP_DEBUG=0 "${console[@]}" asset-map:compile
+
+  if [ ! -f "$APP_BUILD/public/assets/manifest.json" ]; then
+    die "asset-map:compile wrote no public/assets/manifest.json"
+  fi
+
+  # Only public/assets ships: the build's tools/ (the Tailwind binary) and var/ (the prod cache) stay behind.
+  rm -rf "${APP_BUILD:?}/tools" "${APP_BUILD:?}/var"
 }
 
 server_binary() {
@@ -176,17 +203,23 @@ rsync_tree() {
 dry_run() {
   local output
   local deleting
+  local blocking
+  local blocking_count
 
   say "rsync dry run to ${HOST:-local}:$ROOT"
   output="$(rsync_tree --dry-run)"
   printf '%s\n' "$output"
   deleting="$(printf '%s\n' "$output" | grep -c '^\*deleting' || true)"
+  # Old content-hashed files under app/public/assets/ go without --allow-deleting; any other deletion stops.
+  blocking="$(printf '%s\n' "$output" | "$PROJECT_DIR/tools/blocking-deletions")"
+  blocking_count="$(printf '%s' "$blocking" | grep -c '^' || true)"
 
-  if [ "0" != "$deleting" ] && [ "$ALLOW_DELETING" = "no" ]; then
-    die "the dry run would delete $deleting file(s) (the *deleting lines above): nothing was synced. Review them, then rerun with --apply --allow-deleting"
+  if [ "0" != "$blocking_count" ] && [ "$ALLOW_DELETING" = "no" ]; then
+    printf '%s\n' "$blocking" >&2
+    die "the dry run would delete $blocking_count file(s) outside app/public/assets/ (listed above): nothing was synced. Review them, then rerun with --apply --allow-deleting"
   fi
 
-  say "dry run: $deleting deletion(s); nothing changed"
+  say "dry run: $deleting deletion(s), $blocking_count of them outside app/public/assets/; nothing changed"
 }
 
 apply() {

@@ -57,6 +57,21 @@ jobs:
       - name: Bank import
         run: php bin/console app:bank:import
 
+      # The pinned Tailwind binary (tools/fetch-tailwind checks the sha256 of a cached file too, and downloads it again
+      # on a mismatch).
+      - name: Cache the Tailwind binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/tailwindcss
+          key: tailwind-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/tailwind.sha256sums') }}
+
+      # The pages link the built CSS: AssetMapper cannot serve assets/styles/app.css before Tailwind built it.
+      # tools/fetch-tailwind checks (or downloads) the pinned binary first. The other jobs build it through "make test".
+      - name: Tailwind CSS
+        run: |
+          tools/fetch-tailwind
+          php bin/console tailwind:build
+
       - name: Tests
         run: php bin/phpunit
 
@@ -88,6 +103,14 @@ jobs:
           path: var/composer/cache
           key: quality-composer-${{ hashFiles('composer.lock') }}
           restore-keys: quality-composer-
+
+      # The pinned Tailwind binary (tools/fetch-tailwind checks the sha256 of a cached file too, and downloads it again
+      # on a mismatch).
+      - name: Cache the Tailwind binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/tailwindcss
+          key: tailwind-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/tailwind.sha256sums') }}
 
       - name: Install the Composer packages
         run: docker compose run --rm --user "$(id -u):$(id -g)" app composer install --no-interaction --no-progress
@@ -133,6 +156,14 @@ jobs:
       # The fetch scripts check the sha256 of a cached file too, and download it again on a mismatch.
       - name: Fetch the pinned FrankenPHP binary
         run: tools/fetch-frankenphp
+
+      # The pinned Tailwind binary (tools/fetch-tailwind checks the sha256 of a cached file too, and downloads it again
+      # on a mismatch).
+      - name: Cache the Tailwind binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tools/tailwindcss
+          key: tailwind-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/tailwind.sha256sums') }}
 
       # No scripts: under tools/php, PHP_BINARY is the FrankenPHP binary, which the Symfony scripts cannot run.
       - name: Install the Composer packages

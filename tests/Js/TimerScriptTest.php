@@ -7,10 +7,10 @@ namespace App\Tests\Js;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** Runs public/js/timer.js under Node with fake clocks and a fake page; skipped when no node binary is on the PATH. */
+/** Runs assets/js/timer.js under Node with fake clocks and a fake page; skipped when no node binary is on the PATH. */
 final class TimerScriptTest extends TestCase
 {
-    private const string SCRIPT = __DIR__ . '/../../public/js/timer.js';
+    private const string SCRIPT = __DIR__ . '/../../assets/js/timer.js';
 
     private const string HARNESS = __DIR__ . '/timer-harness.js';
 

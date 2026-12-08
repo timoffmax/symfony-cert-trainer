@@ -22,7 +22,11 @@ These need your OK (they are not Symfony components):
 - `doctrine/orm` ^3, `doctrine/doctrine-bundle` ^3 and `doctrine/doctrine-migrations-bundle` ^4;
 - dev: `phpunit/phpunit` (the current major).
 
-Not used: form, validator, serializer, asset-mapper, monolog (the kernel logger writes to stderr, which journald collects), maker, Turbo/Stimulus, JS libraries.
+The CSS (2026-12-08: the owner asked for Tailwind CSS):
+- `symfony/asset` and `symfony/asset-mapper` 8.2.* (versioned asset paths, `public/assets` built by `asset-map:compile`; asset-mapper brings `composer/semver`);
+- `symfonycasts/tailwind-bundle` ^1.0 (`tailwind:build`; brings `symfony/http-client` and `symfony/process`). It runs the pinned binary of `tools/fetch-tailwind` (sha256 in `deploy/tailwind.sha256sums`) and never downloads one. The CSS is built in `bin/deploy`; the server never runs the binary, and the app makes no outbound connection.
+
+Not used: form, validator, serializer, monolog (the kernel logger writes to stderr, which journald collects), maker, Turbo/Stimulus, JS libraries.
 
 ## Data model
 
@@ -189,7 +193,7 @@ Unit `cert-trainer.service`:
 Also:
 - `cert-trainer-backup.timer` runs a daily oneshot: `VACUUM INTO`, then `integrity_check`, then the export. It keeps 14 copies.
 - `ensure-running` is a root cron. It starts the units after a late mount of the data volume.
-- `bin/deploy` runs `git archive` and `composer --no-dev`, then an rsync dry run. It stops on any `*deleting`, then rsyncs with `--chown=0:0` and restarts. You can pull the backups to the PC with rsync.
+- `bin/deploy` runs `git archive` and `composer --no-dev`, then an rsync dry run. It stops on any `*deleting` (2026-12-08: except the old content-hashed files under `app/public/assets/`, `tools/blocking-deletions`), then rsyncs with `--chown=0:0` and restarts. You can pull the backups to the PC with rsync.
 
 ## Dev setup
 

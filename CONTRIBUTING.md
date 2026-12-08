@@ -14,7 +14,8 @@ that departs from either gives the reason in its description.
 - Production runs on a pinned FrankenPHP binary (`tools/php`). Only `bin/deploy` and the CI job
   `production-runtime` use it: README "The production runtime".
 - Packages: the Symfony components in docs/plan.md "Packages", plus doctrine/orm, doctrine/doctrine-bundle,
-  doctrine/doctrine-migrations-bundle and phpunit/phpunit. Dev tools: PHPStan (with its symfony, doctrine, phpunit,
+  doctrine/doctrine-migrations-bundle, phpunit/phpunit, and symfony/asset-mapper with symfonycasts/tailwind-bundle
+  for the CSS. Dev tools: PHPStan (with its symfony, doctrine, phpunit,
   strict-rules and deprecation-rules extensions), PHP-CS-Fixer and Rector. Discuss a new package in an issue first.
 - Symfony 8.2: each component has its own root config key (`doctrine:`, `security:`, `twig:`, `cache:`...). Read
   `config/reference.php` for the options. Prefer attributes.
@@ -37,6 +38,11 @@ that departs from either gives the reason in its description.
 - Security: every state change is a POST with a CSRF token; a GET never writes. The active attempt id comes from the
   session, never the request, and every attempt query filters by the signed-in user. Output only through Twig autoescape. No outbound connection from the app.
 - Tests: phpunit, no network, SQLite in a temp file, `MockClock` for time. Run `make test` and `make lint`.
+- Styles: Tailwind CSS v4 in `assets/styles/app.css` (no inline style, no `style=` attribute, no inline script: the
+  CSP refuses them). Every colour is a token of its `@theme` block, with the dark values in two identical blocks;
+  the shadows use the `--color-shadow` token (the default palette and shadows are off).
+  `tests/Css/ThemeStylesheetTest.php` checks this and the WCAG AA contrast of the pairs. Run `tools/fetch-tailwind`
+  before `tailwind:build` (`make css` does): the bundle runs only the pinned binary.
 - The question banks are data: never `include`/`require` a file under `banks/`.
 
 ## Before a pull request

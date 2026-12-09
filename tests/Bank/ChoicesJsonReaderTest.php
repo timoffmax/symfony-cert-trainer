@@ -10,6 +10,7 @@ use App\Bank\SourceAnswer;
 use App\Bank\SourceTopicMap;
 use App\Enum\ExamTopic;
 use App\Enum\Track;
+use App\Tests\JsonErrorPatternTrait;
 use App\Tests\TempDirectoryTrait;
 use PHPUnit\Framework\TestCase;
 use Throwable;
@@ -17,6 +18,7 @@ use UnexpectedValueException;
 
 final class ChoicesJsonReaderTest extends TestCase
 {
+    use JsonErrorPatternTrait;
     use TempDirectoryTrait;
 
     private const string FIXTURE = __DIR__ . '/../Fixtures/banks/choices';
@@ -67,8 +69,9 @@ final class ChoicesJsonReaderTest extends TestCase
 
     public function testBrokenJsonFails(): void
     {
-        // PHP 8.6 adds the error's location to the JSON error message.
-        $this->expectFailureMatching('[{', UnexpectedValueException::class, '~/forms\.json is no valid JSON \(Syntax error( near location \d+:\d+)?\)\.$~');
+        $errorEnd = self::JSON_SYNTAX_ERROR_END;
+        $pattern = "~/forms\\.json {$errorEnd}~";
+        $this->expectFailureMatching('[{', UnexpectedValueException::class, $pattern);
     }
 
     public function testEntryWithoutIdFails(): void
@@ -93,15 +96,6 @@ final class ChoicesJsonReaderTest extends TestCase
     /**
      * @param class-string<Throwable> $exception
      */
-    private function expectFailureMatching(string $json, string $exception, string $pattern): void
-    {
-        $this->expectExceptionMessageMatches($pattern);
-        $this->readFailing($json, $exception);
-    }
-
-    /**
-     * @param class-string<Throwable> $exception
-     */
     private function readFailing(string $json, string $exception): void
     {
         $directory = $this->createTempDirectory('choices');
@@ -113,5 +107,14 @@ final class ChoicesJsonReaderTest extends TestCase
         } finally {
             $this->removeTempDirectory($directory);
         }
+    }
+
+    /**
+     * @param class-string<Throwable> $exception
+     */
+    private function expectFailureMatching(string $json, string $exception, string $pattern): void
+    {
+        $this->expectExceptionMessageMatches($pattern);
+        $this->readFailing($json, $exception);
     }
 }

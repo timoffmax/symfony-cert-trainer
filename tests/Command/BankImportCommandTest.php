@@ -94,7 +94,9 @@ final class BankImportCommandTest extends KernelTestCase
         }
 
         self::assertSame(Command::SUCCESS, $exitCode);
-        self::assertStringContainsString('fg=nope', $output->fetch());
+        $display = $output->fetch();
+        self::assertStringContainsString('<fg=nope>', $display);
+        self::assertStringNotContainsString('\\<fg=nope>', $display);
     }
 
     private function tester(): CommandTester

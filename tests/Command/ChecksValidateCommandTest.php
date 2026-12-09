@@ -12,6 +12,7 @@ use App\Enum\Pack;
 use App\Tests\BankFixtureTrait;
 use App\Tests\CheckDataTrait;
 use App\Tests\DatabaseReadTrait;
+use App\Tests\JsonErrorPatternTrait;
 use App\Tests\MigratedDatabaseTrait;
 use App\Tests\TempDirectoryTrait;
 use Doctrine\DBAL\Connection;
@@ -27,6 +28,7 @@ final class ChecksValidateCommandTest extends KernelTestCase
     use BankFixtureTrait;
     use CheckDataTrait;
     use DatabaseReadTrait;
+    use JsonErrorPatternTrait;
     use MigratedDatabaseTrait;
     use TempDirectoryTrait;
 
@@ -194,9 +196,9 @@ final class ChecksValidateCommandTest extends KernelTestCase
         self::assertSame(Command::FAILURE, $exitCode);
         $display = $output->fetch();
         self::assertStringContainsString("{$this->folders->publicDirectory}/checks/simulator.json: 0 entries, 0 outdated, 1 problems", $display);
-        // PHP 8.6 adds the error's location to the JSON error message.
         $publicDirectory = preg_quote($this->folders->publicDirectory, '~');
-        self::assertMatchesRegularExpression("~{$publicDirectory}/simulator/sf-questions\\.json is no valid JSON \\(Syntax error( near location \\d+:\\d+)?\\)\\.$~m", $display);
+        $errorEnd = self::JSON_SYNTAX_ERROR_END;
+        self::assertMatchesRegularExpression("~{$publicDirectory}/simulator/sf-questions\\.json {$errorEnd}~m", $display);
     }
 
     public function testAProblemWithConsoleMarkupIsPrintedAsText(): void
@@ -207,7 +209,9 @@ final class ChecksValidateCommandTest extends KernelTestCase
         $exitCode = $this->command()($output);
 
         self::assertSame(Command::FAILURE, $exitCode);
-        self::assertStringContainsString('fg=nope', $output->fetch());
+        $display = $output->fetch();
+        self::assertStringContainsString('<fg=nope>', $display);
+        self::assertStringNotContainsString('\\<fg=nope>', $display);
     }
 
     public function testTheConsoleRunsItAndTheCommittedBanksPass(): void

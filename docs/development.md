@@ -61,7 +61,8 @@ CI (`.github/workflows/ci.yml`) runs on each push and pull request. It has four 
 
 `tools/next-version` gives the tag: `v1.0.0` first, then the next patch version. To raise the minor or major part,
 add a commit message line that is only `[minor]` or `[major]`. A push whose run was cancelled or failed releases
-nothing. The next release then includes its commits.
+nothing. The next release then includes its commits. The script reads only plain `vX.Y.Z` tags with at most 9 digits
+a part. It stops with an error when the next tag would pass that limit.
 
 ## Commands of the app
 

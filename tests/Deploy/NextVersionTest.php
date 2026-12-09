@@ -128,6 +128,29 @@ final class NextVersionTest extends TestCase
         self::assertSame('v1.1.0', $this->nextVersion());
     }
 
+    public function testATagWithAHugeNumberIsIgnored(): void
+    {
+        $this->git('tag', 'v1.0.0');
+        $this->commit('Fix a typo');
+        $this->git('tag', 'v1.0.99999999999999999999');
+        $this->commit('Fix another typo');
+
+        self::assertSame('v1.0.1', $this->nextVersion());
+    }
+
+    public function testANextTagPastNineDigitsStopsTheScript(): void
+    {
+        $this->git('tag', 'v1.0.999999999');
+        $this->commit('Fix a typo');
+        $script = escapeshellarg((string)realpath(self::SCRIPT));
+        $directory = escapeshellarg($this->repository);
+
+        exec("cd {$directory} && {$script} 2>&1", $output, $exitCode);
+
+        self::assertSame(1, $exitCode);
+        self::assertStringContainsString('v1.0.1000000000 has a part of more than 9 digits', implode("\n", $output));
+    }
+
     private function commit(string $message): void
     {
         $this->git('commit', '-q', '--allow-empty', '-m', $message);
@@ -144,7 +167,7 @@ final class NextVersionTest extends TestCase
     {
         $script = escapeshellarg((string)realpath(self::SCRIPT));
         $directory = escapeshellarg($this->repository);
-        $errorFile = "{$this->repository}.stderr";
+        $errorFile = "{$this->repository}/.git/next-version.stderr";
         $errors = escapeshellarg($errorFile);
         exec("cd {$directory} && {$script} 2>{$errors}", $output, $exitCode);
         $errorText = (string)file_get_contents($errorFile);

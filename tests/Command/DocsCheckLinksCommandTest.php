@@ -111,7 +111,9 @@ final class DocsCheckLinksCommandTest extends KernelTestCase
         $exitCode = $this->command()($output, docsDir: self::DOCS);
 
         self::assertSame(Command::SUCCESS, $exitCode);
-        self::assertStringContainsString('fg=nope', $output->fetch());
+        $display = $output->fetch();
+        self::assertStringContainsString('<fg=nope>', $display);
+        self::assertStringNotContainsString('\\<fg=nope>', $display);
     }
 
     public function testDryRunWritesNothingAndAMissingPrivateFolderIsSkipped(): void

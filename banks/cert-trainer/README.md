@@ -1,6 +1,7 @@
 # cert-trainer questions
 
-Questions written for cert-trainer from the Symfony 8.0 documentation. They are GPL-3.0-or-later, like the project.
+Questions written for cert-trainer from the Symfony 8.0 documentation. A question about a later 8.x change names its
+version in its text. They are GPL-3.0-or-later, like the project.
 SensioLabs did not review them. The folder may be empty: the import accepts it.
 
 ## Files

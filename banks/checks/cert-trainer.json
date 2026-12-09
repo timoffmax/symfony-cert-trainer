@@ -1225,14 +1225,11 @@
     "checked": "2026-12-08"
   },
   "cert-trainer:CT-CTRL3-25": {
-    "content_hash": "0dc484a71cd21d1142326aa65a91c98d43735ec7e6b7d5c5e545e094db2cfcdd",
-    "trust": 20,
-    "verdict": "wrong",
-    "suggested_keys": [
-      "5dd60462f2de",
-      "30efce5cc0e7"
-    ],
-    "explanation": "The `type` option on an `array` argument works, but since Symfony 8.1 a variadic `UserDto ...$users` argument with `#[MapRequestPayload]` also maps each payload item to a DTO, so A and B are both right. There is no `multiple` option, and `MapQueryString` reads the query string, not the payload.",
+    "content_hash": "ff01091a3cd1bfcebb844df51a7e47c9248199bdc8534e45c41e17f55ecc9def",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "The `type` option on an `array` argument maps each payload item to a `UserDto`, and since Symfony 8.1 a variadic `UserDto ...$users` argument does the same. There is no `multiple` option, and `MapQueryString` reads the query string, not the payload.",
     "evidence": [
       {
         "kind": "symfony-docs",
@@ -1245,7 +1242,7 @@
         "label": "RequestPayloadValueResolver variadic type"
       }
     ],
-    "checked": "2026-12-08"
+    "checked": "2026-12-09"
   },
   "cert-trainer:CT-CTRL3-26": {
     "content_hash": "3be7abe96135cdbd1b02a6f0d13fd1147082c0395414e9db2145df4c93da0909",
@@ -3333,16 +3330,11 @@
     "checked": "2026-12-08"
   },
   "cert-trainer:CT-MSG-21": {
-    "content_hash": "523e6eb553034184e624334077c0094ca1504e9cc244557f725d807daca774e5",
-    "trust": 15,
-    "verdict": "wrong",
-    "suggested_keys": [
-      "e7e37a966346",
-      "24071b57a130",
-      "83e3de8098e0",
-      "606feaae42d5"
-    ],
-    "explanation": "In Symfony 8.2 `--keepalive` is supported by Amazon SQS, AMPHP SQL, AMQP, Beanstalkd, Doctrine, MongoDB and Redis; `AmqpReceiver` implements `KeepaliveReceiverInterface`, so AMQP must also be marked (sync is still not supported).",
+    "content_hash": "962bb970907ba3176fc60c08f5090ce4a947fff134cef42094ead6a59eab4b8d",
+    "trust": 90,
+    "verdict": "correct",
+    "suggested_keys": [],
+    "explanation": "In Symfony 8.2 `--keepalive` works with Doctrine, Redis and Beanstalkd, and with AMQP since 8.2 (`AmqpReceiver` implements `KeepaliveReceiverInterface`; for AMQP it keeps the connection active). The sync transport has no worker, so it does not apply.",
     "evidence": [
       {
         "kind": "symfony-docs",
@@ -3355,7 +3347,7 @@
         "label": "AmqpReceiver implements KeepaliveReceiverInterface"
       }
     ],
-    "checked": "2026-12-08"
+    "checked": "2026-12-09"
   },
   "cert-trainer:CT-MSG-22": {
     "content_hash": "53d6a541e3b3183d9965cdb6ab0d14b3e3041fb4c5095eac8d2a0eb5160eaed3",

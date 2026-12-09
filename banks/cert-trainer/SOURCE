@@ -1,5 +1,5 @@
 repo https://github.com/timoffmax/symfony-cert-trainer
-version 2026-12-08
+version 2026-12-09
 license GPL-3.0-or-later (see LICENSE and the root LICENSE)
-note Written for cert-trainer from the Symfony 8.0 documentation. Not reviewed by SensioLabs.
+note Written for cert-trainer from the Symfony 8.0 documentation; a question about a later 8.x change names its version. Not reviewed by SensioLabs.
 files *.yml (README.md has the format); this repository is the source, so there is no commit line

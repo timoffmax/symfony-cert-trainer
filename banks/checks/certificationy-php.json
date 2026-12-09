@@ -41,13 +41,10 @@
   },
   "certificationy:php:0a8cc45be1386ee8229f8c216b24a535063f5a86": {
     "content_hash": "0c66d685ce635b7b0eda850260bde455452253398fb076e6df6e933ef235c645",
-    "trust": 25,
+    "trust": 20,
     "verdict": "wrong",
-    "suggested_keys": [
-      "94b272474d5e",
-      "3aa0ca021aa7"
-    ],
-    "explanation": "An XML declaration must contain the version attribute, so a declaration with only `standalone=\"no\"` is invalid too; `standalone` also accepts only yes or no.",
+    "suggested_keys": [],
+    "explanation": "Two of the declarations are invalid, not one: an XML declaration needs the version attribute, and `standalone` accepts only yes or no. The question asks for one answer, so no single answer is right.",
     "evidence": [
       {
         "kind": "php-docs",
@@ -55,7 +52,7 @@
         "label": "XML Parser"
       }
     ],
-    "checked": "2026-12-08"
+    "checked": "2026-12-09"
   },
   "certificationy:php:0bfafee37f5187a096a7de12e7ae51428bda9a8d": {
     "content_hash": "e0a80b7c95eb218e7b09864a26da309ea241a795b2ca1040578d9737b6f440f8",

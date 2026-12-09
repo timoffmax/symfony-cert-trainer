@@ -232,16 +232,17 @@ categories:
           may not work.
         documentation: "https://symfony.com/doc/8.0/messenger.html#amqp-transport"
       - id: "CT-MSG-21"
-        question: "Which transports support the --keepalive option of messenger:consume?"
+        question: "In Symfony 8.2, which transports support the --keepalive option of messenger:consume?"
         answers:
           - { value: 'Doctrine', correct: true }
           - { value: 'Redis', correct: true }
           - { value: 'Beanstalkd', correct: true }
-          - { value: 'AMQP', correct: false }
+          - { value: 'AMQP', correct: true }
           - { value: 'sync', correct: false }
         explanation: >-
           --keepalive marks a long-running message as "in progress" (every 5 seconds by default) so the transport
-          does not deliver it again. It works with Beanstalkd, Amazon SQS, Doctrine and Redis.
+          does not deliver it again. In Symfony 8.2 it works with Beanstalkd, Amazon SQS, Doctrine and Redis, among
+          others, and with AMQP (new in 8.2), where it keeps the connection active. The sync transport has no worker.
         documentation: "https://symfony.com/doc/8.0/messenger.html#consuming-messages-running-the-worker"
       - id: "CT-MSG-22"
         question: "Which statements about the in-memory:// transport are true?"

@@ -33,7 +33,7 @@ final class BankImportCommandTest extends KernelTestCase
         self::assertStringContainsString('sf8 2026-08-29: 1268 questions, 1268 inserted, 0 updated, 0 retired, 0 revived; left out: 0 duplicate, 24 out of scope, 0 invalid', $display);
         self::assertStringContainsString('manonlamarre 2024-05-13: 421 questions, 421 inserted, 0 updated, 0 retired, 0 revived; left out: 0 duplicate, 0 out of scope, 2 invalid', $display);
         self::assertStringContainsString('t-merlin 2025-04-15: 134 questions, 134 inserted', $display);
-        self::assertStringContainsString('cert-trainer 2026-12-08: 313 questions, 313 inserted', $display);
+        self::assertStringContainsString('cert-trainer 2026-12-09: 313 questions, 313 inserted', $display);
         self::assertStringNotContainsString('private', $display);
 
         self::assertSame(Command::SUCCESS, $tester->execute(['--if-changed' => true]));

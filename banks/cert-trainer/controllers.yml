@@ -285,15 +285,16 @@ categories:
           empty.
         documentation: "https://symfony.com/doc/8.0/controller.html#mapping-the-whole-query-string"
       - id: "CT-CTRL3-25"
-        question: "The JSON payload is a list of users. How do you map it to an array of UserDto objects without a wrapper DTO?"
+        question: "The JSON payload is a list of users. In Symfony 8.1 and later, which controller arguments map it to UserDto objects without a wrapper DTO?"
         answers:
           - { value: "#[MapRequestPayload(type: UserDto::class)] array $users", correct: true }
-          - { value: "#[MapRequestPayload] UserDto ...$users", correct: false }
+          - { value: "#[MapRequestPayload] UserDto ...$users", correct: true }
           - { value: "#[MapRequestPayload(class: UserDto::class, multiple: true)] array $users", correct: false }
           - { value: "#[MapQueryString(type: UserDto::class)] array $users", correct: false }
         explanation: >-
-          With an `array` argument, the `type` option tells the resolver the class of each element. Each element
-          of the payload becomes one `UserDto`.
+          With an `array` argument, the `type` option tells the resolver the class of each element. Since Symfony
+          8.1, a variadic `UserDto ...$users` argument does the same. Each element of the payload becomes one
+          `UserDto`. There is no `multiple` option, and `#[MapQueryString]` reads the query string.
         documentation: "https://symfony.com/doc/8.0/controller.html#mapping-request-payload"
       - id: "CT-CTRL3-26"
         question: "A DTO mapped with #[MapRequestPayload] has a property typed array with the PHPDoc @param UserDto[] $users. Which packages must be installed to map the nested DTOs?"

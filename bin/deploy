@@ -17,7 +17,7 @@
 # deploy/frankenphp.sha256sums; tools/frankenphp when it is that binary, else tools/fetch-frankenphp downloads it).
 # --delete works inside app/ and bin/ only: data/, credentials/, etc/ and log/ on the server are never touched.
 # First time: bin/deploy --apply, then on the server "bash <APP_ROOT>/app/deploy/install.sh" and
-# "install.sh --enable"; the first login is admin / change-me-now (README "Accounts").
+# "install.sh --enable"; the first login is admin / change-me-now (docs/accounts.md "Accounts").
 #
 # DEPLOY_SITE_ENV=<file> reads another site file. DEPLOY_HOST and DEPLOY_ROOT override DEPLOY_HOST and APP_ROOT
 # of the site file: DEPLOY_HOST="" with DEPLOY_ROOT=<a local folder> syncs to that folder and runs no ssh (a local

@@ -1,5 +1,5 @@
-# Optional dev shortcuts (README "Quick start" lists the plain commands). PHP and COMPOSER are the regular CLI tools:
-# PHP 8.4.1+ with pdo_sqlite and mbstring, and Composer 2. Production runs on FrankenPHP: README "Deploy".
+# Optional dev shortcuts (docs/install.md "Quick start" lists the plain commands). PHP and COMPOSER are the regular
+# CLI tools: PHP 8.4.1+ with pdo_sqlite and mbstring, and Composer 2. Production runs on FrankenPHP: docs/deploy.md.
 PHP ?= php
 COMPOSER ?= composer
 SYMFONY ?= symfony

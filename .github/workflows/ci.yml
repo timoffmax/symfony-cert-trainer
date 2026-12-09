@@ -1,7 +1,7 @@
-# CI: the README "Quick start" steps and the tests on PHP 8.4 and 8.5, the quality checks and the coverage in the
-# dev/Dockerfile image, the tests on the pinned production runtime (FrankenPHP), and shellcheck. On master, a release
-# job then tags and publishes the next version; only it gets a token that can write (contents: write). No job needs
-# a secret. Each action is pinned to a commit.
+# CI: the docs/install.md "Quick start" steps and the tests on PHP 8.4 and 8.5, the quality checks and the coverage in
+# the dev/Dockerfile image, the tests on the pinned production runtime (FrankenPHP), and shellcheck. On master, a
+# release job then tags and publishes the next version; only it gets a token that can write (contents: write). No job
+# needs a secret. Each action is pinned to a commit.
 name: CI
 
 on:
@@ -48,7 +48,7 @@ jobs:
           key: tests-composer-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
           restore-keys: tests-composer-${{ matrix.php }}-
 
-      # The README "Quick start" steps, with the Symfony Flex scripts (cache:clear, assets:install).
+      # The docs/install.md "Quick start" steps, with the Symfony Flex scripts (cache:clear, assets:install).
       - name: composer install
         run: composer install --no-interaction --no-progress
 

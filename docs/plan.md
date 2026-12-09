@@ -1,12 +1,12 @@
 # cert-trainer: original design note
 
 This is the original design note of the app. It is kept for the reasons behind the design. Where it and the code
-differ, the code and README.md are correct. The site values (the address, the LAN and the app folder) come from
+differ, the code, README.md and docs/ are correct. The site values (the address, the LAN and the app folder) come from
 `deploy/site.env`; this note writes them as `<BIND_ADDRESS>`, `<LAN_CIDR>` and `<APP_ROOT>`.
 
 ## Summary
 
-cert-trainer is a small Symfony 8.2 web app on a small Linux server. It drills the owner for the Symfony 8 exam with both community question banks. It runs training and exam modes, a timed 75-question / 90-minute exam, per-topic history with re-drill, and owner corrections that rescore past answers at once. One FrankenPHP 1.14.1 binary serves it on the LAN only, behind a login, under a hardened systemd unit that cannot open outbound connections.
+cert-trainer is a small Symfony 8.2 web app on a small Linux server. It drills its users for the Symfony 8 exam with both community question banks. It runs training and exam modes, a timed 75-question / 90-minute exam, per-topic history with re-drill, and admin fixes that rescore past answers at once. One FrankenPHP 1.14.1 binary serves it on the LAN only, behind a login, under a hardened systemd unit that cannot open outbound connections.
 
 ## Packages
 
@@ -18,15 +18,15 @@ Symfony components (named by this plan):
 - `clock` (deadline checks, MockClock in tests).
 - dev: `browser-kit` and `css-selector` (WebTestCase).
 
-These need your OK (they are not Symfony components):
+Packages that are not Symfony components:
 - `doctrine/orm` ^3, `doctrine/doctrine-bundle` ^3 and `doctrine/doctrine-migrations-bundle` ^4;
 - dev: `phpunit/phpunit` (the current major).
 
-The CSS (2026-12-08: the owner asked for Tailwind CSS):
+The CSS (Tailwind CSS, added 2026-12-08):
 - `symfony/asset` and `symfony/asset-mapper` 8.2.* (versioned asset paths, `public/assets` built by `asset-map:compile`; asset-mapper brings `composer/semver`);
 - `symfonycasts/tailwind-bundle` ^1.0 (`tailwind:build`; brings `symfony/http-client` and `symfony/process`). It runs the pinned binary of `tools/fetch-tailwind` (sha256 in `deploy/tailwind.sha256sums`) and never downloads one. The CSS is built in `bin/deploy`; the server never runs the binary, and the app makes no outbound connection.
 
-The link checker (2026-12-08: the owner asked for checked Symfony 8.2 doc links):
+The link checker (checked Symfony 8.2 doc links, added 2026-12-08):
 - dev: `symfony/http-client` 8.2.* for `app:docs:check-links --online`, a command of the dev and test environments only. Production still installs the package through `symfonycasts/tailwind-bundle`, but no production code uses it.
 
 Not used: form, validator, serializer, monolog (the kernel logger writes to stderr, which journald collects), maker, Turbo/Stimulus, JS libraries.
@@ -76,7 +76,7 @@ SQLite file `data/db/cert.sqlite`. A DBAL middleware sets these PRAGMAs: WAL, `f
 6. A fix save runs in one transaction. It writes the fix, then the Regrader updates every item of that question and the totals of the attempts that hold it.
    - "Disputed" and "excluded" items stop counting.
    - The Questions page lists stale fixes under "Needs review".
-   - The scorer does not apply a stale fix: the bank keys grade the item, and the item is not scored until the owner reviews the fix.
+   - The scorer does not apply a stale fix: the bank keys grade the item, and the item is not scored until an admin reviews the fix.
 7. `app:fixes:export` and `app:fixes:import` keep a JSON copy, keyed by `stable_key` and by answer text.
 
 ## Quiz and exam flow
@@ -124,9 +124,9 @@ A question is weak until you answer it right `DRILL_EXIT_STREAK` times in a row 
 ## Login and security
 
 - **User:** OwnerUserProvider returns one InMemoryUser. The name comes from `OWNER_USERNAME`. The hash comes from `%env(trim:file:OWNER_PASSWORD_HASH_FILE)%`. The committed `.env.prod` points that variable into `${CREDENTIALS_DIRECTORY}`. APP_SECRET works the same way. The hasher is `auto`.
-  - 2026-12-08: user accounts (`app_user`, sign-up, a forced first password change, per-user attempts) replaced the single owner; README "Accounts".
+  - 2026-12-08: user accounts (`app_user`, sign-up, a forced first password change, per-user attempts) replaced the single owner; docs/accounts.md "Accounts".
 - **Login:** form_login with `enable_csrf`. Throttling allows 5 attempts per 15 min, on a filesystem pool in the share dir. Logout is a POST with CSRF.
-  - The throttling runs without a lock, because `symfony/lock` is not an approved package. The limit therefore holds only for sequential attempts: parallel login posts can pass it, and a fixed window allows 5 attempts at its end and 5 more at the start of the next. The real defence is the 12-character password minimum. A flock store with `login_throttling.lock_factory: lock.factory` needs your OK.
+  - The throttling runs without a lock, because `symfony/lock` is not a dependency of the project. The limit therefore holds only for sequential attempts: parallel login posts can pass it, and a fixed window allows 5 attempts at its end and 5 more at the start of the next. The real defence is the 12-character password minimum. A flock store with `login_throttling.lock_factory: lock.factory` needs your OK.
 - **Session:** files in `data/var/share/sessions`, with httponly and SameSite=Strict cookies, and `trusted_hosts` set to the server IP and host name.
 - **Output:** Twig autoescape, no `|raw`, and doc links only after an http(s) check.
 - **Headers:** a strict CSP with `'self'` only, nosniff, Referrer-Policy no-referrer, and no Server header. PHP sets `expose_php=0` and `allow_url_fopen=0`.
@@ -201,38 +201,39 @@ Also:
 ## Dev setup
 
 - Run Composer on the host PHP, with `config.platform.ext-pdo_sqlite` faked.
-- Run DB code through `tools/frankenphp php-cli` (git-ignored): `make console`, `make test` and `make serve` on 127.0.0.1:8790. (2026-12-08: dev now uses the host PHP and `symfony serve` on port 8000; README "Quick start".)
+- Run DB code through `tools/frankenphp php-cli` (git-ignored): `make console`, `make test` and `make serve` on 127.0.0.1:8790. (2026-12-08: dev now uses the host PHP and `symfony serve` on port 8000; docs/install.md "Quick start".)
 - Run `make test-unit` on the host PHP with Xdebug (picker, scorer, readers, mappers).
 - Tests use SQLite in a temp file, MockClock and no network.
 
 ## Milestones
 
 1. **Runtime proof (PC):** fetch the binary and check `php-cli -v` and `-m`. Expect pdo_sqlite and JIT off. Make the skeleton, the login and logout, and WebTestCase tests for access control and CSRF.
-2. **Server sandbox proof (your OK):** create the user and the folders. Run a hello app under the exact unit. Record the journal for SIGSYS and EPERM. Prove that the other interfaces and loopback are refused.
+2. **Server sandbox proof:** create the user and the folders. Run a hello app under the exact unit. Record the journal for SIGSYS and EPERM. Prove that the other interfaces and loopback are refused.
 3. **Data and import:** the entities, the converter, the import and the maps. Tests cover idempotence, retirement and reordering. Expect 671 simulator rows and 320 certificationy rows.
 4. **Quiz:** setup, picker ratios, training and exam, scorer, resume and abandon.
 5. **Timed exam:** deadline, late-POST refusal, grid and flags, timer.js, MockClock tests.
 6. **Fixes:** fix form, Regrader, stale list, export and import.
 7. **Stats and drill:** the charts, the weak list and POST /drill.
-8. **Operations and first deploy (your OK):** backups, ensure-running, deploy dry run, LAN check.
+8. **Operations and first deploy:** backups, ensure-running, deploy dry run, LAN check.
 
 ## Risks
 
 - **PHP version in the binary:** the PHP version (8.5 or 8.6) and the libc are not confirmed. Check them before you pin `platform.php`.
 - **Go and seccomp:** Go may react badly to EPERM on setrlimit, on IPv6 probes or on netlink. Change one directive at a time, and only with journal evidence.
 - **Fixed address:** `bind <BIND_ADDRESS>` fails if DHCP gives the server another address.
-- **Upstream text edits:** an edited question text gets a new key and retires the old row, so its fix goes stale. Re-apply it from the export.
+- **Upstream text edits:** in a bank keyed by text, an edited question text gets a new key and retires the old row, so its fix stays on the retired row. Re-apply it from the export. In a bank keyed by id, the fix goes stale (docs/question-banks.md "Stable keys").
 - **Bank quality:** early stats will be noisy until you fix the bad answers. Messenger has only 4 questions.
-- **Plain http:** the password crosses the LAN in clear.
+- **Plain http:** the password crossed the LAN in clear until HTTPS came on 2026-12-08 (docs/deploy.md "HTTPS").
 
-## Decisions needed
+## Design choices
 
-1. **Packages:** may the plan add Doctrine (orm, bundle, migrations) and phpunit? Recommended: yes.
-2. **Exam version:** which exam do you take? Recommended: Symfony 8 (14 topics, docs 8.0). HTTP Cache questions are legacy and stay out of exam runs.
-3. **Disputed questions:** ask them without a score, or hide them? Recommended: ask them, without a score.
-4. **Weak-spot exit streak:** recommended: 2 right answers in a row.
-5. **Exam navigation:** may you go back and flag questions in the exam? Recommended: yes.
-6. **Pass mark:** recommended: 70% (not official).
-7. **Address and port:** is the server address reserved? Is port 8790 OK? Recommended: reserve the address, and confirm the port with a read-only `ss -ltn`.
-8. **TLS:** plain http, or Caddy `tls internal`? Recommended: http now.
-9. **Downloads and server setup:** may the binary be downloaded, and the `certtrainer` user and the root cron be created on the server later? Each step needs your OK.
+1. **Packages:** Doctrine (ORM, bundle, migrations) and PHPUnit.
+2. **Exam version:** Symfony 8 (14 topics, docs 8.0). HTTP Cache questions are legacy, and exam runs skip them.
+3. **Disputed questions:** the quiz asks them without a score.
+4. **Weak-spot exit streak:** 2 right answers in a row.
+5. **Exam navigation:** the timed exam lets you return to a question and flag it.
+6. **Pass mark:** 70% (not official).
+7. **Address and port:** a reserved LAN address and a port from the site file (`PORT`, for example 8790).
+8. **TLS:** plain http at first; Caddy `tls internal` since 2026-12-08 (docs/deploy.md "HTTPS").
+9. **Server setup:** a pinned FrankenPHP binary, a `certtrainer` system user, a systemd timer for the backups
+   (`cert-trainer-backup.timer`) and a root cron that runs `deploy/ensure-running`.

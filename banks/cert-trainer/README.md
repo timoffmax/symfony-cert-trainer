@@ -34,6 +34,6 @@ Rules:
 
 - Mark one or more answers `correct: true`. The import skips a question without a correct answer.
 - Never change the `id` of a published question: a new id is a new question, and the old one is retired.
-- The import skips a question whose text an earlier pack picked by track already holds (see README "Question banks
-  and credits").
+- The import skips a question whose text an earlier pack picked by track already holds (see docs/question-banks.md
+  "Question banks and credits").
 - Set the SOURCE `version` line to the date of the change when you edit a file.

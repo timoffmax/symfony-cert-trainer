@@ -2,17 +2,17 @@
 
 cert-trainer is a Symfony 8.2 web app with user accounts that drills its users for the Symfony 8 certification exam
 with community question banks (`banks/`). In production it runs on a Linux server with systemd under one FrankenPHP
-static binary (`deploy/`). The original design is `docs/plan.md`; README.md describes the current state. A change
-that departs from either gives the reason in its description.
+static binary (`deploy/`). The original design is `docs/plan.md`; README.md and docs/ describe the current state.
+A change that departs from either gives the reason in its description.
 
 ## Runtime
 
 - PHP 8.4.1 or later (with pdo_sqlite, mbstring, ctype, iconv and xml) and Composer 2: `php bin/console ...`,
   `php bin/phpunit`, `composer ...`, or the make targets (`make test`, `make lint`, `make console ARGS=...`). The
-  setup is README "Quick start". Composer's platform check cannot see a missing mbstring (the polyfill stands in for
-  it), but PHPUnit needs the extension.
+  setup is docs/install.md "Quick start". Composer's platform check cannot see a missing mbstring (the polyfill
+  stands in for it), but PHPUnit needs the extension.
 - Production runs on a pinned FrankenPHP binary (`tools/php`). Only `bin/deploy` and the CI job
-  `production-runtime` use it: README "The production runtime".
+  `production-runtime` use it: docs/deploy.md "The production runtime".
 - Packages: the Symfony components in docs/plan.md "Packages", plus doctrine/orm, doctrine/doctrine-bundle,
   doctrine/doctrine-migrations-bundle, phpunit/phpunit, and symfony/asset-mapper with symfonycasts/tailwind-bundle
   for the CSS. Dev tools: PHPStan (with its symfony, doctrine, phpunit,
@@ -48,7 +48,7 @@ that departs from either gives the reason in its description.
 - The question banks are data: never `include`/`require` a file under `banks/`.
 - The doc link maps (`banks/doc-links.json`) and the answer checks (`banks/checks/<pack>.json`) are data too, made
   offline. After a bank adds links, run `app:docs:check-links --docs-dir=<symfony-docs 8.2 checkout>`. After a check
-  file changes, run `app:checks:validate`. Formats and labels: README "Doc links and answer checks".
+  file changes, run `app:checks:validate`. Formats and labels: docs/answer-checks.md "Doc links and answer checks".
 
 ## Before a pull request
 
@@ -59,4 +59,4 @@ that departs from either gives the reason in its description.
    `[minor]` to the commit message; for a change that breaks something, a line `[major]`.
 
 PHPStan, PHP-CS-Fixer and Rector run under `QA_PHP` (default `php`). Without a host PHP, run the checks in the dev
-image (README "Quality checks"). CI runs the same checks.
+image (docs/development.md "Quality checks"). CI runs the same checks.

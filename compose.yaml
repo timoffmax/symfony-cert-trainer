@@ -1,6 +1,7 @@
 # Optional dev server for a computer without PHP: docker compose up, then open http://127.0.0.1:8000 and log in as
 # admin / change-me-now. The project folder is mounted at /app, so vendor/ and var/ (the dev database) are the same as
-# on the host. It runs the README "Quick start" commands with the PHP and Composer of the image (dev/Dockerfile).
+# on the host. It runs the docs/install.md "Quick start" commands with the PHP and Composer of the image
+# (dev/Dockerfile).
 # Run it as your own user, so the files it writes stay yours: HOST_UID="$(id -u)" HOST_GID="$(id -g)" docker compose up
 # (not UID and GID: bash and zsh do not let a command set them). The quality checks run in the same image:
 # docker compose run --rm --user "$(id -u):$(id -g)" app make qa

@@ -11,8 +11,9 @@
 #                                         else the real rsync (--chown=0:0), install.sh --units, then a restart
 #   bin/deploy --apply --allow-deleting   the same, but the deletions that the dry run listed go through
 #
-# The real rsync never follows a dry run by itself: only --apply starts it. Uncommitted changes are not deployed;
-# the one exception is banks-private/ (git-ignored private packs), which deploy/copy-private-banks copies in.
+# The real rsync never follows a dry run by itself: only --apply starts it. A deploy runs only from a clean master
+# checkout whose HEAD is origin/master (git fetch first): --apply stops on any other state, the dry run only warns.
+# Git-ignored files do not count; banks-private/ (git-ignored private packs) comes in through deploy/copy-private-banks.
 # Synced: app/ (the build) and bin/frankenphp (the FrankenPHP binary for SERVER_ARCH, sha256 checked against
 # deploy/frankenphp.sha256sums; tools/frankenphp when it is that binary, else tools/fetch-frankenphp downloads it).
 # --delete works inside app/ and bin/ only: data/, credentials/, etc/ and log/ on the server are never touched.
@@ -21,7 +22,7 @@
 #
 # DEPLOY_SITE_ENV=<file> reads another site file. DEPLOY_HOST and DEPLOY_ROOT override DEPLOY_HOST and APP_ROOT
 # of the site file: DEPLOY_HOST="" with DEPLOY_ROOT=<a local folder> syncs to that folder and runs no ssh (a local
-# test). DEPLOY_TREE=<tree id> deploys that tree instead of HEAD: stage the files, then DEPLOY_TREE="$(git write-tree)".
+# test).
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -38,6 +39,8 @@ MAIN_UNIT=cert-trainer.service
 # Left out of the build: the tests, the dev tools and the Docker dev files.
 BUILD_EXCLUDED=(tests dev tools phpunit.dist.xml compose.yaml)
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=10)
+DEPLOY_BRANCH=master
+CHECKED_HEAD=""
 APPLY=no
 ALLOW_DELETING=no
 
@@ -68,7 +71,7 @@ parse_args() {
     case "$arg" in
       --apply) APPLY=yes ;;
       --allow-deleting) ALLOW_DELETING=yes ;;
-      *) sed -n '2,24p' "$0"; exit 2 ;;
+      *) sed -n '2,25p' "$0"; exit 2 ;;
     esac
   done
 
@@ -77,32 +80,58 @@ parse_args() {
   fi
 }
 
-build() {
-  local head
+check_branch() {
+  # A deploy runs only from a clean DEPLOY_BRANCH that matches origin. --apply stops; the dry run warns and goes on.
+  local report=die
+  local branch
   local changes
-  local expected
-  local actual
-  local excluded
-  local binary
+  local local_head
+  local remote_head
 
-  head="${DEPLOY_TREE:-}"
-
-  if [ -z "$head" ]; then
-    head="$(git -C "$PROJECT_DIR" rev-parse --verify -q HEAD || true)"
+  if [ "$APPLY" = "no" ]; then
+    report=warn
   fi
 
-  if [ -z "$head" ]; then
-    die "the repository has no commit yet: commit, or stage the files and set DEPLOY_TREE=\"\$(git write-tree)\""
-  fi
+  # An explicit refspec, so origin/DEPLOY_BRANCH is fresh whatever remote.origin.fetch says.
+  git -C "$PROJECT_DIR" fetch --quiet origin "+refs/heads/$DEPLOY_BRANCH:refs/remotes/origin/$DEPLOY_BRANCH" \
+    || die "git fetch origin $DEPLOY_BRANCH failed"
+  branch="$(git -C "$PROJECT_DIR" branch --show-current)"
 
-  if [ -n "${DEPLOY_TREE:-}" ]; then
-    git -C "$PROJECT_DIR" cat-file -e "$head^{tree}" || die "DEPLOY_TREE=$head is not a tree"
+  if [ "$branch" != "$DEPLOY_BRANCH" ]; then
+    "$report" "Deploy runs only from $DEPLOY_BRANCH (current: ${branch:-detached HEAD}). Merge the change into $DEPLOY_BRANCH and push it first."
   fi
 
   changes="$(git -C "$PROJECT_DIR" status --porcelain)"
 
   if [ -n "$changes" ]; then
-    say "WARNING: the working tree has changes outside $head; they are NOT deployed"
+    "$report" "The working tree has uncommitted or untracked files: commit them and merge into $DEPLOY_BRANCH, or stash them."
+  fi
+
+  local_head="$(git -C "$PROJECT_DIR" rev-parse --verify -q HEAD || true)"
+  # The build archives this commit, not a HEAD read later: a checkout during the build does not change what ships.
+  CHECKED_HEAD="$local_head"
+  remote_head="$(git -C "$PROJECT_DIR" rev-parse --verify -q "refs/remotes/origin/$DEPLOY_BRANCH" || true)"
+
+  if [ -z "$local_head" ] || [ "$local_head" != "$remote_head" ]; then
+    "$report" "Local $DEPLOY_BRANCH differs from origin/$DEPLOY_BRANCH: push or pull first."
+  fi
+}
+
+warn() {
+  printf 'WARNING: %s (dry run: going on; --apply stops here)\n' "$1" >&2
+}
+
+build() {
+  local head
+  local expected
+  local actual
+  local excluded
+  local binary
+
+  head="$CHECKED_HEAD"
+
+  if [ -z "$head" ]; then
+    die "the repository has no commit yet"
   fi
 
   say "build $head in $BUILD_DIR"
@@ -258,6 +287,7 @@ read_site() {
 }
 
 parse_args "$@"
+check_branch
 read_site
 build
 dry_run

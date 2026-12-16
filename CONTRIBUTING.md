@@ -22,6 +22,8 @@ A change that departs from either gives the reason in its description.
 - Deploy files: the units, the Caddyfile and the cron are templates in `deploy/templates/`. `deploy/render-site`
   fills them from `deploy/site.env` (git-ignored; keys in `deploy/site.env.example`). Never commit a site value
   (an address, a LAN, a server path or an account name) to a tracked file.
+- A deploy means: merge into `master`, push, then run `bin/deploy --apply` from a clean `master` checkout. The script
+  refuses anything else.
 
 ## Code style (PHP)
 

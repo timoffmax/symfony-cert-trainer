@@ -87,6 +87,10 @@ check_branch() {
   local changes
   local local_head
   local remote_head
+  local hidden
+
+  # An inherited GIT_DIR (or work tree, index, object store) would point every check below at another repository.
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
 
   if [ "$APPLY" = "no" ]; then
     report=warn
@@ -101,10 +105,19 @@ check_branch() {
     "$report" "Deploy runs only from $DEPLOY_BRANCH (current: ${branch:-detached HEAD}). Merge the change into $DEPLOY_BRANCH and push it first."
   fi
 
-  changes="$(git -C "$PROJECT_DIR" status --porcelain)"
+  # All untracked files, whatever status.showUntrackedFiles says. A failed git status stops: no answer is not clean.
+  changes="$(git -C "$PROJECT_DIR" status --porcelain --untracked-files=all)" || die "git status failed"
 
   if [ -n "$changes" ]; then
     "$report" "The working tree has uncommitted or untracked files: commit them and merge into $DEPLOY_BRANCH, or stash them."
+  fi
+
+  # git status does not show changes to files marked assume-unchanged (lowercase tag) or skip-worktree (S).
+  hidden="$(git -C "$PROJECT_DIR" ls-files -v)" || die "git ls-files failed"
+  hidden="$(printf '%s\n' "$hidden" | grep -E '^([a-z]|S) ' || true)"
+
+  if [ -n "$hidden" ]; then
+    "$report" "Tracked files are marked assume-unchanged or skip-worktree (git ls-files -v): clear the marks with git update-index --no-assume-unchanged / --no-skip-worktree."
   fi
 
   local_head="$(git -C "$PROJECT_DIR" rev-parse --verify -q HEAD || true)"

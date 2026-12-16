@@ -42,6 +42,8 @@ All site values come from a site file, `deploy/site.env`. Git ignores it.
 3. Configure the router to always give the server the same address. The Caddyfile binds to that address.
 4. Merge your change into `master` and push it. Then check out `master` with no local changes. `bin/deploy`
    deploys only from a clean `master` that is the same as `origin/master`. `--apply` stops on all other states.
+   Untracked files and tracked files marked assume-unchanged or skip-worktree also make the checkout not clean.
+   Git-ignored files do not.
 5. Run `bin/deploy`. It builds HEAD and shows an rsync dry run. It changes nothing on the server. If the checkout is
    not a clean, pushed `master`, it shows a warning.
 

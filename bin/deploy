@@ -88,9 +88,14 @@ check_branch() {
   local local_head
   local remote_head
   local hidden
+  local git_env_vars
 
-  # An inherited GIT_DIR (or work tree, index, object store) would point every check below at another repository.
-  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY
+  # An inherited GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE (or any other repository-local variable that git lists) would
+  # point every check below at another repository. Replace refs could make the archive differ from the checked commit.
+  git_env_vars="$(git rev-parse --local-env-vars)" || die "git rev-parse --local-env-vars failed"
+  # shellcheck disable=SC2086 # one variable name per word
+  unset $git_env_vars
+  export GIT_NO_REPLACE_OBJECTS=1
 
   if [ "$APPLY" = "no" ]; then
     report=warn
@@ -99,7 +104,7 @@ check_branch() {
   # An explicit refspec, so origin/DEPLOY_BRANCH is fresh whatever remote.origin.fetch says.
   git -C "$PROJECT_DIR" fetch --quiet origin "+refs/heads/$DEPLOY_BRANCH:refs/remotes/origin/$DEPLOY_BRANCH" \
     || die "git fetch origin $DEPLOY_BRANCH failed"
-  branch="$(git -C "$PROJECT_DIR" branch --show-current)"
+  branch="$(git -C "$PROJECT_DIR" branch --show-current)" || die "git branch --show-current failed"
 
   if [ "$branch" != "$DEPLOY_BRANCH" ]; then
     "$report" "Deploy runs only from $DEPLOY_BRANCH (current: ${branch:-detached HEAD}). Merge the change into $DEPLOY_BRANCH and push it first."
@@ -120,12 +125,15 @@ check_branch() {
     "$report" "Tracked files are marked assume-unchanged or skip-worktree (git ls-files -v): clear the marks with git update-index --no-assume-unchanged / --no-skip-worktree."
   fi
 
-  local_head="$(git -C "$PROJECT_DIR" rev-parse --verify -q HEAD || true)"
+  local_head="$(git -C "$PROJECT_DIR" rev-parse --verify -q 'HEAD^{commit}')" \
+    || die "git rev-parse HEAD failed: the repository has no commit yet"
   # The build archives this commit, not a HEAD read later: a checkout during the build does not change what ships.
   CHECKED_HEAD="$local_head"
-  remote_head="$(git -C "$PROJECT_DIR" rev-parse --verify -q "refs/remotes/origin/$DEPLOY_BRANCH" || true)"
+  # The full ref name: a local tag or branch named origin/$DEPLOY_BRANCH cannot shadow it.
+  remote_head="$(git -C "$PROJECT_DIR" rev-parse --verify -q "refs/remotes/origin/$DEPLOY_BRANCH^{commit}")" \
+    || die "git rev-parse refs/remotes/origin/$DEPLOY_BRANCH failed after the fetch"
 
-  if [ -z "$local_head" ] || [ "$local_head" != "$remote_head" ]; then
+  if [ "$local_head" != "$remote_head" ]; then
     "$report" "Local $DEPLOY_BRANCH differs from origin/$DEPLOY_BRANCH: push or pull first."
   fi
 }
